@@ -9,7 +9,7 @@
 - 业务库默认名 whut_training，可通过 MYSQL_URL 修改。当前使用 MySQL、InnoDB、utf8mb4_unicode_ci 和 JdbcTemplate，不使用 ORM、SQLite 或 Redis。
 - 推荐服务器 MySQL 8.0；开发用 compose.yaml 实际固定 mysql:8.4。迁移时优先同版本恢复演练，不能把二者当作相同版本或直接复制数据目录。
 - 启动创建缺失表，并执行代码中列出的补字段、补索引和修正 SQL；**CREATE TABLE IF NOT EXISTS 不代表自动对齐任意旧表结构**，当前没有 Flyway/Liquibase 的版本化迁移体系。
-- 当前初始化器创建下列 **24 张表**；旧库可能还有已废弃的表，数量不能作为迁移成功的唯一判据。
+- 当前初始化器创建下列 **27 张表**；旧库可能还有已废弃的表，数量不能作为迁移成功的唯一判据。
 - ID 通常为 BIGINT 自增，周记录及 ABC 关系表使用复合主键。代码未声明外键级联约束，关联完整性与删除流程由应用维护，不能假设删父记录会自动删子记录。
 - date / week_start 等业务日期为 VARCHAR(10) 的 YYYY-MM-DD；多数过程时间为 VARCHAR(64) 的 ISO 字符串；部分创建时间为 TIMESTAMP，外部平台时间为 BIGINT Unix 秒。恢复必须保留这些语义，业务周按 Asia/Shanghai 计算。
 
@@ -88,7 +88,7 @@ cf_problem 另有 idx_cf_practice_filter (is_interactive,source_contest_id,ratin
 
 旧 push_pool、push_submissions、daily_push 三表如存在，仅保留历史数据。当前不创建、不读写，不执行旧状态修正，不自动删除或迁移内容。
 
-## 5. 平台统计与赛事快照（4 表）
+## 5. 平台统计、赛事快照与队内训练赛（7 表）
 
 | 表 | 主要字段 | 约束与用途 |
 | --- | --- | --- |
@@ -100,6 +100,14 @@ cf_problem 另有 idx_cf_practice_filter (is_interactive,source_contest_id,ratin
 CF 概览统计最多读取最近 10000 条提交，不能宣称覆盖任意大账号全部历史。每日题校验的“最近 30 条”是另一个独立查询，不影响上述概览上限。
 
 三平台 Rating 曲线的 `ratingHistory` 写入既有 CF / 多平台 JSON 快照，最多最近 500 场；`recentContests` 仍仅保留最近 8 场，用途不同。CF 原 `cf_rating_change` 完整历史及 Excel 导出不受该展示上限影响。旧快照按需后台补齐新字段，无需新增列或迁移业务数据。
+
+### team_training_contest
+
+手动发布的 Codeforces 队内训练赛，与公开比赛快照独立。保存名称、比赛 ID（唯一）、比赛链接、邀请链接、可选开赛时间（Unix 秒）和备注、可见范围。普通登录用户只能读取开放赛事；现役队员和管理员可读取受限赛事。数据库备份涉及邀请链接，应继续限制访问。首次部署只建空表，不预置真实邀请。
+
+### team_training_standings / team_training_editorial
+
+前者每场保存一份规范化榜单 JSON 快照及同步时间，不存 CF 凭据或外部原始响应；后者保存题解名称、上传者 ID、大小、上传时间和原始二进制，列表不读取文件内容。两表外键仅关联本站训练赛，删除训练赛时由数据库级联清理，业务库备份包含这些数据。
 
 ## 6. 一级题单（2 表）
 

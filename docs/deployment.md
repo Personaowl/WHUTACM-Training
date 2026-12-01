@@ -141,6 +141,12 @@ nano /etc/whut-acm/whut-acm.env
 
 <a id="build-and-start"></a>
 
+### 可选：队内训练赛成绩同步
+
+在服务器的 `/etc/whut-acm/whut-acm.env` 填写 `CF_TRAINING_API_KEY` 与 `CF_TRAINING_API_SECRET`，保持文件权限为 600，重启 `whut-acm` 后生效。使用经组织者授权、确实能查看对应比赛榜单的账号，在 [Codeforces API 设置](https://codeforces.com/settings/api) 创建凭据；不要粘贴到代码、前端页面或聊天中。服务器时钟应保持准确。无需采集队员 Cookie。
+
+未配置凭据时仍能发布训练赛、导入榜单 JSON 和分享题解。只有管理员可触发同步；首次请用一场已结束的训练赛验收实际 API 权限。题解与榜单导入单文件上限为 900 KiB，部署模板 1 MiB 的 Nginx 请求上限已留出 multipart 开销。上传内容保存在业务库，备份需要保管好。
+
 ## 5. 构建和启动
 
 每个构建命令成功后再继续：

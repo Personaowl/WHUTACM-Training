@@ -27,6 +27,41 @@ public class MySqlInitializer implements DatabaseInitializer {
     @PostConstruct
     public void init() {
         jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS team_training_contest (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    contest_id VARCHAR(18) NOT NULL,
+                    title VARCHAR(120) NOT NULL,
+                    contest_url VARCHAR(320) NOT NULL,
+                    invitation_url VARCHAR(320) NOT NULL,
+                    starts_at_seconds BIGINT,
+                    note VARCHAR(500),
+                    team_only TINYINT(1) NOT NULL DEFAULT 1,
+                    UNIQUE KEY uk_team_training_cf_contest (contest_id),
+                    KEY idx_team_training_visibility (team_only, id)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS team_training_standings (
+                    training_id BIGINT PRIMARY KEY,
+                    synced_at_seconds BIGINT NOT NULL,
+                    payload_json MEDIUMTEXT NOT NULL,
+                    FOREIGN KEY (training_id) REFERENCES team_training_contest(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """);
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS team_training_editorial (
+                    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                    training_id BIGINT NOT NULL,
+                    uploader_id BIGINT NOT NULL,
+                    file_name VARCHAR(120) NOT NULL,
+                    size_bytes INT NOT NULL,
+                    uploaded_at_seconds BIGINT NOT NULL,
+                    content MEDIUMBLOB NOT NULL,
+                    KEY idx_team_editorial_training (training_id, id),
+                    FOREIGN KEY (training_id) REFERENCES team_training_contest(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """);
+        jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS platform_detail_snapshot (
                     user_id BIGINT NOT NULL,
                     platform VARCHAR(16) NOT NULL,

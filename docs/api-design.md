@@ -148,6 +148,25 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 原 `/api/push`、`/api/admin/push` 及其子路径不再注册，已登录访问旧路径返回 404；未登录请求可能先被认证拦截。推荐题目改用上文共享题单接口，无审核和每日发布环节。
 
+### 队内训练赛
+
+| 方法与路径 | 权限 / 参数 |
+| --- | --- |
+| GET /api/team-training-contests | 已登录；query：page（默认 1，每页 20 条）；返回 items、page、totalPages；受限赛事仅现役与管理员可见 |
+| POST /api/team-training-contests | 管理员；发布邀请和比赛入口 |
+| PUT /api/team-training-contests/{id} | 管理员；编辑发布记录 |
+| DELETE /api/team-training-contests/{id} | 管理员；仅移除本站记录 |
+| GET /api/team-training-contests/{id}/resources | 赛事可见用户；读取已保存榜单、文件元信息，管理员可见是否配置 CF 同步 |
+| POST /api/team-training-contests/{id}/standings/sync | 管理员；用组织者凭据请求赛事榜单，比赛结束后才保存；失败不替换旧成绩 |
+| POST /api/team-training-contests/{id}/standings/import | 管理员；multipart 的 file 字段为对应场次的已结束 CF 榜单 API JSON |
+| POST /api/team-training-contests/{id}/editorials | 赛事可见用户；multipart 的 file 字段为 PDF、Markdown 或 UTF-8 TXT |
+| GET /api/team-training-contests/{id}/editorials/{fileId}/download | 赛事可见用户；携带访问令牌，返回二进制附件，不缓存 |
+| DELETE /api/team-training-contests/{id}/editorials/{fileId} | 赛事可见且为作者或管理员 |
+
+发布/编辑 JSON 为 title、contestUrl、invitationUrl、teamOnly（必填）、startsAt、note（可选）。startsAt 为北京时间的 YYYY-MM-DDTHH:mm，读取时返回 startsAtSeconds（Unix 秒）。比赛 ID 从链接提取，不可重复发布；链接只接受 Codeforces HTTPS 的对应路径，不执行服务器端请求。
+
+比赛编号一经发布不可改，可编辑同一场的链接。移除赛事连同本站榜单及题解一起移除。上传上限 900 KiB；所有接口均复用赛事可见范围。
+
 ## 7. 管理、训练看板与导出
 
 | 方法与路径 | 权限 / 参数 |

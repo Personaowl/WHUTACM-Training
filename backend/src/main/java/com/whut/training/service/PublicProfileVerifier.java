@@ -54,14 +54,17 @@ public class PublicProfileVerifier {
                 HttpResponse.BodySubscribers.ofString(java.nio.charset.StandardCharsets.UTF_8);
         private java.util.concurrent.Flow.Subscription subscription;
         private long size;
+        private final long maxBytes;
+        LimitedBody() { this(1_048_576); }
+        LimitedBody(long maxBytes) { this.maxBytes = maxBytes; }
         public java.util.concurrent.CompletionStage<String> getBody() { return delegate.getBody(); }
         public void onSubscribe(java.util.concurrent.Flow.Subscription value) {
             subscription = value; delegate.onSubscribe(value);
         }
         public void onNext(java.util.List<java.nio.ByteBuffer> chunks) {
             for (var chunk : chunks) size += chunk.remaining();
-            if (size > 1_048_576) {
-                subscription.cancel(); delegate.onError(new java.io.IOException("profile too large")); return;
+            if (size > maxBytes) {
+                subscription.cancel(); delegate.onError(new java.io.IOException("response too large")); return;
             }
             delegate.onNext(chunks);
         }
