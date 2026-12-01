@@ -31,9 +31,9 @@ export default function TeamTrainingContests({ page, onPageChange, revision = 0,
     getTeamTrainingContests(page, controller.signal).then(response => {
       if (controller.signal.aborted) return;
       if (response?.code === 200 && response.data) setResult({ userId: user?.id, data: response.data });
-      else setError(response?.message || "无法加载队内训练赛");
+      else setError(response?.message || "无法加载校内训练赛");
     }).catch(() => {
-      if (!controller.signal.aborted) setError("无法加载队内训练赛");
+      if (!controller.signal.aborted) setError("无法加载校内训练赛");
     });
     return () => controller.abort();
   }, [page, revision, retry, user?.id]);
@@ -43,7 +43,7 @@ export default function TeamTrainingContests({ page, onPageChange, revision = 0,
     <button type="button" className={SECONDARY} onClick={() => setRetry(value => value + 1)}>重试</button>
   </div>;
   if (!view) return <ListSkeleton rows={2} />;
-  if (!view.items.length) return <EmptyState title="暂无可查看的队内训练赛" />;
+  if (!view.items.length) return <EmptyState title="暂无可查看的校内训练赛" />;
 
   return <div className="grid min-w-0 gap-3">
     {view.items.map(contest => {

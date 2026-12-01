@@ -141,7 +141,7 @@ nano /etc/whut-acm/whut-acm.env
 
 <a id="build-and-start"></a>
 
-### 可选：队内训练赛成绩同步
+### 可选：校内训练赛成绩同步
 
 在服务器的 `/etc/whut-acm/whut-acm.env` 填写 `CF_TRAINING_API_KEY` 与 `CF_TRAINING_API_SECRET`，保持文件权限为 600，重启 `whut-acm` 后生效。使用经组织者授权、确实能查看对应比赛榜单的账号，在 [Codeforces API 设置](https://codeforces.com/settings/api) 创建凭据；不要粘贴到代码、前端页面或聊天中。服务器时钟应保持准确。无需采集队员 Cookie。
 

@@ -33,7 +33,7 @@ const NAV_ITEMS = [
   { to: "/weekly-training", label: "我的周训练", icon: CalendarRange, requireAuth: true },
   { to: "/contests", label: "近期比赛", icon: CalendarClock },
   { to: "/leaderboard", label: "排行榜", icon: Medal },
-  { to: "/team-training", label: "队内训练赛", icon: Flag, requireAuth: true },
+  { to: "/team-training", label: "校内训练赛", icon: Flag, requireAuth: true },
   { to: "/practice", label: "自主练习", icon: Crosshair },
   { to: "/upsolve", label: "补题计划", icon: NotebookPen, requireAuth: true },
   { to: "/problem-lists", label: "我的题单", icon: BookOpenText },
