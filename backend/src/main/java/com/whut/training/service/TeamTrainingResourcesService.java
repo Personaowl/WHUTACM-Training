@@ -59,7 +59,7 @@ public class TeamTrainingResourcesService {
             var rows = snapshot.rows().stream().map(row -> {
                 var handles = row.handles().stream().filter(handle -> boundNames.containsKey(handleKey(handle))).toList();
                 handles.forEach(handle -> memberNames.put(handle, boundNames.get(handleKey(handle))));
-                return new TeamTrainingResources.Row(row.rank(), row.points(), handles, row.problemPoints());
+                return new TeamTrainingResources.Row(row.rank(), row.points(), handles, row.problemPoints(), row.participantType());
             }).filter(row -> !row.handles().isEmpty()).toList();
             standings = new TeamTrainingResources.Standings(snapshot.syncedAtSeconds(), snapshot.problems(), rows);
         }
@@ -75,7 +75,8 @@ public class TeamTrainingResourcesService {
         var snapshot = repository.findStandings(contestId).map(this::decode).orElse(null);
         var results = new HashMap<String, TeamTrainingResources.Row>();
         if (snapshot != null) snapshot.rows().forEach(row ->
-                row.handles().forEach(handle -> results.putIfAbsent(handleKey(handle), row)));
+                row.handles().forEach(handle -> results.merge(handleKey(handle), row,
+                        (first, next) -> !first.official() && next.official() ? next : first)));
         var entries = repository.findActiveMembers().stream().map(member -> {
             String handle = member.handle();
             var row = handle != null ? results.get(handleKey(handle)) : null;
@@ -83,7 +84,8 @@ public class TeamTrainingResourcesService {
             Status status;
             if (handle == null) status = Status.NOT_BOUND;
             else if (snapshot == null) status = Status.NOT_SYNCED;
-            else if (row != null) status = scored > 0 ? Status.COMPLETED : Status.NO_POINTS;
+            else if (row != null) status = !row.official() ? Status.UNOFFICIAL
+                    : scored > 0 ? Status.COMPLETED : Status.NO_POINTS;
             else if (snapshot.coveredHandles() == null || !snapshot.coveredHandles().contains(handleKey(handle))) {
                 status = Status.NOT_COVERED;
             } else status = Status.NO_RECORD;
@@ -94,33 +96,17 @@ public class TeamTrainingResourcesService {
         return new TeamTrainingAttendance(snapshot == null ? null : snapshot.syncedAtSeconds(), entries);
     }
 
-    public void sync(User user, long contestId) {
+    public TeamTrainingResources.SyncResult sync(User user, long contestId) {
         TeamTrainingContestService.requireAdmin(user);
         var contest = contests.requireContest(user, contestId, false);
         if (!syncing.compareAndSet(false, true)) throw new BusinessException(409, "正在同步另一场训练赛，请稍后重试");
         try {
             // Keep external network work outside of the database transaction.
             var handles = boundHandles();
-            saveStandings(user, contest, client.fetch(contest.contestId(), handles), handles);
-        } finally {
-            syncing.set(false);
-        }
-    }
-
-    public void importStandings(User user, long contestId, MultipartFile file) {
-        TeamTrainingContestService.requireAdmin(user);
-        var contest = contests.requireContest(user, contestId, false);
-        if (!syncing.compareAndSet(false, true)) throw new BusinessException(409, "正在更新另一场训练赛，请稍后重试");
-        try {
-            var handles = boundHandles();
-            var parsed = CodeforcesTrainingStandingsClient.parse(mapper.readTree(readFileBytes(file)),
-                    contest.contestId(), handles, Instant.now().getEpochSecond());
-            saveStandings(user, contest, parsed, handles);
-        } catch (IOException e) {
-            throw new BusinessException(400, "无法解析 Codeforces 榜单 JSON");
-        } catch (BusinessException e) {
-            if (e.getCode() == 502) throw new BusinessException(400, "榜单 JSON 不符合预期或比赛编号不匹配，未更新成绩");
-            throw e;
+            var standings = client.fetch(contest.contestId(), handles);
+            saveStandings(user, contest, standings, handles);
+            int official = (int) standings.rows().stream().filter(TeamTrainingResources.Row::official).count();
+            return new TeamTrainingResources.SyncResult(official, standings.rows().size() - official);
         } finally {
             syncing.set(false);
         }
@@ -160,8 +146,8 @@ public class TeamTrainingResourcesService {
             throw new BusinessException(400, "文件名无效，请使用不含路径和特殊符号的文件名");
         }
         String lower = name.toLowerCase(Locale.ROOT);
-        if (!lower.endsWith(".pdf") && !lower.endsWith(".md") && !lower.endsWith(".txt")) {
-            throw new BusinessException(400, "只支持 PDF、Markdown 和 TXT");
+        if (!lower.endsWith(".pdf") && !lower.endsWith(".md") && !lower.endsWith(".markdown")) {
+            throw new BusinessException(400, "只支持 PDF 和 Markdown");
         }
         try {
             byte[] bytes = readFileBytes(file);
@@ -208,7 +194,7 @@ public class TeamTrainingResourcesService {
         } else {
             var text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes));
             if (text.chars().anyMatch(cp -> Character.isISOControl(cp) && cp != '\r' && cp != '\n' && cp != '\t')) {
-                throw new BusinessException(400, "Markdown 和 TXT 需要使用 UTF-8 文本");
+                throw new BusinessException(400, "Markdown 需要使用 UTF-8 文本");
             }
         }
     }

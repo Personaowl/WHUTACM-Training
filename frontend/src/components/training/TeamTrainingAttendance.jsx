@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ClipboardCheck } from "lucide-react";
 import { getTeamTrainingAttendance } from "../../api/contests";
 import Pagination from "../ui/Pagination";
 import { SECONDARY, TIME } from "./teamTrainingLinks";
@@ -7,6 +8,7 @@ const PAGE_SIZE = 20;
 const STATUS = {
   COMPLETED: ["已完成", "bg-tone-mint text-success"],
   NO_POINTS: ["已参赛 · 无得分", "bg-tone-amber text-warning"],
+  UNOFFICIAL: ["非正式参赛 · 不计考勤", "bg-tone-blue text-ink-blue"],
   NO_RECORD: ["榜单无记录", "bg-tone-amber text-warning"],
   NOT_SYNCED: ["未同步成绩", "bg-bg-secondary text-text-secondary"],
   NOT_COVERED: ["需重新同步", "bg-tone-blue text-ink-blue"],
@@ -39,16 +41,16 @@ export default function TeamTrainingAttendance({ contestId, revision }) {
   const filtered = filter ? members.filter(member => member.status === filter) : members;
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages);
-  return <section className="grid min-w-0 gap-2 border-t border-border pt-3" aria-label="现役完成情况">
-    <div className="flex flex-wrap items-center justify-between gap-2">
+  return <section className="training-panel" aria-label="现役完成情况">
+    <header className="training-panel-heading">
       <div>
-        <h3 className="m-0 text-base font-semibold">现役完成情况</h3>
-        <p className="mt-1 mb-0 text-sm text-text-secondary">按当前现役名单核对：正式参赛且至少一题得正分即完成。</p>
+        <h3><ClipboardCheck size={18} aria-hidden="true" />现役完成情况</h3>
+        <p>按当前现役名单核对：正式参赛且至少一题得正分即完成。</p>
       </div>
-      {snapshot && <span className="rounded-ui border border-border bg-tone-mint px-3 py-2 text-sm font-semibold text-success">
+      {snapshot?.syncedAtSeconds && <span className="rounded-ui border border-border bg-tone-mint px-3 py-2 text-sm font-semibold text-success">
         已完成 {completed} / {members.length} 人
       </span>}
-    </div>
+    </header>
     {error ? <div className="flex flex-wrap items-center gap-2">
       <p role="alert" className="m-0 text-sm text-error">{error}</p>
       <button type="button" className={SECONDARY} onClick={() => setRetry(value => value + 1)}>重试</button>

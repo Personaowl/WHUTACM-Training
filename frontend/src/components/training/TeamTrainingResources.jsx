@@ -1,10 +1,30 @@
 import { useEffect, useState } from "react";
-import { BookOpen, Download } from "lucide-react";
+import { BookOpen, ChevronDown, Download, FileText, ListOrdered } from "lucide-react";
 import { downloadTeamTrainingEditorial, getTeamTrainingResources } from "../../api/contests";
 import Pagination from "../ui/Pagination";
 import { SECONDARY as BUTTON, TIME } from "./teamTrainingLinks";
 
 const PAGE_SIZE = 20;
+const PARTICIPATION = { CONTESTANT: "正式参赛", OUT_OF_COMPETITION: "赛外参赛", VIRTUAL: "虚拟参赛" };
+
+function PanelEmpty({ icon: Icon, children }) {
+  return <p className="training-panel-empty"><Icon size={18} aria-hidden="true" />{children}</p>;
+}
+
+export function StandingsPanel({ result, actions, feedback }) {
+  return <section className="training-panel" aria-label="本站榜单">
+    <header className="training-panel-heading">
+      <div>
+        <h3><ListOrdered size={18} aria-hidden="true" />本站榜单</h3>
+        <p>{result.standings ? "更新于 " + TIME.format(result.standings.syncedAtSeconds * 1000) : "成绩来自 Codeforces"}</p>
+      </div>
+      {actions}
+    </header>
+    {feedback}
+    {result.standings ? <StandingsTable standings={result.standings} memberNames={result.memberNames} /> :
+      <PanelEmpty icon={ListOrdered}>暂未同步赛后成绩。</PanelEmpty>}
+  </section>;
+}
 
 function StandingsTable({ standings, memberNames }) {
   const [page, setPage] = useState(1);
@@ -13,24 +33,26 @@ function StandingsTable({ standings, memberNames }) {
   const rows = standings.rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   return (
     <>
-      <p className="m-0 text-sm text-text-secondary">更新于 {TIME.format(standings.syncedAtSeconds * 1000)} · 仅显示匹配到本站账号的正式参赛记录，保留原榜单名次。</p>
-      {!rows.length ? <p className="m-0 text-sm">榜单已读取，未匹配到本站队员。</p> : (
+      {!rows.length ? <PanelEmpty icon={ListOrdered}>未匹配到本站账号。可对照 CF 原榜单，确认参赛账号已在本站绑定。</PanelEmpty> : (
         <div tabIndex={0} role="region" aria-label="训练赛榜单（可横向滚动）" className="max-w-full overflow-x-auto rounded-ui border border-border bg-bg-primary">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-bg-secondary">
               <tr>
-                {["原排名", "本站成员 / CF 账号", "总分"].map(title => <th key={title} scope="col" className="whitespace-nowrap px-3 py-2 text-left">{title}</th>)}
+                {["原排名", "本站成员 / CF 账号", "参赛类型", "总分"].map(title => <th key={title} scope="col" className="whitespace-nowrap px-3 py-2 text-left">{title}</th>)}
                 {standings.problems.map((problem, i) => <th key={i} scope="col" title={problem.name} className="whitespace-nowrap px-3 py-2 text-right">{problem.index}</th>)}
               </tr>
             </thead>
             <tbody>
               {rows.map((row, i) => (
                 <tr key={i} className="border-t border-border">
-                  <td className="px-3 py-2 tabular-nums">{row.rank}</td>
+                  <td className="px-3 py-2 tabular-nums">{row.rank ?? "—"}</td>
                   <td className="px-3 py-2">{row.handles.map(handle => <div key={handle} className="flex flex-wrap items-baseline gap-x-2">
                     <strong className="font-semibold">{memberNames?.[handle] ?? handle}</strong>
-                    {memberNames?.[handle] && <span className="text-text-secondary">{handle}</span>}
+                    {memberNames?.[handle] && memberNames[handle] !== handle && <span className="text-text-secondary">{handle}</span>}
                   </div>)}</td>
+                  <td className="px-3 py-2"><span className="training-participation" data-type={row.participantType || "CONTESTANT"}>
+                    {PARTICIPATION[row.participantType || "CONTESTANT"]}
+                  </span></td>
                   <td className="px-3 py-2 tabular-nums">{row.points}</td>
                   {row.problemPoints.map((points, j) => <td key={j} className="px-3 py-2 text-right tabular-nums">{points}</td>)}
                 </tr>
@@ -44,7 +66,7 @@ function StandingsTable({ standings, memberNames }) {
   );
 }
 
-export function EditorialList({ contestId, files, renderAction }) {
+export function EditorialList({ contestId, files, renderAction, upload }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
@@ -69,14 +91,16 @@ export function EditorialList({ contestId, files, renderAction }) {
     }
   }
 
-  return <section className="grid min-w-0 gap-2 border-t border-border pt-3" aria-label="赛后题解">
-    <h3 className="m-0 text-base font-semibold">赛后题解</h3>
+  return <section className="training-panel" aria-label="赛后题解">
+    <header className="training-panel-heading">
+      <div><h3><FileText size={18} aria-hidden="true" />赛后题解</h3><p>已发布 {files.length} 份</p></div>
+    </header>
     {error && <p role="alert" className="m-0 text-sm text-error">{error}</p>}
-    {files.length === 0 ? <p className="m-0 text-sm text-text-secondary">还没有题解。</p> :
+    {files.length === 0 ? !upload && <PanelEmpty icon={FileText}>还没有发布题解。</PanelEmpty> :
       <ul className="m-0 grid list-none gap-2 p-0">
         {files.map(file => (
           <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-ui border border-border bg-bg-primary p-2">
-            <div className="min-w-0 break-words px-1 text-sm">
+            <div className="min-w-0 break-all px-1 text-sm">
               <p className="m-0 font-semibold">{file.fileName}</p>
               <p className="m-0 text-text-secondary">{file.uploader} · {Math.max(1, Math.ceil(file.sizeBytes / 1024))} KiB</p>
             </div>
@@ -88,6 +112,7 @@ export function EditorialList({ contestId, files, renderAction }) {
           </li>
         ))}
       </ul>}
+    {upload}
   </section>;
 }
 
@@ -114,21 +139,16 @@ function ResourcesPanel({ contestId, renderManagement }) {
     return () => controller.abort();
   }, [contestId, revision]);
 
-  return <div className="grid min-w-0 gap-4 pt-4" aria-busy={loading}>
+  return <div className="training-detail" aria-busy={loading}>
     {loading && <p role="status" className="m-0 text-sm text-text-secondary">正在加载训练赛资料…</p>}
     {error && <div className="flex flex-wrap items-center gap-2">
       <p role="alert" className="m-0 text-sm text-error">{error}</p>
       <button type="button" className={BUTTON} onClick={reload}>重试</button>
     </div>}
-    {result && <>
-      <section className="grid min-w-0 gap-2 border-t border-border pt-3" aria-label="本站榜单">
-        <h3 className="m-0 text-base font-semibold">本站榜单</h3>
-        {result.standings ? <StandingsTable standings={result.standings} memberNames={result.memberNames} /> :
-          <p className="m-0 text-sm text-text-secondary">暂未发布赛后成绩。</p>}
-      </section>
-      {renderManagement ? renderManagement({ contestId, result, reload, loading }) :
-        <EditorialList contestId={contestId} files={result.editorials} />}
-    </>}
+    {result && (renderManagement ? renderManagement({ contestId, result, reload, loading }) : <>
+      <StandingsPanel result={result} />
+      <EditorialList contestId={contestId} files={result.editorials} />
+    </>)}
   </div>;
 }
 
@@ -136,10 +156,11 @@ export default function TeamTrainingResources({ contestId, renderManagement }) {
   const [open, setOpen] = useState(false);
   const panelId = "training-resources-" + contestId;
   return (
-    <div className="min-w-0">
-      <button type="button" className={BUTTON} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
-        <BookOpen size={15} aria-hidden="true" />
-        {open ? "收起详情" : renderManagement ? "成绩、现役考勤与题解" : "查看本站榜单与题解"}
+    <div className="training-resources">
+      <button type="button" className="training-detail-toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
+        <BookOpen size={17} aria-hidden="true" />
+        <span>{open ? "收起详情" : renderManagement ? "成绩、现役考勤与题解" : "查看本站榜单与题解"}</span>
+        <ChevronDown size={17} aria-hidden="true" />
       </button>
       <div id={panelId} hidden={!open}>
         {open && <ResourcesPanel contestId={contestId} renderManagement={renderManagement} />}

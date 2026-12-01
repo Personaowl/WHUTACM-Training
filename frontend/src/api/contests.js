@@ -41,11 +41,10 @@ export async function syncTeamTrainingStandings(id) {
     { headers: authHeaders(), timeout: 40000 })).data;
 }
 
-export async function uploadTeamTrainingFile(id, file, isStandings = false) {
+export async function uploadTeamTrainingEditorial(id, file) {
   const form = new FormData();
   form.append("file", file);
-  const path = isStandings ? "/standings/import" : "/editorials";
-  return (await http.post(TEAM_CONTESTS + "/" + id + path, form, { headers: authHeaders() })).data;
+  return (await http.post(TEAM_CONTESTS + "/" + id + "/editorials", form, { headers: authHeaders() })).data;
 }
 
 export async function downloadTeamTrainingEditorial(id, fileId) {

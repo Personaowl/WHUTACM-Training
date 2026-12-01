@@ -3,6 +3,7 @@ package com.whut.training.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.whut.training.domain.dto.TeamTrainingResources;
+import com.whut.training.domain.dto.TeamTrainingResources.ParticipantType;
 import com.whut.training.exception.BusinessException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -80,7 +81,7 @@ public class CodeforcesTrainingStandingsClient {
 
     static String signedQuery(String key, String secret, String contestId, long time, String nonce) {
         // Ordered by parameter name, with apiSig excluded from the signed text.
-        String query = "apiKey=" + key + "&contestId=" + contestId + "&time=" + time;
+        String query = "apiKey=" + key + "&contestId=" + contestId + "&showUnofficial=true&time=" + time;
         try {
             byte[] digest = MessageDigest.getInstance("SHA-512").digest(
                     (nonce + "/" + METHOD + "?" + query + "#" + secret).getBytes(StandardCharsets.UTF_8));
@@ -115,23 +116,32 @@ public class CodeforcesTrainingStandingsClient {
         var rows = new ArrayList<TeamTrainingResources.Row>();
         for (var row : rowsNode) {
             var party = row.path("party");
-            if (!"CONTESTANT".equals(party.path("participantType").asText())) continue;
+            var type = switch (party.path("participantType").asText()) {
+                case "CONTESTANT" -> ParticipantType.CONTESTANT;
+                case "OUT_OF_COMPETITION" -> ParticipantType.OUT_OF_COMPETITION;
+                case "VIRTUAL" -> ParticipantType.VIRTUAL;
+                default -> null;
+            };
+            if (type == null || party.path("ghost").asBoolean(false)) continue;
             var members = party.path("members");
             if (!members.isArray() || members.isEmpty()) throw invalidResponse();
             var handles = new ArrayList<String>();
             for (var member : members) {
                 String handle = member.path("handle").asText();
-                if (eligibleHandles.contains(handle.toLowerCase(Locale.ROOT))) handles.add(handle);
+                if (eligibleHandles.contains(handle.strip().toLowerCase(Locale.ROOT))) handles.add(handle);
             }
             if (handles.isEmpty()) continue;
             int rank = row.path("rank").asInt(0);
             var problemResults = row.path("problemResults");
-            if (rank < 1 || !problemResults.isArray() || problemResults.size() != problems.size()) throw invalidResponse();
+            if ((type == ParticipantType.CONTESTANT && rank < 1)
+                    || !problemResults.isArray() || problemResults.size() != problems.size()) throw invalidResponse();
             var problemPoints = new ArrayList<Double>();
             for (var problemResult : problemResults) problemPoints.add(points(problemResult));
-            rows.add(new TeamTrainingResources.Row(rank, points(row), List.copyOf(handles), List.copyOf(problemPoints)));
+            rows.add(new TeamTrainingResources.Row(rank > 0 ? rank : null, points(row), List.copyOf(handles),
+                    List.copyOf(problemPoints), type));
         }
-        rows.sort(Comparator.comparingInt(TeamTrainingResources.Row::rank));
+        rows.sort(Comparator.comparing((TeamTrainingResources.Row row) -> !row.official())
+                .thenComparing(TeamTrainingResources.Row::rank, Comparator.nullsLast(Comparator.naturalOrder())));
         return new TeamTrainingResources.Standings(now, List.copyOf(problems), List.copyOf(rows));
     }
 

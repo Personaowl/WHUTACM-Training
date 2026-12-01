@@ -1,7 +1,9 @@
 package com.whut.training.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.whut.training.domain.dto.TeamTrainingContest;
 import com.whut.training.domain.dto.TeamTrainingResources;
+import com.whut.training.domain.dto.TeamTrainingResources.ParticipantType;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.enums.UserRole;
@@ -37,6 +39,7 @@ class TeamTrainingResourcesIntegrationTest {
     @Autowired AuthTokenSessionRepository sessions;
     @Autowired TeamTrainingContestService contests;
     @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
     @MockBean CodeforcesTrainingStandingsClient upstream;
 
     private User user(String name, UserRole role, MemberType type, String handle) {
@@ -75,8 +78,8 @@ class TeamTrainingResourcesIntegrationTest {
         String adminToken = token(admin);
         String activeToken = token(active);
         var saved = new TeamTrainingResources.Standings(123L, List.of(new TeamTrainingResources.Problem("A", "Example")),
-                List.of(new TeamTrainingResources.Row(2, 1, List.of("CaseSensitive"), List.of(1.0)),
-                        new TeamTrainingResources.Row(3, 1, List.of("OtherHandle"), List.of(1.0))));
+                List.of(new TeamTrainingResources.Row(2, 1, List.of("CaseSensitive"), List.of(1.0), ParticipantType.CONTESTANT),
+                        new TeamTrainingResources.Row(3, 1, List.of("OtherHandle"), List.of(1.0), ParticipantType.CONTESTANT)));
         when(upstream.configured()).thenReturn(true);
         when(upstream.fetch("123456", Set.of("casesensitive", "otherhandle"))).thenReturn(saved)
                 .thenThrow(new BusinessException(502, "模拟 CF 不可用"));
@@ -134,46 +137,36 @@ class TeamTrainingResourcesIntegrationTest {
         String auth = token(admin);
         String path = API + contest(admin, "423456") + "/editorials";
         for (var bad : List.of(file("wrong.pdf", "not a PDF"), file("page.html", "text"),
-                file("../example.md", "text"), file("empty.txt", ""), file("binary.txt", "\u0000text"))) {
+                file("../example.md", "text"), file("unsupported.txt", "正文"), file("empty.md", ""), file("binary.md", "\u0000text"))) {
             mvc.perform(multipart(path).file(bad).header("Authorization", auth)).andExpect(status().isBadRequest());
         }
-        mvc.perform(multipart(path).file(new MockMultipartFile("file", "oversize.txt", "text/plain", new byte[900 * 1024 + 1]))
+        mvc.perform(multipart(path).file(new MockMultipartFile("file", "oversize.md", "text/plain", new byte[900 * 1024 + 1]))
                 .header("Authorization", auth)).andExpect(status().isPayloadTooLarge());
+        mvc.perform(multipart(path).file(file("editorial.markdown", "# 解法")).header("Authorization", auth))
+                .andExpect(status().isOk());
     }
 
-    @Test void finishedOfficialJsonCanBeImportedWithoutAnyRemoteCall() throws Exception {
-        var admin = user("importer", UserRole.ADMIN, MemberType.REGULAR, null);
-        var active = user("import-member", UserRole.USER, MemberType.ACTIVE_TEAM, "Owl");
-        String path = API + contest(admin, "523456");
-        String response = """
-                {"status":"OK","result":{"contest":{"id":523456,"phase":"FINISHED"},
-                  "problems":[{"index":"A","name":"Test"}],
-                  "rows":[{"party":{"participantType":"CONTESTANT","members":[{"handle":"owl"},{"handle":"Unbound"}]},
-                           "rank":3,"points":0.75,"problemResults":[{"points":0.75}]},
-                          {"party":{"participantType":"VIRTUAL","members":[{"handle":"owl"}]},
-                           "rank":1,"points":1,"problemResults":[{"points":1}]}]}}
-                """;
-        var file = file("standings.json", response);
-        mvc.perform(multipart(path + "/standings/import").file(file).header("Authorization", token(active)))
-                .andExpect(status().isForbidden());
-        String auth = token(admin);
-        mvc.perform(multipart(path + "/standings/import").file(file("wrong.json", response.replace("523456", "523457")))
-                .header("Authorization", auth)).andExpect(status().isBadRequest());
-        mvc.perform(multipart(path + "/standings/import").file(file).header("Authorization", auth)).andExpect(status().isOk());
-        mvc.perform(get(path + "/resources").header("Authorization", auth)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.standings.rows.length()").value(1))
+    @Test void olderSnapshotsWithoutParticipantTypeRemainReadable() throws Exception {
+        var admin = user("legacy-admin", UserRole.ADMIN, MemberType.REGULAR, null);
+        var member = user("legacy-member", UserRole.USER, MemberType.ACTIVE_TEAM, "Owl");
+        long id = contest(admin, "523456");
+        jdbc.update("INSERT INTO team_training_standings (training_id, synced_at_seconds, payload_json) VALUES (?, ?, ?)",
+                id, 123L, """
+                {"syncedAtSeconds":123,"problems":[{"index":"A","name":"Test"}],
+                 "rows":[{"rank":3,"points":0.75,"handles":["owl"],"problemPoints":[0.75]}]}
+                """);
+        mvc.perform(get(API + id + "/resources").header("Authorization", token(member))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.standings.rows[0].rank").value(3))
-                .andExpect(jsonPath("$.data.standings.rows[0].handles.length()").value(1))
-                .andExpect(jsonPath("$.data.standings.rows[0].problemPoints[0]").value(0.75));
-        verify(upstream, never()).fetch(anyString(), anySet());
+                .andExpect(jsonPath("$.data.standings.rows[0].participantType").value("CONTESTANT"));
     }
 
-    @Test void attendanceUsesCurrentRosterAndDoesNotCountUnmatchedMembersAsCompleted() throws Exception {
+    @Test void syncDisplaysUnofficialScoresAndAttendanceStillUsesOfficialResults() throws Exception {
         var admin = user("attendance-admin", UserRole.ADMIN, MemberType.REGULAR, null);
         user("zero", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamZero");
         var active = user("complete", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamOne");
         user("absent", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamAbsent");
         user("unbound", UserRole.USER, MemberType.ACTIVE_TEAM, null);
+        user("unofficial", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamUnofficial");
         user("ordinary-scorer", UserRole.USER, MemberType.REGULAR, "TeamOther");
         String path = API + contest(admin, "523499");
         String auth = token(admin);
@@ -184,29 +177,42 @@ class TeamTrainingResourcesIntegrationTest {
         String response = """
                 {"status":"OK","result":{"contest":{"id":523499,"phase":"FINISHED"},
                   "problems":[{"index":"A","name":"Example"}],
-                  "rows":[{"party":{"participantType":"CONTESTANT","members":[{"handle":"teamone"},{"handle":"Unrelated"}]},
+                  "rows":[{"party":{"participantType":"VIRTUAL","members":[{"handle":"teamone"}]},
+                           "rank":1,"points":1,"problemResults":[{"points":1}]},
+                          {"party":{"participantType":"OUT_OF_COMPETITION","members":[{"handle":"TeamUnofficial"}]},
+                           "rank":0,"points":1,"problemResults":[{"points":1}]},
+                          {"party":{"participantType":"MANAGER","members":[{"handle":"TeamAbsent"}]},
+                           "rank":2,"points":1,"problemResults":[{"points":1}]},
+                          {"party":{"participantType":"CONTESTANT","members":[{"handle":"teamone"},{"handle":"Unrelated"}]},
                            "rank":3,"points":0.25,"problemResults":[{"points":0.25}]},
                           {"party":{"participantType":"CONTESTANT","members":[{"handle":"TeamZero"}]},
                            "rank":4,"points":0,"problemResults":[{"points":0}]},
                           {"party":{"participantType":"CONTESTANT","members":[{"handle":"TeamOther"}]},
                            "rank":5,"points":0,"problemResults":[{"points":0}]}]}}
                 """;
-        mvc.perform(multipart(path + "/standings/import").file(file("standings.json", response)).header("Authorization", auth))
-                .andExpect(status().isOk());
+        var responseNode = json.readTree(response);
+        when(upstream.fetch(eq("523499"), anySet())).thenAnswer(call ->
+                CodeforcesTrainingStandingsClient.parse(responseNode, "523499", call.getArgument(1), 123L));
+        mvc.perform(post(path + "/standings/sync").header("Authorization", auth))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.officialRows").value(3))
+                .andExpect(jsonPath("$.data.unofficialRows").value(2));
         user("new-binding", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamLate");
         mvc.perform(get(path + "/attendance").header("Authorization", auth)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.members.length()").value(5))
+                .andExpect(jsonPath("$.data.members.length()").value(6))
                 .andExpect(jsonPath("$.data.members[*].status", org.hamcrest.Matchers.contains(
-                        "COMPLETED", "NO_POINTS", "NO_RECORD", "NOT_BOUND", "NOT_COVERED")))
+                        "COMPLETED", "NO_POINTS", "NO_RECORD", "NOT_BOUND", "UNOFFICIAL", "NOT_COVERED")))
                 .andExpect(jsonPath("$.data.members[0].rank").value(3));
         mvc.perform(get(path + "/resources").header("Authorization", memberToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberNames.teamone").value("training-resource-complete"))
                 .andExpect(jsonPath("$.data.standings.rows[0].handles.length()").value(1))
-                .andExpect(jsonPath("$.data.standings.rows.length()").value(3));
+                .andExpect(jsonPath("$.data.standings.rows[3].participantType").value("VIRTUAL"))
+                .andExpect(jsonPath("$.data.standings.rows[4].participantType").value("OUT_OF_COMPETITION"))
+                .andExpect(jsonPath("$.data.standings.rows[4].rank").doesNotExist())
+                .andExpect(jsonPath("$.data.standings.rows.length()").value(5));
         active.setCodeforcesHandle(null);
         users.save(active);
         mvc.perform(get(path + "/resources").header("Authorization", memberToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberNames.teamone").doesNotExist())
-                .andExpect(jsonPath("$.data.standings.rows.length()").value(2));
+                .andExpect(jsonPath("$.data.standings.rows.length()").value(3));
     }
 }

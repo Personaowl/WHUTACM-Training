@@ -30,20 +30,13 @@ public class TeamTrainingResourcesController {
     }
 
     @PostMapping("/standings/sync")
-    public ApiResponse<Void> sync(@PathVariable long id) {
-        service.sync(UserContext.getCurrentUser(), id);
-        return ApiResponse.ok();
+    public ApiResponse<TeamTrainingResources.SyncResult> sync(@PathVariable long id) {
+        return ApiResponse.ok(service.sync(UserContext.getCurrentUser(), id));
     }
 
     @GetMapping("/attendance")
     public ApiResponse<TeamTrainingAttendance> attendance(@PathVariable long id) {
         return ApiResponse.ok(service.attendance(UserContext.getCurrentUser(), id));
-    }
-
-    @PostMapping(value = "/standings/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<Void> importStandings(@PathVariable long id, @RequestPart("file") MultipartFile file) {
-        service.importStandings(UserContext.getCurrentUser(), id, file);
-        return ApiResponse.ok();
     }
 
     @PostMapping(value = "/editorials", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

@@ -1,102 +1,96 @@
 import { useState } from "react";
-import { Upload } from "lucide-react";
-import { removeTeamTrainingEditorial, syncTeamTrainingStandings, uploadTeamTrainingFile } from "../../api/contests";
-import { EditorialList } from "./TeamTrainingResources";
+import { RefreshCw, Upload } from "lucide-react";
+import { removeTeamTrainingEditorial, syncTeamTrainingStandings, uploadTeamTrainingEditorial } from "../../api/contests";
+import { EditorialList, StandingsPanel } from "./TeamTrainingResources";
 import TeamTrainingAttendance from "./TeamTrainingAttendance";
-import { SECONDARY } from "./teamTrainingLinks";
+import { PRIMARY, SECONDARY } from "./teamTrainingLinks";
 
 const MAX_BYTES = 900 * 1024;
 
-function UploadForm({ label, fileLabel, accept, hint, busy, onUpload }) {
+function EditorialUpload({ disabled, uploading, onUpload }) {
   const [file, setFile] = useState(null);
-  return (
-    <form className="grid gap-2" onSubmit={async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      if (file && await onUpload(file)) {
-        form.reset();
-        setFile(null);
-      }
-    }}>
-      <label className="grid min-w-0 gap-1 text-sm font-medium">{fileLabel}
-        <input type="file" accept={accept} required disabled={busy} onChange={event => setFile(event.target.files?.[0] || null)}
-          className="block min-h-11 w-full min-w-0 max-w-full rounded-ui border border-border bg-bg-primary p-2 text-sm" />
-      </label>
-      <p className="m-0 text-sm text-text-secondary">{hint}</p>
-      <button type="submit" disabled={busy || !file} className={SECONDARY + " justify-self-start"}>
-        <Upload size={14} aria-hidden="true" />{busy ? "请稍候…" : label}
-      </button>
-    </form>
-  );
+  return <form className="training-editorial-upload" onSubmit={async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (file && await onUpload(file)) {
+      form.reset();
+      setFile(null);
+    }
+  }}>
+    <label className="grid min-w-0 gap-1.5 text-sm font-semibold">选择题解文件
+      <input type="file" accept=".pdf,.md,.markdown" required disabled={disabled} onChange={event => setFile(event.target.files?.[0] || null)}
+        className="training-file-input" />
+    </label>
+    <button type="submit" disabled={disabled || !file} className={SECONDARY}>
+      <Upload size={15} aria-hidden="true" />{uploading ? "上传中…" : "上传题解"}
+    </button>
+    <p className="training-upload-hint">支持 PDF、UTF-8 Markdown，单份最多 900 KiB。</p>
+  </form>;
 }
 
 export default function TeamTrainingManagement({ contestId, result, reload, loading }) {
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [feedback, setFeedback] = useState(null);
   const [revision, setRevision] = useState(0);
-  const disabled = loading || busy;
+  const disabled = loading || Boolean(busy);
 
-  async function mutate(action, success, refreshAttendance = false) {
+  async function mutate(section, action, success) {
     if (disabled) return false;
-    setBusy(true);
-    setNotice("");
-    setError("");
+    setBusy(section);
+    setFeedback(null);
     try {
       const response = await action();
       if (response?.code !== 200) {
-        setError(response?.message || "操作失败，请稍后重试");
+        setFeedback({ section, error: true, text: response?.message || "操作失败，请稍后重试" });
         return false;
       }
-      setNotice(success);
+      setFeedback({ section, text: success(response.data) });
       reload();
-      if (refreshAttendance) setRevision(value => value + 1);
+      if (section === "sync") setRevision(value => value + 1);
       return true;
     } catch {
-      setError("操作失败，请稍后重试");
+      setFeedback({ section, error: true, text: "操作失败，请稍后重试" });
       return false;
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  function upload(file, isStandings) {
-    if (!file.size || file.size > MAX_BYTES) {
-      setNotice("");
-      setError("请选择非空且不超过 900 KiB 的文件");
+  function sync() {
+    return mutate("sync", () => syncTeamTrainingStandings(contestId), data => {
+      if (!data) return "榜单已更新，请查看同步结果。";
+      if (!data.officialRows && !data.unofficialRows) return "已读取 CF 榜单，但未匹配到本站账号。";
+      return `同步完成 · 正式 ${data.officialRows} 条，虚拟或赛外 ${data.unofficialRows} 条。`;
+    });
+  }
+
+  function upload(file) {
+    if (!/\.(pdf|md|markdown)$/i.test(file.name) || !file.size || file.size > MAX_BYTES) {
+      setFeedback({ section: "editorial", error: true, text: "请选择非空且不超过 900 KiB 的 PDF 或 Markdown。" });
       return false;
     }
-    return mutate(() => uploadTeamTrainingFile(contestId, file, isStandings),
-      isStandings ? "成绩已导入" : "题解已上传", isStandings);
+    return mutate("editorial", () => uploadTeamTrainingEditorial(contestId, file), () => "题解已上传");
   }
 
-  return <div className="grid min-w-0 gap-4" aria-busy={busy}>
-    {notice && <p role="status" className="m-0 text-sm text-success">{notice}</p>}
-    {error && <p role="alert" className="m-0 text-sm text-error">{error}</p>}
-    <section className="grid min-w-0 gap-2 rounded-ui border border-border bg-bg-secondary p-3 sm:p-4" aria-label="更新成绩">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-base font-semibold">成绩管理</h3>
-        <button type="button" className={SECONDARY} disabled={disabled || !result.syncConfigured}
-          onClick={() => mutate(() => syncTeamTrainingStandings(contestId), "成绩已同步", true)}>同步 CF 成绩</button>
-      </div>
-      {!result.syncConfigured && <p className="m-0 text-sm text-text-secondary">未配置组织者的 CF API 凭据，可先手动导入。</p>}
-      <details className="rounded-ui border border-border bg-bg-primary px-3">
-        <summary className="cursor-pointer py-3 text-sm">手动导入榜单</summary>
-        <div className="pb-3">
-          <UploadForm label="导入榜单 JSON" fileLabel="选择榜单文件" accept=".json,application/json" busy={disabled}
-            hint="请选择该场已结束赛事的完整 Codeforces 榜单 API 响应。导入成功会替换旧榜单。"
-            onUpload={file => upload(file, true)} />
-        </div>
-      </details>
-    </section>
+  function notice(section) {
+    if (feedback?.section !== section) return null;
+    return <p className="training-feedback" data-error={Boolean(feedback.error)} role={feedback.error ? "alert" : "status"}>
+      {feedback.text}
+    </p>;
+  }
+
+  return <>
+    <StandingsPanel result={result}
+      actions={<button type="button" className={PRIMARY} disabled={disabled || !result.syncConfigured} onClick={sync}>
+        <RefreshCw size={16} aria-hidden="true" />{busy === "sync" ? "同步中…" : "同步 CF 成绩"}
+      </button>}
+      feedback={<>{notice("sync")}{!result.syncConfigured &&
+        <p className="training-feedback">尚未配置组织者的 Codeforces API 凭据。</p>}</>} />
     <TeamTrainingAttendance contestId={contestId} revision={revision} />
-    <EditorialList contestId={contestId} files={result.editorials} renderAction={file =>
-      file.canRemove && <button type="button" disabled={disabled} className={SECONDARY + " text-error"}
+    <EditorialList contestId={contestId} files={result.editorials}
+      renderAction={file => file.canRemove && <button type="button" disabled={disabled} className={SECONDARY + " text-error"}
         onClick={() => { if (window.confirm("确定移除这份题解？")) mutate(
-          () => removeTeamTrainingEditorial(contestId, file.id), "题解已移除"); }}>移除</button>
-    } />
-    <UploadForm label="上传题解" fileLabel="选择题解文件" accept=".pdf,.md,.txt" busy={disabled}
-      hint="PDF、Markdown 或 UTF-8 TXT，单份最多 900 KiB。能查看这场比赛的成员都可下载。"
-      onUpload={file => upload(file, false)} />
-  </div>;
+          "editorial", () => removeTeamTrainingEditorial(contestId, file.id), () => "题解已移除"); }}>移除</button>}
+      upload={<>{notice("editorial")}<EditorialUpload disabled={disabled} uploading={busy === "editorial"} onUpload={upload} /></>} />
+  </>;
 }

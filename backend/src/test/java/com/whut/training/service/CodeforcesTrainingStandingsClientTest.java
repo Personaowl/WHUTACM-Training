@@ -14,9 +14,9 @@ class CodeforcesTrainingStandingsClientTest {
 
     @Test void signingUsesSortedParametersAndDoesNotSendSecret() {
         assertThat(CodeforcesTrainingStandingsClient.signedQuery("test-key", "test-secret", "123456", 1800000000L, "a0b1c2"))
-                .isEqualTo("apiKey=test-key&contestId=123456&time=1800000000&apiSig=a0b1c2"
-                        + "c3c9b717dc2b7f66aa708071371b46b7facf907f9422291041bb9f608aa23413d3"
-                        + "aa499c455312bd28c3f66a6fb131c8704976a27025641ce064494852cb4862");
+                .isEqualTo("apiKey=test-key&contestId=123456&showUnofficial=true&time=1800000000&apiSig=a0b1c2"
+                        + "1e48cb6e835eb340476b64a700dfb73adc43b489d63d9f8e6a28655a7ded49308fab"
+                        + "a05d1a17ba6a2bf70bb6b07d719fa791e7119a9c52e7bf24d3981fbd60f5");
     }
 
     @Test void rejectsInProgressContestAndDoesNotExposeRemoteErrors() throws Exception {

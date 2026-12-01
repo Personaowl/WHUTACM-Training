@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { codeforcesStandingsUrl } from "../src/components/training/teamTrainingLinks.js";
+import { codeforcesContestUrl, codeforcesStandingsUrl } from "../src/components/training/teamTrainingLinks.js";
 
 test("links to the original CF standings for each supported contest path", () => {
   for (const [source, target] of [
-    ["/contests/123456", "/contest/123456/standings"],
+    ["/contests/1234", "/contest/1234/standings"],
+    ["/contests/735509", "/gym/735509/standings"],
     ["/contest/123456", "/contest/123456/standings"],
     ["/gym/123456/", "/gym/123456/standings"],
     ["/group/TestGroup/contest/123456", "/group/TestGroup/contest/123456/standings"],
   ]) {
     assert.equal(codeforcesStandingsUrl("https://codeforces.com" + source), "https://codeforces.com" + target);
+    assert.equal(codeforcesContestUrl("https://codeforces.com" + source), "https://codeforces.com" + target.replace(/\/standings$/, ""));
   }
 });
 

@@ -158,15 +158,16 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 | DELETE /api/team-training-contests/{id} | 管理员；仅移除本站记录 |
 | GET /api/team-training-contests/{id}/resources | 已登录；读取当前仍匹配的本站榜单、CF 账号到站内显示名的映射及文件元信息 |
 | GET /api/team-training-contests/{id}/attendance | 管理员；按当前现役名单返回比赛完成状态、原 CF 排名、分数及得分题数 |
-| POST /api/team-training-contests/{id}/standings/sync | 管理员；用组织者凭据请求赛事榜单，比赛结束后才保存；失败不替换旧成绩 |
-| POST /api/team-training-contests/{id}/standings/import | 管理员；multipart 的 file 字段为对应场次的已结束 CF 榜单 API JSON |
-| POST /api/team-training-contests/{id}/editorials | 管理员；multipart 的 file 字段为 PDF、Markdown 或 UTF-8 TXT |
+| POST /api/team-training-contests/{id}/standings/sync | 管理员；赛后使用组织者凭据同步，返回匹配到的 officialRows 和 unofficialRows；失败不替换旧成绩 |
+| POST /api/team-training-contests/{id}/editorials | 管理员；multipart 的 file 字段仅支持 PDF 和 UTF-8 Markdown |
 | GET /api/team-training-contests/{id}/editorials/{fileId}/download | 已登录；携带访问令牌，返回二进制附件，不缓存 |
 | DELETE /api/team-training-contests/{id}/editorials/{fileId} | 管理员 |
 
 发布/编辑 JSON 只需 title、contestUrl、invitationUrl。比赛 ID 从链接提取，不可重复发布；链接只接受 Codeforces HTTPS 的对应路径，不执行服务器端请求。
 
 比赛编号一经发布不可改，可编辑同一场的链接。移除赛事连同本站榜单及题解一起移除。上传上限 900 KiB。新旧比赛均对登录成员开放，现役考勤与管理操作仍限管理员。
+
+榜单每行携带 participantType（CONTESTANT、VIRTUAL 或 OUT_OF_COMPETITION），未提供有效原排名时 rank 为 null。考勤只采用正式参赛结果；只有虚拟或赛外成绩的队员标记为 UNOFFICIAL。
 
 ## 7. 管理、训练看板与导出
 

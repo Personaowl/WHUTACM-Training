@@ -1,12 +1,22 @@
 import { useEffect, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Flag, Link2, ListOrdered, Swords } from "lucide-react";
 import { getTeamTrainingContests } from "../../api/contests";
 import { useAuth } from "../../context/AuthContext";
 import EmptyState from "../ui/EmptyState";
 import Pagination from "../ui/Pagination";
 import { ListSkeleton } from "../ui/Skeleton";
 import TeamTrainingResources from "./TeamTrainingResources";
-import { codeforcesStandingsUrl, PRIMARY, SECONDARY } from "./teamTrainingLinks";
+import { codeforcesContestUrl, codeforcesStandingsUrl, SECONDARY } from "./teamTrainingLinks";
+import "./TeamTrainingContests.css";
+
+function MatchLink({ href, icon: Icon, children }) {
+  if (!href) return null;
+  return <a className="training-match-link" href={href} target="_blank" rel="noopener noreferrer">
+    <Icon size={17} aria-hidden="true" />
+    <span>{children}</span>
+    <ExternalLink className="training-match-external" size={14} aria-hidden="true" />
+  </a>;
+}
 
 export default function TeamTrainingContests({ page, onPageChange, revision = 0, renderActions, renderManagement }) {
   const { user } = useAuth();
@@ -38,24 +48,22 @@ export default function TeamTrainingContests({ page, onPageChange, revision = 0,
   return <div className="grid min-w-0 gap-3">
     {view.items.map(contest => {
       const standingsUrl = codeforcesStandingsUrl(contest.contestUrl);
-      return <article key={contest.id} className="grid min-w-0 gap-4 rounded-ui border border-border bg-bg-primary p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="m-0 break-words text-lg font-bold">{contest.title}</h2>
-            <p className="mt-1 mb-0 text-sm text-text-secondary">Codeforces #{contest.contestId}</p>
+      const contestUrl = codeforcesContestUrl(contest.contestUrl);
+      return <article key={contest.id} className="training-match">
+        <header className="training-match-header">
+          <div className="training-match-identity">
+            <span className="training-match-mark" aria-hidden="true"><Flag size={23} /></span>
+            <div className="min-w-0">
+              <p>Codeforces{contestUrl?.startsWith("https://codeforces.com/gym/") ? " Gym" : ""} · #{contest.contestId}</p>
+              <h2>{contest.title}</h2>
+            </div>
           </div>
           {renderActions?.(contest)}
-        </div>
-        <div className="flex flex-wrap items-start gap-2">
-          <a className={PRIMARY} href={contest.invitationUrl} target="_blank" rel="noopener noreferrer">
-            接受邀请 <ExternalLink size={14} aria-hidden="true" />
-          </a>
-          <a className={SECONDARY} href={contest.contestUrl} target="_blank" rel="noopener noreferrer">
-            打开比赛 <ExternalLink size={14} aria-hidden="true" />
-          </a>
-          {standingsUrl && <a className={SECONDARY} href={standingsUrl} target="_blank" rel="noopener noreferrer">
-            CF 原榜单 <ExternalLink size={14} aria-hidden="true" />
-          </a>}
+        </header>
+        <div className="training-match-links">
+          <MatchLink href={contest.invitationUrl} icon={Link2}>邀请链接</MatchLink>
+          <MatchLink href={contestUrl} icon={Swords}>比赛链接</MatchLink>
+          <MatchLink href={standingsUrl} icon={ListOrdered}>CF 原榜单</MatchLink>
         </div>
         <TeamTrainingResources contestId={contest.id} renderManagement={renderManagement} />
       </article>;
