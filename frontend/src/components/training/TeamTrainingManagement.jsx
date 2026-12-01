@@ -28,7 +28,7 @@ function EditorialUpload({ disabled, uploading, onUpload }) {
   </form>;
 }
 
-export default function TeamTrainingManagement({ contestId, result, reload, loading }) {
+export default function TeamTrainingManagement({ contestId, standingsUrl, result, reload, loading }) {
   const [busy, setBusy] = useState("");
   const [feedback, setFeedback] = useState(null);
   const [revision, setRevision] = useState(0);
@@ -80,7 +80,7 @@ export default function TeamTrainingManagement({ contestId, result, reload, load
   }
 
   return <>
-    <StandingsPanel result={result}
+    <StandingsPanel result={result} standingsUrl={standingsUrl}
       actions={<button type="button" className={PRIMARY} disabled={disabled || !result.syncConfigured} onClick={sync}>
         <RefreshCw size={16} aria-hidden="true" />{busy === "sync" ? "同步中…" : "同步 CF 成绩"}
       </button>}

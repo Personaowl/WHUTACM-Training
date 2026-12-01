@@ -59,14 +59,17 @@ public class TeamTrainingResourcesService {
             var rows = snapshot.rows().stream().map(row -> {
                 var handles = row.handles().stream().filter(handle -> boundNames.containsKey(handleKey(handle))).toList();
                 handles.forEach(handle -> memberNames.put(handle, boundNames.get(handleKey(handle))));
-                return new TeamTrainingResources.Row(row.rank(), row.points(), handles, row.problemPoints(), row.participantType());
+                return new TeamTrainingResources.Row(row.rank(), row.points(), handles, row.problemPoints(), row.participantType(),
+                        row.penalty(), row.problemResults());
             }).filter(row -> !row.handles().isEmpty()).toList();
-            standings = new TeamTrainingResources.Standings(snapshot.syncedAtSeconds(), snapshot.problems(), rows);
+            standings = new TeamTrainingResources.Standings(snapshot.syncedAtSeconds(), snapshot.problems(), rows,
+                    snapshot.contestType(), snapshot.frozen());
         }
         boolean admin = TeamTrainingContestService.isAdmin(user);
         var files = repository.listFiles(contestId).stream().map(file -> new TeamTrainingResources.Editorial(
                 file.id(), file.name(), file.size(), file.uploadedAt(), file.uploader(), admin)).toList();
-        return new TeamTrainingResources(standings, Map.copyOf(memberNames), files, admin && client.configured());
+        var icpcStatus = standings == null ? TeamTrainingResources.IcpcStatus.NOT_SYNCED : standings.icpcStatus();
+        return new TeamTrainingResources(standings, icpcStatus, Map.copyOf(memberNames), files, admin && client.configured());
     }
 
     public TeamTrainingAttendance attendance(User user, long contestId) {
@@ -125,7 +128,7 @@ public class TeamTrainingResourcesService {
                                Set<String> coveredHandles) {
         try {
             String payload = mapper.writeValueAsString(new StoredStandings(standings.syncedAtSeconds(),
-                    standings.problems(), standings.rows(), coveredHandles));
+                    standings.problems(), standings.rows(), coveredHandles, standings.contestType(), standings.frozen()));
             transaction.executeWithoutResult(ignored -> {
                 contests.requireContest(user, contest.id(), true);
                 repository.saveStandings(contest.id(), standings.syncedAtSeconds(), payload);
@@ -184,7 +187,8 @@ public class TeamTrainingResourcesService {
 
     // Snapshots saved before coverage tracking have null coveredHandles.
     private record StoredStandings(long syncedAtSeconds, List<TeamTrainingResources.Problem> problems,
-                                  List<TeamTrainingResources.Row> rows, Set<String> coveredHandles) {}
+                                  List<TeamTrainingResources.Row> rows, Set<String> coveredHandles,
+                                  String contestType, Boolean frozen) {}
 
     private static void validateContent(String lowerName, byte[] bytes) throws IOException {
         if (lowerName.endsWith(".pdf")) {

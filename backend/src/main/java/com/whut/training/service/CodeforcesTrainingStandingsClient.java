@@ -18,7 +18,6 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -114,6 +113,8 @@ public class CodeforcesTrainingStandingsClient {
             problems.add(new TeamTrainingResources.Problem(index, name));
         }
         var rows = new ArrayList<TeamTrainingResources.Row>();
+        String contestType = contest.path("type").asText("UNKNOWN");
+        var frozen = contest.path("frozen");
         for (var row : rowsNode) {
             var party = row.path("party");
             var type = switch (party.path("participantType").asText()) {
@@ -131,18 +132,28 @@ public class CodeforcesTrainingStandingsClient {
                 if (eligibleHandles.contains(handle.strip().toLowerCase(Locale.ROOT))) handles.add(handle);
             }
             if (handles.isEmpty()) continue;
-            int rank = row.path("rank").asInt(0);
+            Integer rank = integer(row.path("rank"));
             var problemResults = row.path("problemResults");
-            if ((type == ParticipantType.CONTESTANT && rank < 1)
+            if ((type == ParticipantType.CONTESTANT && (rank == null || rank < 1))
                     || !problemResults.isArray() || problemResults.size() != problems.size()) throw invalidResponse();
             var problemPoints = new ArrayList<Double>();
-            for (var problemResult : problemResults) problemPoints.add(points(problemResult));
-            rows.add(new TeamTrainingResources.Row(rank > 0 ? rank : null, points(row), List.copyOf(handles),
-                    List.copyOf(problemPoints), type));
+            var details = new ArrayList<TeamTrainingResources.ProblemResult>();
+            for (var problemResult : problemResults) {
+                problemPoints.add(points(problemResult));
+                if ("ICPC".equals(contestType)) details.add(new TeamTrainingResources.ProblemResult(
+                        integer(problemResult.path("rejectedAttemptCount")),
+                        integer(problemResult.path("bestSubmissionTimeSeconds")), "FINAL".equals(problemResult.path("type").asText())));
+            }
+            rows.add(new TeamTrainingResources.Row(rank != null && rank > 0 ? rank : null, points(row), List.copyOf(handles),
+                    List.copyOf(problemPoints), type, integer(row.path("penalty")), List.copyOf(details)));
         }
-        rows.sort(Comparator.comparing((TeamTrainingResources.Row row) -> !row.official())
-                .thenComparing(TeamTrainingResources.Row::rank, Comparator.nullsLast(Comparator.naturalOrder())));
-        return new TeamTrainingResources.Standings(now, List.copyOf(problems), List.copyOf(rows));
+        // Keep the source order; ranks and penalty are never recalculated locally.
+        return new TeamTrainingResources.Standings(now, List.copyOf(problems), List.copyOf(rows),
+                contestType, frozen.isBoolean() ? frozen.booleanValue() : null);
+    }
+
+    private static Integer integer(JsonNode node) {
+        return node.isIntegralNumber() && node.canConvertToInt() ? node.intValue() : null;
     }
 
     private static double points(JsonNode node) {

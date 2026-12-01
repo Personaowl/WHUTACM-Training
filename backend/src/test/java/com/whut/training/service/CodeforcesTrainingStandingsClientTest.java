@@ -1,6 +1,7 @@
 package com.whut.training.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.whut.training.domain.dto.TeamTrainingResources.IcpcStatus;
 import com.whut.training.exception.BusinessException;
 import org.junit.jupiter.api.Test;
 
@@ -11,6 +12,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CodeforcesTrainingStandingsClientTest {
     private final ObjectMapper json = new ObjectMapper();
+    private static final String ICPC_RESPONSE = """
+            {"status":"OK","result":{"contest":{"id":123456,"phase":"FINISHED","type":"ICPC","frozen":false},
+              "problems":[{"index":"A","name":"First"},{"index":"B","name":"Second"},{"index":"C","name":"Third"}],
+              "rows":[{"party":{"participantType":"VIRTUAL","members":[{"handle":"Owl"}]},
+                "rank":5,"points":1,"penalty":79,"problemResults":[
+                  {"points":1,"type":"FINAL","rejectedAttemptCount":1,"bestSubmissionTimeSeconds":3545},
+                  {"points":0,"type":"FINAL","rejectedAttemptCount":2},
+                  {"points":0,"type":"FINAL","rejectedAttemptCount":0}]}]}}
+            """;
 
     @Test void signingUsesSortedParametersAndDoesNotSendSecret() {
         assertThat(CodeforcesTrainingStandingsClient.signedQuery("test-key", "test-secret", "123456", 1800000000L, "a0b1c2"))
@@ -33,5 +43,31 @@ class CodeforcesTrainingStandingsClientTest {
                     assertThat(e.getCode()).isEqualTo(502);
                     assertThat(e.getMessage()).doesNotContain("sensitive upstream response");
                 });
+    }
+
+    @Test void icpcBoardUsesTheOriginalPenaltyAndFullProblemResults() throws Exception {
+        var board = parseIcpc(ICPC_RESPONSE);
+        assertThat(board.icpcStatus()).isEqualTo(IcpcStatus.AVAILABLE);
+        var row = board.rows().get(0);
+        assertThat(row.rank()).isEqualTo(5);
+        assertThat(row.penalty()).isEqualTo(79);
+        assertThat(row.problemResults().get(0).bestSubmissionTimeSeconds()).isEqualTo(3545);
+        assertThat(row.problemResults().get(1).rejectedAttempts()).isEqualTo(2);
+    }
+
+    @Test void hidesBoardWhenItsFormatOrFinalScoringCannotBeVerified() throws Exception {
+        assertThat(parseIcpc(ICPC_RESPONSE.replace("\"ICPC\"", "\"IOI\"")).icpcStatus()).isEqualTo(IcpcStatus.NOT_ICPC);
+        for (var incomplete : new String[] {
+                ICPC_RESPONSE.replace("\"penalty\":79,", ""),
+                ICPC_RESPONSE.replace("\"frozen\":false", "\"frozen\":true"),
+                ICPC_RESPONSE.replace("\"type\":\"FINAL\"", "\"type\":\"PRELIMINARY\""),
+                ICPC_RESPONSE.replace(",\"bestSubmissionTimeSeconds\":3545", ""),
+                ICPC_RESPONSE.replace(",\"rejectedAttemptCount\":2", ""),
+                ICPC_RESPONSE.replace("\"rank\":5,\"points\":1", "\"rank\":5,\"points\":2")
+        }) assertThat(parseIcpc(incomplete).icpcStatus()).isEqualTo(IcpcStatus.INCOMPLETE);
+    }
+
+    private com.whut.training.domain.dto.TeamTrainingResources.Standings parseIcpc(String response) throws Exception {
+        return CodeforcesTrainingStandingsClient.parse(json.readTree(response), "123456", Set.of("owl"), 1L);
     }
 }

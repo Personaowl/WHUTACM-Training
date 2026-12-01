@@ -1,69 +1,42 @@
 import { useEffect, useState } from "react";
-import { BookOpen, ChevronDown, Download, FileText, ListOrdered } from "lucide-react";
+import { BookOpen, ChevronDown, Download, ExternalLink, FileText, Table2 } from "lucide-react";
 import { downloadTeamTrainingEditorial, getTeamTrainingResources } from "../../api/contests";
-import Pagination from "../ui/Pagination";
+import IcpcStandingsTable from "./IcpcStandingsTable";
 import { SECONDARY as BUTTON, TIME } from "./teamTrainingLinks";
 
-const PAGE_SIZE = 20;
-const PARTICIPATION = { CONTESTANT: "正式参赛", OUT_OF_COMPETITION: "赛外参赛", VIRTUAL: "虚拟参赛" };
+const STANDINGS_FALLBACK = {
+  NOT_SYNCED: "暂未同步赛后成绩。",
+  RESYNC_REQUIRED: "旧榜单没有罚时明细，重新同步后才能展示。",
+  NOT_ICPC: "CF 未提供此赛事的 ICPC 榜单。",
+  INCOMPLETE: "罚时或单题明细不完整，本站暂不展示榜单。",
+};
 
 function PanelEmpty({ icon: Icon, children }) {
   return <p className="training-panel-empty"><Icon size={18} aria-hidden="true" />{children}</p>;
 }
 
-export function StandingsPanel({ result, actions, feedback }) {
-  return <section className="training-panel" aria-label="本站榜单">
+export function StandingsPanel({ result, standingsUrl, actions, feedback }) {
+  const { standings, icpcStatus } = result;
+  const available = icpcStatus === "AVAILABLE" && Boolean(standings?.rows.length);
+  const emptyText = icpcStatus === "AVAILABLE" ? "未匹配到本站账号，请核对 CF 参赛账号和绑定。"
+    : STANDINGS_FALLBACK[icpcStatus] || "暂未取得可核验的 ICPC 榜单。";
+  return <section className="training-panel icpc-panel" aria-label="本站榜单">
     <header className="training-panel-heading">
       <div>
-        <h3><ListOrdered size={18} aria-hidden="true" />本站榜单</h3>
-        <p>{result.standings ? "更新于 " + TIME.format(result.standings.syncedAtSeconds * 1000) : "成绩来自 Codeforces"}</p>
+        <h3><Table2 size={18} aria-hidden="true" />本站榜单{available && <span className="icpc-format-label">ICPC</span>}</h3>
+        <p>{standings ? "更新于 " + TIME.format(standings.syncedAtSeconds * 1000) : "成绩来自 Codeforces"}</p>
       </div>
       {actions}
     </header>
     {feedback}
-    {result.standings ? <StandingsTable standings={result.standings} memberNames={result.memberNames} /> :
-      <PanelEmpty icon={ListOrdered}>暂未同步赛后成绩。</PanelEmpty>}
+    {available ? <IcpcStandingsTable standings={standings} memberNames={result.memberNames} /> :
+      <div className="icpc-fallback">
+        <PanelEmpty icon={Table2}>{emptyText}</PanelEmpty>
+        {standingsUrl && <a className={BUTTON} href={standingsUrl} target="_blank" rel="noopener noreferrer">
+          CF 原榜单 <ExternalLink size={14} aria-hidden="true" />
+        </a>}
+      </div>}
   </section>;
-}
-
-function StandingsTable({ standings, memberNames }) {
-  const [page, setPage] = useState(1);
-  const pages = Math.max(1, Math.ceil(standings.rows.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pages);
-  const rows = standings.rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  return (
-    <>
-      {!rows.length ? <PanelEmpty icon={ListOrdered}>未匹配到本站账号。可对照 CF 原榜单，确认参赛账号已在本站绑定。</PanelEmpty> : (
-        <div tabIndex={0} role="region" aria-label="训练赛榜单（可横向滚动）" className="max-w-full overflow-x-auto rounded-ui border border-border bg-bg-primary">
-          <table className="w-full border-collapse text-sm">
-            <thead className="bg-bg-secondary">
-              <tr>
-                {["原排名", "本站成员 / CF 账号", "参赛类型", "总分"].map(title => <th key={title} scope="col" className="whitespace-nowrap px-3 py-2 text-left">{title}</th>)}
-                {standings.problems.map((problem, i) => <th key={i} scope="col" title={problem.name} className="whitespace-nowrap px-3 py-2 text-right">{problem.index}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, i) => (
-                <tr key={i} className="border-t border-border">
-                  <td className="px-3 py-2 tabular-nums">{row.rank ?? "—"}</td>
-                  <td className="px-3 py-2">{row.handles.map(handle => <div key={handle} className="flex flex-wrap items-baseline gap-x-2">
-                    <strong className="font-semibold">{memberNames?.[handle] ?? handle}</strong>
-                    {memberNames?.[handle] && memberNames[handle] !== handle && <span className="text-text-secondary">{handle}</span>}
-                  </div>)}</td>
-                  <td className="px-3 py-2"><span className="training-participation" data-type={row.participantType || "CONTESTANT"}>
-                    {PARTICIPATION[row.participantType || "CONTESTANT"]}
-                  </span></td>
-                  <td className="px-3 py-2 tabular-nums">{row.points}</td>
-                  {row.problemPoints.map((points, j) => <td key={j} className="px-3 py-2 text-right tabular-nums">{points}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <Pagination page={currentPage} totalPages={pages} onPageChange={setPage} />
-    </>
-  );
 }
 
 export function EditorialList({ contestId, files, renderAction, upload }) {
@@ -116,7 +89,7 @@ export function EditorialList({ contestId, files, renderAction, upload }) {
   </section>;
 }
 
-function ResourcesPanel({ contestId, renderManagement }) {
+function ResourcesPanel({ contestId, standingsUrl, renderManagement }) {
   const [result, setResult] = useState(null);
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -145,14 +118,14 @@ function ResourcesPanel({ contestId, renderManagement }) {
       <p role="alert" className="m-0 text-sm text-error">{error}</p>
       <button type="button" className={BUTTON} onClick={reload}>重试</button>
     </div>}
-    {result && (renderManagement ? renderManagement({ contestId, result, reload, loading }) : <>
-      <StandingsPanel result={result} />
+    {result && (renderManagement ? renderManagement({ contestId, standingsUrl, result, reload, loading }) : <>
+      <StandingsPanel result={result} standingsUrl={standingsUrl} />
       <EditorialList contestId={contestId} files={result.editorials} />
     </>)}
   </div>;
 }
 
-export default function TeamTrainingResources({ contestId, renderManagement }) {
+export default function TeamTrainingResources({ contestId, standingsUrl, renderManagement }) {
   const [open, setOpen] = useState(false);
   const panelId = "training-resources-" + contestId;
   return (
@@ -163,7 +136,7 @@ export default function TeamTrainingResources({ contestId, renderManagement }) {
         <ChevronDown size={17} aria-hidden="true" />
       </button>
       <div id={panelId} hidden={!open}>
-        {open && <ResourcesPanel contestId={contestId} renderManagement={renderManagement} />}
+        {open && <ResourcesPanel contestId={contestId} standingsUrl={standingsUrl} renderManagement={renderManagement} />}
       </div>
     </div>
   );

@@ -78,8 +78,10 @@ class TeamTrainingResourcesIntegrationTest {
         String adminToken = token(admin);
         String activeToken = token(active);
         var saved = new TeamTrainingResources.Standings(123L, List.of(new TeamTrainingResources.Problem("A", "Example")),
-                List.of(new TeamTrainingResources.Row(2, 1, List.of("CaseSensitive"), List.of(1.0), ParticipantType.CONTESTANT),
-                        new TeamTrainingResources.Row(3, 1, List.of("OtherHandle"), List.of(1.0), ParticipantType.CONTESTANT)));
+                List.of(new TeamTrainingResources.Row(2, 1, List.of("CaseSensitive"), List.of(1.0), ParticipantType.CONTESTANT, 31,
+                                List.of(new TeamTrainingResources.ProblemResult(1, 660, true))),
+                        new TeamTrainingResources.Row(3, 1, List.of("OtherHandle"), List.of(1.0), ParticipantType.CONTESTANT, 33,
+                                List.of(new TeamTrainingResources.ProblemResult(0, 1980, true)))), "ICPC", false);
         when(upstream.configured()).thenReturn(true);
         when(upstream.fetch("123456", Set.of("casesensitive", "otherhandle"))).thenReturn(saved)
                 .thenThrow(new BusinessException(502, "模拟 CF 不可用"));
@@ -89,8 +91,12 @@ class TeamTrainingResourcesIntegrationTest {
         mvc.perform(post(path + "/standings/sync").header("Authorization", adminToken)).andExpect(status().isBadGateway());
         mvc.perform(get(path + "/resources").header("Authorization", activeToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.syncConfigured").value(false))
+                .andExpect(jsonPath("$.data.icpcStatus").value("AVAILABLE"))
                 .andExpect(jsonPath("$.data.standings.rows[0].rank").value(2))
                 .andExpect(jsonPath("$.data.standings.rows[0].handles[0]").value("CaseSensitive"))
+                .andExpect(jsonPath("$.data.standings.rows[0].penalty").value(31))
+                .andExpect(jsonPath("$.data.standings.rows[0].problemResults[0].rejectedAttempts").value(1))
+                .andExpect(jsonPath("$.data.standings.rows[0].problemResults[0].bestSubmissionTimeSeconds").value(660))
                 .andExpect(jsonPath("$.data.standings.rows[0].problemPoints[0]").value(1.0));
         mvc.perform(get(path + "/resources").header("Authorization", token(ordinary))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.standings.rows[1].handles[0]").value("OtherHandle"));
@@ -156,6 +162,7 @@ class TeamTrainingResourcesIntegrationTest {
                  "rows":[{"rank":3,"points":0.75,"handles":["owl"],"problemPoints":[0.75]}]}
                 """);
         mvc.perform(get(API + id + "/resources").header("Authorization", token(member))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.icpcStatus").value("RESYNC_REQUIRED"))
                 .andExpect(jsonPath("$.data.standings.rows[0].rank").value(3))
                 .andExpect(jsonPath("$.data.standings.rows[0].participantType").value("CONTESTANT"));
     }
@@ -205,9 +212,10 @@ class TeamTrainingResourcesIntegrationTest {
         mvc.perform(get(path + "/resources").header("Authorization", memberToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberNames.teamone").value("training-resource-complete"))
                 .andExpect(jsonPath("$.data.standings.rows[0].handles.length()").value(1))
-                .andExpect(jsonPath("$.data.standings.rows[3].participantType").value("VIRTUAL"))
-                .andExpect(jsonPath("$.data.standings.rows[4].participantType").value("OUT_OF_COMPETITION"))
-                .andExpect(jsonPath("$.data.standings.rows[4].rank").doesNotExist())
+                .andExpect(jsonPath("$.data.standings.rows[0].participantType").value("VIRTUAL"))
+                .andExpect(jsonPath("$.data.standings.rows[1].participantType").value("OUT_OF_COMPETITION"))
+                .andExpect(jsonPath("$.data.standings.rows[1].rank").doesNotExist())
+                .andExpect(jsonPath("$.data.icpcStatus").value("NOT_ICPC"))
                 .andExpect(jsonPath("$.data.standings.rows.length()").value(5));
         active.setCodeforcesHandle(null);
         users.save(active);

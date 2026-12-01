@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Flag, Link2, ListOrdered, Swords } from "lucide-react";
+import { ExternalLink, Link2, ListOrdered, Swords, Timer } from "lucide-react";
 import { getTeamTrainingContests } from "../../api/contests";
 import { useAuth } from "../../context/AuthContext";
 import EmptyState from "../ui/EmptyState";
@@ -52,7 +52,7 @@ export default function TeamTrainingContests({ page, onPageChange, revision = 0,
       return <article key={contest.id} className="training-match">
         <header className="training-match-header">
           <div className="training-match-identity">
-            <span className="training-match-mark" aria-hidden="true"><Flag size={23} /></span>
+            <span className="training-match-mark" aria-hidden="true"><Timer size={24} /></span>
             <div className="min-w-0">
               <p>Codeforces{contestUrl?.startsWith("https://codeforces.com/gym/") ? " Gym" : ""} · #{contest.contestId}</p>
               <h2>{contest.title}</h2>
@@ -65,7 +65,7 @@ export default function TeamTrainingContests({ page, onPageChange, revision = 0,
           <MatchLink href={contestUrl} icon={Swords}>比赛链接</MatchLink>
           <MatchLink href={standingsUrl} icon={ListOrdered}>CF 原榜单</MatchLink>
         </div>
-        <TeamTrainingResources contestId={contest.id} renderManagement={renderManagement} />
+        <TeamTrainingResources contestId={contest.id} standingsUrl={standingsUrl} renderManagement={renderManagement} />
       </article>;
     })}
     <Pagination page={view.page} totalPages={view.totalPages} onPageChange={onPageChange} />
