@@ -6,7 +6,7 @@ import EmptyState from "../ui/EmptyState";
 import Pagination from "../ui/Pagination";
 import { ListSkeleton } from "../ui/Skeleton";
 import TeamTrainingResources from "./TeamTrainingResources";
-import { codeforcesStandingsUrl, PRIMARY, SECONDARY, TIME } from "./teamTrainingLinks";
+import { codeforcesStandingsUrl, PRIMARY, SECONDARY } from "./teamTrainingLinks";
 
 export default function TeamTrainingContests({ page, onPageChange, revision = 0, renderActions, renderManagement }) {
   const { user } = useAuth();
@@ -42,14 +42,7 @@ export default function TeamTrainingContests({ page, onPageChange, revision = 0,
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="m-0 break-words text-lg font-bold">{contest.title}</h2>
-            <p className="mt-1 mb-0 text-sm text-text-secondary">
-              Codeforces #{contest.contestId}
-              {contest.startsAtSeconds != null && <> · <time dateTime={new Date(contest.startsAtSeconds * 1000).toISOString()}>
-                {TIME.format(contest.startsAtSeconds * 1000)}
-              </time></>}
-              {renderActions && (contest.teamOnly ? " · 现役与管理员可见" : " · 所有登录用户可见")}
-            </p>
-            {contest.note && <p className="mt-2 mb-0 whitespace-pre-wrap break-words text-sm">{contest.note}</p>}
+            <p className="mt-1 mb-0 text-sm text-text-secondary">Codeforces #{contest.contestId}</p>
           </div>
           {renderActions?.(contest)}
         </div>

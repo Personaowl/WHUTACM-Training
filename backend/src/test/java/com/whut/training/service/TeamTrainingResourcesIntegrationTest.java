@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,7 @@ class TeamTrainingResourcesIntegrationTest {
     @Autowired UserRepository users;
     @Autowired AuthTokenSessionRepository sessions;
     @Autowired TeamTrainingContestService contests;
+    @Autowired JdbcTemplate jdbc;
     @MockBean CodeforcesTrainingStandingsClient upstream;
 
     private User user(String name, UserRole role, MemberType type, String handle) {
@@ -52,10 +54,10 @@ class TeamTrainingResourcesIntegrationTest {
         return "Bearer " + access;
     }
 
-    private long contest(User admin, String id, boolean teamOnly) {
+    private long contest(User admin, String id) {
         contests.save(admin, null, new TeamTrainingContest.Draft("Practice",
                 "https://codeforces.com/contests/" + id,
-                "https://codeforces.com/contestInvitation/fixture-only", null, null, teamOnly));
+                "https://codeforces.com/contestInvitation/fixture-only"));
         return contests.list(admin, 1).items().get(0).id();
     }
 
@@ -63,21 +65,23 @@ class TeamTrainingResourcesIntegrationTest {
         return new MockMultipartFile("file", name, "application/octet-stream", content.getBytes(StandardCharsets.UTF_8));
     }
 
-    @Test void syncIsAdminOnlyMatchesEligibleHandlesAndKeepsTheSnapshotOnFailure() throws Exception {
+    @Test void syncIsAdminOnlyMatchesBoundMembersAndKeepsTheSnapshotOnFailure() throws Exception {
         var admin = user("admin", UserRole.ADMIN, MemberType.REGULAR, null);
         var active = user("active", UserRole.USER, MemberType.ACTIVE_TEAM, "CaseSensitive");
         var ordinary = user("ordinary", UserRole.USER, MemberType.REGULAR, "OtherHandle");
-        long id = contest(admin, "123456", true);
+        long id = contest(admin, "123456");
+        jdbc.update("UPDATE team_training_contest SET team_only = 1 WHERE id = ?", id);
         String path = API + id;
         String adminToken = token(admin);
         String activeToken = token(active);
         var saved = new TeamTrainingResources.Standings(123L, List.of(new TeamTrainingResources.Problem("A", "Example")),
-                List.of(new TeamTrainingResources.Row(2, 1, List.of("CaseSensitive"), List.of(1.0))));
+                List.of(new TeamTrainingResources.Row(2, 1, List.of("CaseSensitive"), List.of(1.0)),
+                        new TeamTrainingResources.Row(3, 1, List.of("OtherHandle"), List.of(1.0))));
         when(upstream.configured()).thenReturn(true);
-        when(upstream.fetch("123456", Set.of("casesensitive"))).thenReturn(saved)
+        when(upstream.fetch("123456", Set.of("casesensitive", "otherhandle"))).thenReturn(saved)
                 .thenThrow(new BusinessException(502, "模拟 CF 不可用"));
         mvc.perform(post(path + "/standings/sync").header("Authorization", activeToken)).andExpect(status().isForbidden());
-        mvc.perform(get(path + "/resources").header("Authorization", token(ordinary))).andExpect(status().isNotFound());
+        mvc.perform(get(path + "/resources")).andExpect(status().isUnauthorized());
         mvc.perform(post(path + "/standings/sync").header("Authorization", adminToken)).andExpect(status().isOk());
         mvc.perform(post(path + "/standings/sync").header("Authorization", adminToken)).andExpect(status().isBadGateway());
         mvc.perform(get(path + "/resources").header("Authorization", activeToken)).andExpect(status().isOk())
@@ -85,16 +89,18 @@ class TeamTrainingResourcesIntegrationTest {
                 .andExpect(jsonPath("$.data.standings.rows[0].rank").value(2))
                 .andExpect(jsonPath("$.data.standings.rows[0].handles[0]").value("CaseSensitive"))
                 .andExpect(jsonPath("$.data.standings.rows[0].problemPoints[0]").value(1.0));
-        verify(upstream, times(2)).fetch("123456", Set.of("casesensitive"));
+        mvc.perform(get(path + "/resources").header("Authorization", token(ordinary))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.standings.rows[1].handles[0]").value("OtherHandle"));
+        verify(upstream, times(2)).fetch("123456", Set.of("casesensitive", "otherhandle"));
     }
 
-    @Test void attachmentsArePrivateToTheEventAndDownloadTheOriginalBytes() throws Exception {
+    @Test void attachmentsAreScopedToTheEventAndDownloadableByLoggedInMembers() throws Exception {
         var admin = user("manager", UserRole.ADMIN, MemberType.REGULAR, null);
         String owner = token(admin);
         String teammate = token(user("teammate", UserRole.USER, MemberType.ACTIVE_TEAM, null));
         String regular = token(user("outside", UserRole.USER, MemberType.REGULAR, null));
-        String path = API + contest(admin, "323456", true);
-        String otherPath = API + contest(admin, "323457", false);
+        String path = API + contest(admin, "323456");
+        String otherPath = API + contest(admin, "323457");
         var editorial = file("A-题解.md", "# 双指针\n");
         mvc.perform(multipart(path + "/editorials").file(editorial).header("Authorization", regular))
                 .andExpect(status().isForbidden());
@@ -110,7 +116,8 @@ class TeamTrainingResourcesIntegrationTest {
                 .read("$.data.editorials[0].id", Long.class);
         String download = "/editorials/" + fileId + "/download";
         mvc.perform(get(path + download)).andExpect(status().isUnauthorized());
-        mvc.perform(get(path + download).header("Authorization", regular)).andExpect(status().isNotFound());
+        mvc.perform(get(path + download).header("Authorization", regular)).andExpect(status().isOk())
+                .andExpect(content().bytes(editorial.getBytes()));
         mvc.perform(get(otherPath + download).header("Authorization", teammate)).andExpect(status().isNotFound());
         mvc.perform(get(path + download).header("Authorization", teammate)).andExpect(status().isOk())
                 .andExpect(content().contentType("application/octet-stream"))
@@ -125,7 +132,7 @@ class TeamTrainingResourcesIntegrationTest {
     @Test void invalidAttachmentsAreRejectedBeforeSaving() throws Exception {
         var admin = user("files", UserRole.ADMIN, MemberType.REGULAR, null);
         String auth = token(admin);
-        String path = API + contest(admin, "423456", true) + "/editorials";
+        String path = API + contest(admin, "423456") + "/editorials";
         for (var bad : List.of(file("wrong.pdf", "not a PDF"), file("page.html", "text"),
                 file("../example.md", "text"), file("empty.txt", ""), file("binary.txt", "\u0000text"))) {
             mvc.perform(multipart(path).file(bad).header("Authorization", auth)).andExpect(status().isBadRequest());
@@ -137,7 +144,7 @@ class TeamTrainingResourcesIntegrationTest {
     @Test void finishedOfficialJsonCanBeImportedWithoutAnyRemoteCall() throws Exception {
         var admin = user("importer", UserRole.ADMIN, MemberType.REGULAR, null);
         var active = user("import-member", UserRole.USER, MemberType.ACTIVE_TEAM, "Owl");
-        String path = API + contest(admin, "523456", true);
+        String path = API + contest(admin, "523456");
         String response = """
                 {"status":"OK","result":{"contest":{"id":523456,"phase":"FINISHED"},
                   "problems":[{"index":"A","name":"Test"}],
@@ -168,7 +175,7 @@ class TeamTrainingResourcesIntegrationTest {
         user("absent", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamAbsent");
         user("unbound", UserRole.USER, MemberType.ACTIVE_TEAM, null);
         user("ordinary-scorer", UserRole.USER, MemberType.REGULAR, "TeamOther");
-        String path = API + contest(admin, "523499", false);
+        String path = API + contest(admin, "523499");
         String auth = token(admin);
         String memberToken = token(active);
         mvc.perform(get(path + "/attendance").header("Authorization", memberToken)).andExpect(status().isForbidden());

@@ -4,34 +4,20 @@ import { saveTeamTrainingContest } from "../../api/contests";
 import { PRIMARY, SECONDARY } from "./teamTrainingLinks";
 
 const INPUT = "w-full min-w-0 min-h-11 rounded-ui border border-border bg-bg-primary px-3 py-2 text-sm";
-const SHANGHAI_FIELDS = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
-  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-
-function initialDraft(contest) {
-  let startsAt = "";
-  if (contest.startsAtSeconds != null) {
-    const fields = Object.fromEntries(SHANGHAI_FIELDS.formatToParts(contest.startsAtSeconds * 1000)
-      .map(({ type, value }) => [type, value]));
-    startsAt = fields.year + "-" + fields.month + "-" + fields.day + "T" + fields.hour + ":" + fields.minute;
-  }
-  return {
-    title: contest.title ?? "", contestUrl: contest.contestUrl ?? "", invitationUrl: contest.invitationUrl ?? "",
-    startsAt, note: contest.note ?? "", teamOnly: contest.teamOnly ?? true,
-  };
-}
-
 export default function ContestEditor({ contest, onClose, onSaved, trigger }) {
-  const [draft, setDraft] = useState(() => initialDraft(contest));
+  const [draft, setDraft] = useState(() => ({
+    title: contest.title ?? "",
+    invitationUrl: contest.invitationUrl ?? "",
+    contestUrl: contest.contestUrl ?? "",
+  }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const errorRef = useRef(null);
   useEffect(() => { if (error) errorRef.current?.focus(); }, [error, saving]);
 
   function update(event) {
-    const { name, type, value, checked } = event.target;
-    setDraft(previous => ({ ...previous, [name]: type === "checkbox" ? checked : value }));
+    const { name, value } = event.target;
+    setDraft(previous => ({ ...previous, [name]: value }));
   }
 
   async function submit(event) {
@@ -41,7 +27,7 @@ export default function ContestEditor({ contest, onClose, onSaved, trigger }) {
     setError("");
     try {
       const response = await saveTeamTrainingContest(contest.id, {
-        ...draft, title: draft.title.trim(), contestUrl: draft.contestUrl.trim(), invitationUrl: draft.invitationUrl.trim(),
+        title: draft.title.trim(), contestUrl: draft.contestUrl.trim(), invitationUrl: draft.invitationUrl.trim(),
       });
       if (response?.code !== 200) {
         setError(response?.message || "保存失败，请重试");
@@ -67,7 +53,7 @@ export default function ContestEditor({ contest, onClose, onSaved, trigger }) {
         >
           <Dialog.Title className="m-0 text-lg font-bold">{contest.id == null ? "创建训练赛" : "编辑训练赛"}</Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-text-secondary">
-            请先在 Codeforces 创建比赛。这里仅发布入口，不会代为建赛或报名。
+            填写已在 Codeforces 创建的比赛。发布后，所有登录成员都可查看。
           </Dialog.Description>
           <form onSubmit={submit} className="mt-4 grid gap-3">
             {error && <p ref={errorRef} tabIndex={-1} role="alert" className="m-0 text-sm text-error">{error}</p>}
@@ -77,23 +63,12 @@ export default function ContestEditor({ contest, onClose, onSaved, trigger }) {
               </label>
               <label className="grid gap-1 text-sm font-medium">邀请链接
                 <input name="invitationUrl" type="url" className={INPUT} value={draft.invitationUrl} onChange={update}
-                  required maxLength={320} autoComplete="off" spellCheck={false} placeholder="https://codeforces.com/contestInvitation/…" />
+                  required maxLength={320} autoComplete="off" spellCheck={false} />
               </label>
               <label className="grid gap-1 text-sm font-medium">比赛链接
                 <input name="contestUrl" type="url" className={INPUT} value={draft.contestUrl} onChange={update}
-                  required maxLength={320} spellCheck={false} placeholder="https://codeforces.com/contests/…" />
+                  required maxLength={320} autoComplete="off" spellCheck={false} />
               </label>
-              <label className="grid gap-1 text-sm font-medium">开赛时间（北京时间，可选）
-                <input name="startsAt" type="datetime-local" className={INPUT} value={draft.startsAt} onChange={update} />
-              </label>
-              <label className="grid gap-1 text-sm font-medium">备注（可选）
-                <textarea name="note" className={INPUT} rows={2} value={draft.note} onChange={update} maxLength={500} />
-              </label>
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input name="teamOnly" type="checkbox" checked={draft.teamOnly} onChange={update} className="size-4 shrink-0" />
-                仅现役队员与管理员可见
-              </label>
-              {!draft.teamOnly && <p className="m-0 text-sm text-text-secondary">所有登录用户都能看到邀请、成绩和题解，包括新注册用户。</p>}
             </fieldset>
             <div className="flex flex-wrap justify-end gap-2">
               <button type="button" className={SECONDARY} onClick={onClose} disabled={saving}>取消</button>

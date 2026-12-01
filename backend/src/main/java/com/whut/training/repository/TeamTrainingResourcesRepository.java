@@ -14,14 +14,12 @@ public class TeamTrainingResourcesRepository {
         this.jdbc = jdbc;
     }
 
-    public List<Member> findEligibleMembers(boolean teamOnly) {
+    public List<Member> findBoundMembers() {
         return jdbc.query("""
-                SELECT id, COALESCE(NULLIF(display_name, ''), username) AS name, codeforces_handle
+                SELECT COALESCE(NULLIF(display_name, ''), username) AS name, codeforces_handle
                 FROM users WHERE NULLIF(TRIM(codeforces_handle), '') IS NOT NULL
-                    AND (? = 0 OR member_type = 'ACTIVE_TEAM' OR role IN ('ADMIN', 'SUPER_ADMIN'))
                 ORDER BY id
-                """, (rs, i) -> new Member(rs.getLong("id"), rs.getString("name"),
-                rs.getString("codeforces_handle")), teamOnly ? 1 : 0);
+                """, (rs, i) -> new Member(rs.getString("name"), rs.getString("codeforces_handle")));
     }
 
     public List<ActiveMember> findActiveMembers() {
@@ -77,7 +75,7 @@ public class TeamTrainingResourcesRepository {
         return jdbc.update("DELETE FROM team_training_editorial WHERE training_id = ? AND id = ?", contestId, id) > 0;
     }
 
-    public record Member(long id, String name, String handle) {}
+    public record Member(String name, String handle) {}
     public record ActiveMember(long id, String name, String realName, String handle) {}
     public record FileInfo(long id, String name, int size, long uploadedAt, String uploader) {}
     public record FileContent(String name, byte[] bytes) {}

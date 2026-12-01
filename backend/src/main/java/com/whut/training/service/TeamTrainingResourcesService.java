@@ -48,17 +48,17 @@ public class TeamTrainingResourcesService {
     }
 
     public TeamTrainingResources read(User user, long contestId) {
-        var contest = contests.requireVisible(user, contestId, false);
+        contests.requireContest(user, contestId, false);
         var snapshot = repository.findStandings(contestId).map(this::decode).orElse(null);
         var memberNames = new HashMap<String, String>();
         TeamTrainingResources.Standings standings = null;
         if (snapshot != null) {
-            var eligible = new HashMap<String, String>();
-            repository.findEligibleMembers(contest.teamOnly())
-                    .forEach(member -> eligible.putIfAbsent(handleKey(member.handle()), member.name()));
+            var boundNames = new HashMap<String, String>();
+            repository.findBoundMembers()
+                    .forEach(member -> boundNames.putIfAbsent(handleKey(member.handle()), member.name()));
             var rows = snapshot.rows().stream().map(row -> {
-                var handles = row.handles().stream().filter(handle -> eligible.containsKey(handleKey(handle))).toList();
-                handles.forEach(handle -> memberNames.put(handle, eligible.get(handleKey(handle))));
+                var handles = row.handles().stream().filter(handle -> boundNames.containsKey(handleKey(handle))).toList();
+                handles.forEach(handle -> memberNames.put(handle, boundNames.get(handleKey(handle))));
                 return new TeamTrainingResources.Row(row.rank(), row.points(), handles, row.problemPoints());
             }).filter(row -> !row.handles().isEmpty()).toList();
             standings = new TeamTrainingResources.Standings(snapshot.syncedAtSeconds(), snapshot.problems(), rows);
@@ -71,7 +71,7 @@ public class TeamTrainingResourcesService {
 
     public TeamTrainingAttendance attendance(User user, long contestId) {
         TeamTrainingContestService.requireAdmin(user);
-        contests.requireVisible(user, contestId, false);
+        contests.requireContest(user, contestId, false);
         var snapshot = repository.findStandings(contestId).map(this::decode).orElse(null);
         var results = new HashMap<String, TeamTrainingResources.Row>();
         if (snapshot != null) snapshot.rows().forEach(row ->
@@ -96,11 +96,11 @@ public class TeamTrainingResourcesService {
 
     public void sync(User user, long contestId) {
         TeamTrainingContestService.requireAdmin(user);
-        var contest = contests.requireVisible(user, contestId, false);
+        var contest = contests.requireContest(user, contestId, false);
         if (!syncing.compareAndSet(false, true)) throw new BusinessException(409, "正在同步另一场训练赛，请稍后重试");
         try {
             // Keep external network work outside of the database transaction.
-            var handles = eligibleHandles(contest);
+            var handles = boundHandles();
             saveStandings(user, contest, client.fetch(contest.contestId(), handles), handles);
         } finally {
             syncing.set(false);
@@ -109,10 +109,10 @@ public class TeamTrainingResourcesService {
 
     public void importStandings(User user, long contestId, MultipartFile file) {
         TeamTrainingContestService.requireAdmin(user);
-        var contest = contests.requireVisible(user, contestId, false);
+        var contest = contests.requireContest(user, contestId, false);
         if (!syncing.compareAndSet(false, true)) throw new BusinessException(409, "正在更新另一场训练赛，请稍后重试");
         try {
-            var handles = eligibleHandles(contest);
+            var handles = boundHandles();
             var parsed = CodeforcesTrainingStandingsClient.parse(mapper.readTree(readFileBytes(file)),
                     contest.contestId(), handles, Instant.now().getEpochSecond());
             saveStandings(user, contest, parsed, handles);
@@ -126,8 +126,8 @@ public class TeamTrainingResourcesService {
         }
     }
 
-    private Set<String> eligibleHandles(TeamTrainingContest contest) {
-        return repository.findEligibleMembers(contest.teamOnly()).stream()
+    private Set<String> boundHandles() {
+        return repository.findBoundMembers().stream()
                 .map(member -> handleKey(member.handle())).collect(Collectors.toUnmodifiableSet());
     }
 
@@ -141,10 +141,7 @@ public class TeamTrainingResourcesService {
             String payload = mapper.writeValueAsString(new StoredStandings(standings.syncedAtSeconds(),
                     standings.problems(), standings.rows(), coveredHandles));
             transaction.executeWithoutResult(ignored -> {
-                var current = contests.requireVisible(user, contest.id(), true);
-                if (current.teamOnly() != contest.teamOnly()) {
-                    throw new BusinessException(409, "赛事可见范围已修改，请重新同步");
-                }
+                contests.requireContest(user, contest.id(), true);
                 repository.saveStandings(contest.id(), standings.syncedAtSeconds(), payload);
             });
         } catch (JsonProcessingException e) {
@@ -155,7 +152,7 @@ public class TeamTrainingResourcesService {
     @Transactional
     public void upload(User user, long contestId, MultipartFile file) {
         TeamTrainingContestService.requireAdmin(user);
-        contests.requireVisible(user, contestId, true);
+        contests.requireContest(user, contestId, true);
         String name = file.getOriginalFilename();
         if (name == null || name.length() > 120 || name.startsWith(".") || !name.equals(name.strip())
                 || name.codePoints().anyMatch(cp -> Character.isISOControl(cp)
@@ -177,7 +174,7 @@ public class TeamTrainingResourcesService {
     }
 
     public TeamTrainingResourcesRepository.FileContent download(User user, long contestId, long fileId) {
-        contests.requireVisible(user, contestId, false);
+        contests.requireContest(user, contestId, false);
         return repository.readFile(contestId, fileId)
                 .orElseThrow(() -> new BusinessException(404, "题解不存在或已移除"));
     }
@@ -185,7 +182,7 @@ public class TeamTrainingResourcesService {
     @Transactional
     public void remove(User user, long contestId, long fileId) {
         TeamTrainingContestService.requireAdmin(user);
-        contests.requireVisible(user, contestId, true);
+        contests.requireContest(user, contestId, true);
         if (!repository.deleteFile(contestId, fileId)) {
             throw new BusinessException(404, "题解不存在或已移除");
         }

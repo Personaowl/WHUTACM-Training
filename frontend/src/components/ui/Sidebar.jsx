@@ -52,7 +52,7 @@ const ADMIN_ITEMS = [
 const GROUPS = [
   { name: "个人训练", icon: Target, paths: ["/daily", "/weekly-training", "/practice", "/upsolve"] },
   { name: "题单", icon: BookCopy, paths: ["/problem-lists", "/shared-problem-lists"] },
-  { name: "赛事与排名", icon: Trophy, paths: ["/contests", "/leaderboard"], after: "/team-training" },
+  { name: "赛事与排名", icon: Trophy, paths: ["/contests", "/leaderboard", "/team-training"] },
   { name: "我的账号", icon: UserRound, paths: ["/profile", "/account-binding"] },
 ];
 
@@ -173,15 +173,9 @@ export default function Sidebar({
           />
         ))}
 
-        {GROUPS.flatMap(group => [
-          <NavigationGroup key={`${group.name}-${location.pathname}`} name={group.name} icon={group.icon}
-            items={filteredItems.filter(item => group.paths.includes(item.to))} pathname={location.pathname}
-            compact={collapsed && !mobileOpen} onClose={onClose} />,
-          ...filteredItems.filter(item => item.to === group.after).map(item => (
-            <NavLink key={item.to} item={item} active={location.pathname === item.to}
-              collapsed={collapsed} onNavigate={onClose} />
-          )),
-        ])}
+        {GROUPS.map(group => <NavigationGroup key={`${group.name}-${location.pathname}`} name={group.name} icon={group.icon}
+          items={filteredItems.filter(item => group.paths.includes(item.to))} pathname={location.pathname}
+          compact={collapsed && !mobileOpen} onClose={onClose} />)}
 
         {isAdmin && (
           <div className="sidebar-admin">

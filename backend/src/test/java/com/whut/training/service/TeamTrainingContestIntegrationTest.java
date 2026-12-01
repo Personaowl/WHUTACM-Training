@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +35,7 @@ class TeamTrainingContestIntegrationTest {
     @Autowired UserRepository users;
     @Autowired AuthTokenSessionRepository sessions;
     @Autowired TeamTrainingContestService service;
+    @Autowired JdbcTemplate jdbc;
 
     private User user(String label, UserRole role, MemberType type) {
         var user = new User(null, "training-contest-test-" + label, null, "irrelevant-test-hash", role);
@@ -49,39 +51,40 @@ class TeamTrainingContestIntegrationTest {
         return "Bearer " + token;
     }
 
-    private String draft(String contest, String invite, boolean restricted) throws Exception {
-        return json.writeValueAsString(new TeamTrainingContest.Draft(
-                "队内练习", contest, invite, "2030-06-02T19:30", "先接受邀请", restricted));
+    private String draft(String contest, String invite) throws Exception {
+        return json.writeValueAsString(new TeamTrainingContest.Draft("队内练习", contest, invite));
     }
 
     private ResultActions create(String auth, String body) throws Exception {
         return mvc.perform(post(API).header("Authorization", auth).contentType("application/json").content(body));
     }
 
-    @Test void invitationIsNeverAnonymousAndDefaultsToTheExplicitlySelectedVisibility() throws Exception {
+    @Test void loggedInMembersCanSeeNewAndPreviouslyRestrictedContests() throws Exception {
         var admin = token(user("admin", UserRole.ADMIN, MemberType.REGULAR));
         var ordinary = token(user("regular", UserRole.USER, MemberType.REGULAR));
-        var active = token(user("active", UserRole.USER, MemberType.ACTIVE_TEAM));
         mvc.perform(get(API)).andExpect(status().isUnauthorized());
-        create(ordinary, draft(CONTEST, INVITE, true)).andExpect(status().isForbidden());
-        create(admin, draft(CONTEST, INVITE, true)).andExpect(status().isOk());
+        create(ordinary, draft(CONTEST, INVITE)).andExpect(status().isForbidden());
+        create(admin, draft(CONTEST, INVITE)).andExpect(status().isOk());
         mvc.perform(get(API).header("Authorization", ordinary)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items").isEmpty());
-        mvc.perform(get(API).header("Authorization", active)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].invitationUrl").value(INVITE));
+        jdbc.update("UPDATE team_training_contest SET team_only = 1, note = 'old note', starts_at_seconds = 12345 WHERE contest_id = ?",
+                "123456");
+        mvc.perform(get(API).header("Authorization", ordinary)).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
                 .andExpect(jsonPath("$.data.items[0].invitationUrl").value(INVITE))
                 .andExpect(jsonPath("$.data.items[0].contestUrl").value(CONTEST))
-                .andExpect(jsonPath("$.data.items[0].startsAtSeconds")
-                        .value(Instant.parse("2030-06-02T11:30:00Z").getEpochSecond()));
+                .andExpect(jsonPath("$.data.items[0].startsAtSeconds").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].note").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].teamOnly").doesNotExist());
     }
 
     @Test void administratorsCanPublishEditAndRemoveButMembersCannotWrite() throws Exception {
         var admin = user("super", UserRole.SUPER_ADMIN, MemberType.REGULAR);
         String auth = token(admin);
         String ordinary = token(user("reader", UserRole.USER, MemberType.REGULAR));
-        create(auth, draft(CONTEST, INVITE, true)).andExpect(status().isOk());
+        create(auth, draft(CONTEST, INVITE)).andExpect(status().isOk());
         long id = service.list(admin, 1).items().get(0).id();
-        var updated = draft("https://www.codeforces.com/contest/123456/", INVITE + "-updated", false);
+        var updated = draft("https://www.codeforces.com/contest/123456/", INVITE + "-updated");
         mvc.perform(put(API + "/" + id).header("Authorization", ordinary).contentType("application/json").content(updated))
                 .andExpect(status().isForbidden());
         mvc.perform(delete(API + "/" + id).header("Authorization", ordinary)).andExpect(status().isForbidden());
@@ -90,7 +93,7 @@ class TeamTrainingContestIntegrationTest {
         mvc.perform(get(API).header("Authorization", ordinary)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].invitationUrl").value(INVITE + "-updated"))
                 .andExpect(jsonPath("$.data.items[0].contestUrl").value("https://codeforces.com/contest/123456"));
-        create(auth, draft(CONTEST, INVITE, true)).andExpect(status().isConflict());
+        create(auth, draft(CONTEST, INVITE)).andExpect(status().isConflict());
         mvc.perform(delete(API + "/" + id).header("Authorization", auth)).andExpect(status().isOk());
         mvc.perform(delete(API + "/" + id).header("Authorization", auth)).andExpect(status().isNotFound());
         assertThat(service.list(admin, 1).items()).isEmpty();
@@ -109,15 +112,15 @@ class TeamTrainingContestIntegrationTest {
     })
     void unsafeOrSwappedInvitationLinksAreRejected(String badInvite) throws Exception {
         var auth = token(user("links", UserRole.ADMIN, MemberType.REGULAR));
-        create(auth, draft(CONTEST, badInvite, true)).andExpect(status().isBadRequest());
+        create(auth, draft(CONTEST, badInvite)).andExpect(status().isBadRequest());
     }
 
-    @Test void contestLinkMustPointToAnEventAndDateMustBeValid() throws Exception {
+    @Test void bothLinksAreRequiredAndContestLinkMustPointToAnEvent() throws Exception {
         var auth = token(user("validation", UserRole.ADMIN, MemberType.REGULAR));
-        create(auth, draft(INVITE, INVITE, true)).andExpect(status().isBadRequest());
-        create(auth, draft(CONTEST, INVITE, true).replace("2030-06-02", "2030-02-30"))
-                .andExpect(status().isBadRequest());
-        create(auth, draft("https://codeforces.com/gym/123456", INVITE, true))
+        create(auth, draft(INVITE, INVITE)).andExpect(status().isBadRequest());
+        create(auth, draft("", INVITE)).andExpect(status().isBadRequest());
+        create(auth, draft(CONTEST, "")).andExpect(status().isBadRequest());
+        create(auth, draft("https://codeforces.com/gym/123456", INVITE))
                 .andExpect(status().isOk());
     }
 }
