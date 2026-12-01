@@ -28,7 +28,7 @@ export default function WeeklyTrainingDetails({ member }) {
   const explanation = member.explanation;
   return (
     <div className="stack-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#eef3f8] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tone-blue p-4">
         <div className="flex flex-wrap items-center gap-3">
           <strong className="text-base text-text-primary">本周训练状态</strong>
           <TrainingStatus status={member.effectiveStatus} />
@@ -53,7 +53,7 @@ export default function WeeklyTrainingDetails({ member }) {
           {member.days.map((day, index) => (
             <div
               key={day.date}
-              className={`min-w-0 rounded-xl border p-3 text-center ${day.completed ? "border-[#cce5d5] bg-[#f0f8f2]" : "border-border bg-bg-secondary"}`}
+              className={`min-w-0 rounded-xl border p-3 text-center ${day.completed ? "border-border bg-tone-mint" : "border-border bg-bg-secondary"}`}
             >
               <div className="text-xs text-text-secondary">
                 {WEEKDAYS[index]}
@@ -64,10 +64,10 @@ export default function WeeklyTrainingDetails({ member }) {
               {day.completed ? (
                 <CheckCircle2
                   size={22}
-                  className="mx-auto my-3 text-[#31804c]"
+                  className="mx-auto my-3 text-success"
                 />
               ) : (
-                <Circle size={22} className="mx-auto my-3 text-[#b4bfcb]" />
+                <Circle size={22} className="mx-auto my-3 text-text-secondary" />
               )}
               <div className="text-xs font-semibold text-text-primary">
                 {day.completed
@@ -145,7 +145,7 @@ export default function WeeklyTrainingDetails({ member }) {
             情况说明与处理
           </h3>
           <span
-            className={`text-xs font-bold ${explanation.reviewStatus === "PENDING" ? "text-[#8a640a]" : "text-text-secondary"}`}
+            className={`text-xs font-bold ${explanation.reviewStatus === "PENDING" ? "text-warning" : "text-text-secondary"}`}
           >
             {REVIEW_LABELS[explanation.reviewStatus]}
           </span>
@@ -165,8 +165,8 @@ export default function WeeklyTrainingDetails({ member }) {
           </p>
         )}
         {explanation.reviewNote && (
-          <div className="mt-3 rounded-xl bg-[#f0f4f8] p-3">
-            <div className="text-xs font-bold text-[#355778]">
+          <div className="mt-3 rounded-xl bg-tone-blue p-3">
+            <div className="text-xs font-bold text-ink-blue">
               最新管理员意见 · {explanation.reviewer || "管理员"}
             </div>
             <p className="mb-1 mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-text-primary">
@@ -184,7 +184,7 @@ export default function WeeklyTrainingDetails({ member }) {
             </summary>
             <ol className="m-0 mt-3 list-none stack-y-3 p-0">
               {member.history.map((entry) => (
-                <li key={entry.id} className="border-l-2 border-[#d4dfeb] pl-3">
+                <li key={entry.id} className="border-l-2 border-border pl-3">
                   <div className="text-xs font-bold text-text-primary">
                     {ACTIONS[entry.action] || entry.action} · {entry.actor}
                   </div>

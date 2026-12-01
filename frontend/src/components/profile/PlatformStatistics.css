@@ -1,4 +1,4 @@
-.platform-statistics { padding: 20px 24px 16px; margin-top: auto; border-top: 1px solid var(--line); background: linear-gradient(135deg, #f7faff, #fff); }
+.platform-statistics { padding: 20px 24px 16px; margin-top: auto; border-top: 1px solid var(--line); background: linear-gradient(135deg, light-dark(#f7faff, var(--accent-soft)), var(--paper)); }
 .platform-statistics-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 27px; margin-bottom: 18px; }
 .platform-statistics-heading > a { display: inline-flex; align-items: center; gap: 7px; min-width: 0; font-size: 19px; font-weight: 750; letter-spacing: -.025em; }
 .platform-statistics-heading > a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -7,9 +7,9 @@
 .platform-empty-account { font-size: var(--ui-body); font-weight: 600; color: var(--muted); }
 .platform-data-state { font-size: var(--ui-small); color: var(--muted); white-space: nowrap; flex-shrink: 0; }
 .platform-metrics { display: grid; grid-template-columns: 1.1fr 1.1fr 1fr; margin: 0; gap: 10px; }
-.platform-metrics > div { min-width: 0; padding: 12px; border: 2px solid var(--line-strong); border-radius: 13px; background: linear-gradient(135deg, #f3f8ff, #eaf3ff); }
-.platform-metrics > div:nth-child(2) { border-color: var(--violet-line); background: linear-gradient(135deg, #faf7ff, var(--violet-soft)); }
-.platform-metrics > div:nth-child(3) { border-color: var(--mint-line); background: linear-gradient(135deg, #f4fcf8, var(--teal-soft)); }
+.platform-metrics > div { min-width: 0; padding: 12px; border: 2px solid var(--line-strong); border-radius: 13px; background: linear-gradient(135deg, light-dark(#f3f8ff, var(--accent-soft)), light-dark(#eaf3ff, var(--accent-soft))); }
+.platform-metrics > div:nth-child(2) { border-color: var(--violet-line); background: linear-gradient(135deg, light-dark(#faf7ff, var(--accent-soft)), var(--violet-soft)); }
+.platform-metrics > div:nth-child(3) { border-color: var(--mint-line); background: linear-gradient(135deg, light-dark(#f4fcf8, var(--teal-soft)), var(--teal-soft)); }
 .platform-metrics dt { font-size: var(--ui-small); color: var(--muted); margin-bottom: 5px; }
 .platform-metrics dd { margin: 0; color: var(--ink); font-size: var(--platform-number-size); font-weight: 800; line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .platform-metrics small { display: block; font-size: var(--ui-small); margin-top: 6px; color: var(--muted); min-height: 20px; overflow-wrap: anywhere; }

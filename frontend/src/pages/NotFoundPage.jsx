@@ -7,7 +7,7 @@ export default function NotFoundPage() {
       <p className="text-text-secondary mt-2">页面不存在</p>
       <Link
         to="/"
-        className="mt-4 px-4 py-2 text-sm text-white bg-text-primary rounded-ui hover:bg-[#1b1f23] no-underline"
+        className="mt-4 px-4 py-2 text-sm text-white bg-action rounded-ui hover:bg-action-hover no-underline"
       >
         返回首页
       </Link>

@@ -10,7 +10,7 @@
 .oj-difficulty-card i { display:block; height:100%; border-radius:5px; }
 .oj-difficulty-card strong { text-align:right; font-variant-numeric:tabular-nums; }
 .oj-activity-section { background:var(--paper); border:var(--border-ui) solid var(--line); border-radius:var(--radius-card); overflow:hidden; }
-.oj-activity-disclosure { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:22px; background:linear-gradient(110deg,#f0f6ff,#f1faf6); width:100%; border:0; color:var(--ink); font-size:22px; font-weight:750; min-height:70px; text-align:left; }
+.oj-activity-disclosure { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:22px; background:linear-gradient(110deg,light-dark(#f0f6ff, var(--accent-soft)),light-dark(#f1faf6, var(--teal-soft))); width:100%; border:0; color:var(--ink); font-size:22px; font-weight:750; min-height:70px; text-align:left; }
 .oj-activity-disclosure>span:last-child { color:var(--muted); font-size:16px; white-space:nowrap; }
 .oj-activity-body { padding:22px; border-top:1px solid var(--line); }
 .oj-activity-controls { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }

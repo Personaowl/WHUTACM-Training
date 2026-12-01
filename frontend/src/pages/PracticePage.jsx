@@ -118,12 +118,12 @@ export default function PracticePage() {
       <PageHeading icon={Crosshair} title="自主练习" tone="violet" />
 
       {/* Draw panel */}
-      <div className="practice-draw-panel bg-white border border-border rounded-ui p-4">
+      <div className="practice-draw-panel bg-bg-primary border border-border rounded-ui p-4">
         <div className="flex items-end gap-3 flex-wrap">
           <label className="flex flex-col gap-1">
             <span className="text-xs text-text-secondary">最小难度</span>
             <select
-              className="w-28 px-3 py-2 text-sm bg-white border border-border rounded-ui outline-hidden focus:border-text-primary"
+              className="w-28 px-3 py-2 text-sm bg-bg-primary border border-border rounded-ui outline-hidden focus:border-ink-blue"
               value={minRating}
               onChange={(e) => {
                 const rating = Number(e.target.value);
@@ -139,7 +139,7 @@ export default function PracticePage() {
           <label className="flex flex-col gap-1">
             <span className="text-xs text-text-secondary">最大难度</span>
             <select
-              className="w-28 px-3 py-2 text-sm bg-white border border-border rounded-ui outline-hidden focus:border-text-primary"
+              className="w-28 px-3 py-2 text-sm bg-bg-primary border border-border rounded-ui outline-hidden focus:border-ink-blue"
               value={maxRating}
               onChange={(e) => {
                 const rating = Number(e.target.value);
@@ -181,7 +181,7 @@ export default function PracticePage() {
           </div>
 
           <input
-            className="w-full px-3 py-2 text-sm border border-border rounded-ui outline-hidden focus:border-text-primary box-border"
+            className="w-full px-3 py-2 text-sm border border-border rounded-ui outline-hidden focus:border-ink-blue box-border"
             value={tagQuery}
             onChange={(event) => setTagQuery(event.target.value)}
             placeholder="搜索标签，例如 dp、binary search、greedy"
@@ -202,8 +202,8 @@ export default function PracticePage() {
                     onClick={() => toggleTag(tag)}
                     className={`px-2.5 py-1.5 text-xs rounded-full cursor-pointer transition-colors ${
                       selected
-                        ? "bg-text-primary text-white border border-text-primary"
-                        : "bg-white text-text-secondary border border-border hover:border-text-primary hover:text-text-primary"
+                        ? "bg-action text-white border border-ink-blue"
+                        : "bg-bg-primary text-text-secondary border border-border hover:border-ink-blue hover:text-text-primary"
                     }`}
                   >
                     {tag}
@@ -223,7 +223,7 @@ export default function PracticePage() {
         <p
           className={`text-sm rounded-ui px-3 py-2 m-0 ${
             message.includes("通过") || message.includes("成功")
-              ? "bg-[#f0fff0] text-success"
+              ? "bg-tone-mint text-success"
               : "text-text-secondary bg-bg-secondary"
           }`}
         >
@@ -251,7 +251,7 @@ export default function PracticePage() {
             {history.map((item) => (
               <div
                 key={item.drawId}
-                className="bg-white border border-border rounded-ui p-3 flex items-center justify-between gap-3"
+                className="bg-bg-primary border border-border rounded-ui p-3 flex items-center justify-between gap-3"
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
@@ -274,7 +274,7 @@ export default function PracticePage() {
                 <div className="flex shrink-0 items-center gap-2">
                   <AddToProblemListButton problem={item} compact />
                   <button
-                    className="px-2 py-1 text-xs text-error border border-border rounded-sm hover:bg-[#fff0f0] cursor-pointer disabled:opacity-40 bg-white"
+                    className="px-2 py-1 text-xs text-error border border-border rounded-sm hover:bg-tone-danger cursor-pointer disabled:opacity-40 bg-bg-primary"
                     onClick={() => handleDelete(item.drawId)}
                     disabled={deletingId === item.drawId}
                   >

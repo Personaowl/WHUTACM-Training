@@ -45,7 +45,7 @@ const NAV_ITEMS = [
 const ADMIN_ITEMS = [
   { to: "/admin/training", label: "训练看板", icon: ChartNoAxesCombined },
   { to: "/admin/team-training", label: "训练赛管理", icon: Flag },
-  { to: "/admin/daily", label: "题管理", icon: Settings2 },
+  { to: "/admin/daily", label: "每日一题管理", icon: Settings2 },
   { to: "/admin/users", label: "用户管理", icon: Users },
 ];
 

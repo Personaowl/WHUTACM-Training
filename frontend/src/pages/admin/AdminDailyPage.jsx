@@ -62,7 +62,7 @@ export default function AdminDailyPage() {
 
   return (
     <div className="stack-y-4">
-      <PageHeading icon={Settings2} title="每日题管理" tone="violet" />
+      <PageHeading icon={Settings2} title="每日一题管理" tone="violet" />
 
       {message && (
         <p className="text-sm text-text-secondary bg-bg-secondary rounded-ui px-3 py-2 m-0">{message}</p>
@@ -77,7 +77,7 @@ export default function AdminDailyPage() {
               <ProblemCard problem={p} />
               <div className="mt-1.5 flex justify-end">
                 <button
-                  className="px-3 py-1 text-xs border border-border rounded-ui bg-white text-text-primary hover:bg-bg-secondary cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1 text-xs border border-border rounded-ui bg-bg-primary text-text-primary hover:bg-bg-secondary cursor-pointer disabled:opacity-50"
                   disabled={redrawing !== null}
                   onClick={() => p.type === "DAILY" ? handleRegenerate() : handleRedraw(p.type.toLowerCase())}
                 >
@@ -92,7 +92,7 @@ export default function AdminDailyPage() {
         <div className="text-center py-8 text-sm text-text-secondary">
           <p>今日题目尚未生成</p>
           <button
-            className="mt-3 px-4 py-2 text-sm font-medium text-white bg-text-primary hover:bg-[#1b1f23] rounded-ui border-0 cursor-pointer"
+            className="mt-3 px-4 py-2 text-sm font-medium text-white bg-action hover:bg-action-hover rounded-ui border-0 cursor-pointer"
             onClick={load}
           >
             重新加载今日题

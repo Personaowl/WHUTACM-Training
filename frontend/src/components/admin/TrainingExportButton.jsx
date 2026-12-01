@@ -73,7 +73,7 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
         <Dialog.Trigger asChild>
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-bold text-text-primary transition-colors hover:bg-bg-secondary"
+            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-bg-primary px-4 text-sm font-bold text-text-primary transition-colors hover:bg-bg-secondary"
           >
             <Download size={15} />
             导出 Excel
@@ -81,10 +81,10 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
         </Dialog.Trigger>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[80] bg-[#081627]/45 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-[0_28px_90px_rgba(8,22,39,0.25)] sm:p-6">
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[90vh] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-bg-primary p-5 shadow-[0_28px_90px_rgba(8,22,39,0.25)] sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eaf1f8] text-[#122943]">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-tone-blue text-text-primary">
                   <FileSpreadsheet size={21} />
                 </span>
                 <div>
@@ -109,8 +109,8 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
                     key={item.value}
                     className={`cursor-pointer rounded-xl border p-3 transition-colors ${
                       exportRange === item.value
-                        ? "border-[#122943] bg-[#eef4fb]"
-                        : "border-border bg-white hover:bg-bg-secondary"
+                        ? "border-border bg-tone-blue"
+                        : "border-border bg-bg-primary hover:bg-bg-secondary"
                     }`}
                   >
                     <span className="flex items-center gap-2 text-sm font-bold text-text-primary">
@@ -135,7 +135,7 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
                 <legend className="text-sm font-bold text-text-primary">训练数据</legend>
                 <button
                   type="button"
-                  className="text-xs font-bold text-[#245b8f] hover:underline"
+                  className="text-xs font-bold text-ink-blue hover:underline"
                   onClick={() => {
                     const nextValue = !Object.values(exportTypes).every(Boolean);
                     setExportTypes({
@@ -177,7 +177,7 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
 
             <div className="mt-6 flex justify-end gap-2 border-t border-border pt-4">
               <Dialog.Close asChild>
-                <button type="button" className="min-h-10 rounded-xl border border-border bg-white px-4 text-sm font-bold text-text-primary hover:bg-bg-secondary">
+                <button type="button" className="min-h-10 rounded-xl border border-border bg-bg-primary px-4 text-sm font-bold text-text-primary hover:bg-bg-secondary">
                   取消
                 </button>
               </Dialog.Close>

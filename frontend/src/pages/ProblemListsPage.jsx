@@ -24,7 +24,7 @@ export default function ProblemListsPage({ sharedOnly = false }) {
       </header>
 
       {error && (
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-[#e3c6c6] bg-[#fff5f5] px-4 py-3 text-sm text-error">
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-tone-danger px-4 py-3 text-sm text-error">
           <span>{error}</span>
           <button type="button" onClick={() => setError("")} aria-label="关闭错误提示" className="border-0 bg-transparent text-error"><X size={15} /></button>
         </div>
@@ -57,9 +57,9 @@ export default function ProblemListsPage({ sharedOnly = false }) {
 
 function StatCard({ label, value, icon: Icon }) {
   return (
-    <div className="flex items-center justify-between rounded-2xl border border-border bg-white p-4 shadow-[0_10px_30px_rgba(17,17,17,0.03)]">
+    <div className="flex items-center justify-between rounded-2xl border border-border bg-bg-primary p-4 shadow-[0_10px_30px_rgba(17,17,17,0.03)]">
       <div><p className="m-0 text-xs font-semibold text-text-secondary">{label}</p><strong className="mt-1 block text-2xl text-text-primary">{value}</strong></div>
-      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eef3f8] text-[#17324f]" aria-hidden="true"><Icon size={22} strokeWidth={2.2} /></span>
+      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-tone-blue text-text-primary" aria-hidden="true"><Icon size={22} strokeWidth={2.2} /></span>
     </div>
   );
 }

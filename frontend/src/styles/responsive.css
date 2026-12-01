@@ -78,7 +78,7 @@
     width: 34px;
     height: 34px;
     place-items: center;
-    color: #aaa;
+    color: light-dark(#aaa, var(--muted));
     background: transparent;
     border: 1px solid #333;
     border-radius: 9px;

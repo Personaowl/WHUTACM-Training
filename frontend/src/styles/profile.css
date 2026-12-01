@@ -19,7 +19,7 @@
   height: 30px;
   place-items: center;
   color: white;
-  background: var(--ink);
+  background: var(--action-fill);
   border: 3px solid white;
   border-radius: 50%;
   cursor: pointer;
@@ -55,13 +55,13 @@
 
 .avatar-remove-button:hover {
   color: var(--ink);
-  background: #efefeb;
+  background: light-dark(#efefeb, var(--surface-subtle));
 }
 
 .stat-card {
   min-height: 132px;
   padding: 16px 18px;
-  background: rgba(255, 255, 255, 0.91);
+  background: color-mix(in srgb, var(--paper) 91%, transparent);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 10px 32px rgba(17, 17, 17, 0.035);
@@ -70,14 +70,14 @@
 
 .stat-card:hover {
   transform: translateY(-3px);
-  border-color: #aaa;
+  border-color: light-dark(#aaa, var(--line));
 }
 
 .stat-card-top {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  color: #8a8a84;
+  color: light-dark(#8a8a84, var(--muted));
 }
 
 .stat-card-top span {

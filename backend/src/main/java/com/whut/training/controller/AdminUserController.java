@@ -33,11 +33,25 @@ public class AdminUserController {
 
     @GetMapping
     public ApiResponse<List<AdminUserDirectoryEntry>> directory() {
+        requireAdministrator();
+        return ApiResponse.ok(userRepository.findDirectory());
+    }
+
+    @GetMapping("/avatars")
+    public ApiResponse<Map<Long, String>> avatars(@RequestParam List<Long> ids) {
+        requireAdministrator();
+        if (ids.isEmpty() || ids.size() > 20 || ids.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new BusinessException(400, "请提供 1 到 20 个有效用户 ID");
+        }
+        return ApiResponse.ok(userRepository.findDirectoryAvatars(ids));
+    }
+
+    private static User requireAdministrator() {
         User currentUser = UserContext.getCurrentUser();
         if (currentUser == null || (currentUser.getRole() != UserRole.ADMIN && currentUser.getRole() != UserRole.SUPER_ADMIN)) {
             throw new BusinessException(403, "admin role required");
         }
-        return ApiResponse.ok(userRepository.findDirectory());
+        return currentUser;
     }
 
     /**
@@ -45,11 +59,7 @@ public class AdminUserController {
      */
     @PostMapping
     public ApiResponse<User> createByAdmin(@Valid @RequestBody AdminCreateUserRequest request) {
-        User currentUser = UserContext.getCurrentUser();
-        if (currentUser == null || (currentUser.getRole() != UserRole.ADMIN && currentUser.getRole() != UserRole.SUPER_ADMIN)) {
-            throw new BusinessException(403, "admin role required");
-        }
-        return ApiResponse.ok(userService.createByAdmin(currentUser, request));
+        return ApiResponse.ok(userService.createByAdmin(requireAdministrator(), request));
     }
 
     /**

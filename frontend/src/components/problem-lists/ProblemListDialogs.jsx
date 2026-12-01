@@ -15,7 +15,7 @@ function DialogFrame({ open, onOpenChange, title, description, children }) {
             const target = returnFocus.current?.isConnected ? returnFocus.current : document.getElementById("main-content");
             target?.focus({ preventScroll: true });
           }}
-          className="fixed left-1/2 top-1/2 z-[81] max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-[0_28px_90px_rgba(8,22,39,0.25)] sm:p-6">
+          className="fixed left-1/2 top-1/2 z-[81] max-h-[90vh] w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-bg-primary p-5 shadow-[0_28px_90px_rgba(8,22,39,0.25)] sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div><Dialog.Title className="m-0 text-xl font-bold text-text-primary">{title}</Dialog.Title><Dialog.Description className="sr-only">{description}</Dialog.Description></div>
             <Dialog.Close asChild><button type="button" className="rounded-lg p-2 text-text-secondary hover:bg-bg-secondary" aria-label="关闭"><X size={18} /></button></Dialog.Close>
@@ -72,7 +72,7 @@ function Field({ label, children }) {
 function DialogActions({ saving, submitText }) {
   return (
     <div className="flex justify-end gap-2 border-t border-border pt-4">
-      <Dialog.Close asChild><button type="button" className="min-h-10 rounded-xl border border-border bg-white px-4 text-sm font-bold hover:bg-bg-secondary">取消</button></Dialog.Close>
+      <Dialog.Close asChild><button type="button" className="min-h-10 rounded-xl border border-border bg-bg-primary px-4 text-sm font-bold hover:bg-bg-secondary">取消</button></Dialog.Close>
       <button type="submit" disabled={saving} className="button-primary min-w-28">{saving ? "保存中..." : submitText}</button>
     </div>
   );

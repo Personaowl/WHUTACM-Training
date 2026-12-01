@@ -10,10 +10,10 @@
 .profile-platform-tabs > button:hover { border-color: var(--control-line); background: var(--accent-soft); }
 .profile-platform-tabs > button[aria-selected="true"] { color: var(--ink); border-color: var(--control-line); background: linear-gradient(120deg, var(--accent-soft), var(--teal-soft)); box-shadow: inset 0 -3px 0 var(--ink); }
 .profile-platform-tabs > button:focus-visible, .profile-platform-body:focus-visible { outline: 3px solid var(--ink); outline-offset: -4px; }
-.profile-platform-body { padding: 28px; border-top: var(--border-ui) solid var(--line); background: linear-gradient(120deg, color-mix(in srgb, var(--accent-soft) 45%, white), var(--paper) 70%); }
-.profile-platform-body.tone-amber { background: linear-gradient(120deg, color-mix(in srgb, var(--amber-soft) 45%, white), var(--paper) 70%); }
-.profile-platform-body.tone-mint { background: linear-gradient(120deg, color-mix(in srgb, var(--teal-soft) 45%, white), var(--paper) 70%); }
-.profile-platform-body.tone-violet { background: linear-gradient(120deg, color-mix(in srgb, var(--violet-soft) 45%, white), var(--paper) 70%); }
+.profile-platform-body { padding: 28px; border-top: var(--border-ui) solid var(--line); background: linear-gradient(120deg, color-mix(in srgb, var(--accent-soft) 45%, var(--paper)), var(--paper) 70%); }
+.profile-platform-body.tone-amber { background: linear-gradient(120deg, color-mix(in srgb, var(--amber-soft) 45%, var(--paper)), var(--paper) 70%); }
+.profile-platform-body.tone-mint { background: linear-gradient(120deg, color-mix(in srgb, var(--teal-soft) 45%, var(--paper)), var(--paper) 70%); }
+.profile-platform-body.tone-violet { background: linear-gradient(120deg, color-mix(in srgb, var(--violet-soft) 45%, var(--paper)), var(--paper) 70%); }
 .profile-platform-summary { display: grid; grid-template-columns: minmax(180px, .85fr) minmax(0, 2fr); gap: 28px; align-items: stretch; min-height: 136px; }
 .profile-platform-account { min-width: 0; display: flex; align-items: center; padding-right: 24px; border-right: 2px solid var(--control-line); }
 .profile-platform-identity { display: flex; align-items: center; gap: 15px; min-width: 0; }

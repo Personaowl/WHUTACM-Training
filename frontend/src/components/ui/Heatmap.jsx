@@ -1,6 +1,12 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
-const LEVEL_COLORS = ["#edf0f2", "#9be7ad", "#45c96a", "#26964d", "#176b38"];
+const LEVEL_COLORS = [
+  "light-dark(#edf0f2, #233348)",
+  "light-dark(#9be7ad, #234b43)",
+  "light-dark(#45c96a, #2f7654)",
+  "light-dark(#26964d, #42a66d)",
+  "light-dark(#176b38, #82dba4)",
+];
 const CELL_SIZE = 20;
 const CELL_GAP = 3;
 const WEEK_WIDTH = CELL_SIZE + CELL_GAP;

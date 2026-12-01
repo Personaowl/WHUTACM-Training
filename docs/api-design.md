@@ -173,6 +173,7 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 | 方法与路径 | 权限 / 参数 |
 | --- | --- |
 | GET /api/admin/users | 管理员；返回用户目录、校内资料、站内身份和四平台已绑定账号；不返回密码、验证码或头像原图 |
+| GET /api/admin/users/avatars | 管理员；按逗号分隔的 ids 查询当前页头像，每次最多 20 个用户；仅返回存在的头像 |
 | POST /api/admin/users | 管理员；username、email、password、role 必填；普通 ADMIN 只能创建 USER，超管可创建高权限账号 |
 | PUT /api/admin/users/{id}/role | 超管；JSON：role；写审计，不能降级最后一位超管 |
 | PUT /api/admin/users/{id}/member-type | 管理员；JSON：memberType=REGULAR 或 ACTIVE_TEAM |

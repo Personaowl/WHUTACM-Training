@@ -1,17 +1,17 @@
 /* Existing page surfaces receive a consistent component treatment */
-.app-main .bg-white.border {
-  background: #fff;
+.app-main .bg-bg-primary.border {
+  background: var(--paper);
   border-color: var(--line);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-surface);
 }
 
-.app-main article.bg-white,
-.app-main .bg-white.border {
+.app-main article.bg-bg-primary,
+.app-main .bg-bg-primary.border {
   transition: border-color var(--motion-feedback) var(--ease-ui), box-shadow var(--motion-feedback) var(--ease-ui);
 }
 
-.app-main article.bg-white:hover {
+.app-main article.bg-bg-primary:hover {
   transform: none;
   border-color: var(--line-strong);
   box-shadow: var(--shadow-raised);
@@ -36,7 +36,7 @@
   padding: 32px 34px;
   overflow: hidden;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.94);
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
   border: 1px solid var(--line);
   border-radius: 20px;
 }
@@ -61,7 +61,7 @@
 
 .dashboard-eyebrow {
   margin: 0 0 18px !important;
-  color: #8a8a84 !important;
+  color: light-dark(#8a8a84, var(--muted)) !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px !important;
   font-weight: 750;
@@ -78,7 +78,7 @@
 
 .dashboard-hero > div > p:last-child {
   margin: 15px 0 0;
-  color: #777771;
+  color: light-dark(#777771, var(--muted));
   font-size: 13px;
 }
 
@@ -90,7 +90,7 @@
   gap: 12px;
   padding: 0 17px;
   color: white;
-  background: var(--ink);
+  background: var(--action-fill);
   border-radius: 11px;
   font-size: 12px;
   font-weight: 700;
@@ -138,7 +138,7 @@
   min-height: 82px;
   gap: 14px;
   padding: 11px 15px 11px 11px;
-  background: #f2f2ee;
+  background: light-dark(#f2f2ee, var(--surface-subtle));
   border: 1px solid var(--line);
   border-radius: 13px;
 }

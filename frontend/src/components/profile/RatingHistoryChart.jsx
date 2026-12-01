@@ -1,3 +1,4 @@
+import { themeInk, themeTint } from "../../utils/themeColor";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { normalizeRatingHistory, ratingHistoryModel } from "../../utils/ratingHistory";
@@ -45,23 +46,23 @@ export default function RatingHistoryChart({ items, platform = "codeforces", pen
     if (target == null) return;
     event.preventDefault(); refs.current[Math.max(0,Math.min(points.length-1,target))]?.focus();
   }
-  return <section className="rating-history-card" data-platform={platform} aria-labelledby={`${id}-heading`} style={{"--rating-line":LINES[platform]||LINES.codeforces}}>
+  return <section className="rating-history-card" data-platform={platform} aria-labelledby={`${id}-heading`} style={{"--rating-line":themeInk(LINES[platform]||LINES.codeforces)}}>
     <header className="rating-history-header"><div><h3 id={`${id}-heading`}>{NAMES[platform]} Rating 走势</h3><span>仅 Rated · 最多最近 500 场</span></div>
       <div role="group" aria-label="Rating 历史时间范围">{[["all","全部"],["year","近一年"]].map(([value,label]) => <button type="button" key={value} aria-pressed={range===value} onClick={() => {setRange(value);setPage(0);}}>{label}</button>)}</div></header>
     {!model ? <p className="rating-history-empty" role="status">{all === null ? pending ? "Rating 历史正在后台同步。" : "Rating 历史暂不可用，请同步后重试。" : "所选时间内暂无 Rated 比赛记录。"}</p> : <>
-      <dl className="rating-history-summary"><div><dt>最新记录</dt><dd style={{color:ratingBand(platform,model.latest)?.ink}}>{model.latest.toLocaleString()}</dd></div><div><dt>区间最高</dt><dd style={{color:ratingBand(platform,model.peak)?.ink}}>{model.peak.toLocaleString()}</dd></div><div><dt>图中比赛</dt><dd>{points.length}<small>场</small></dd></div></dl>
+      <dl className="rating-history-summary"><div><dt>最新记录</dt><dd style={{color:themeInk(ratingBand(platform,model.latest)?.ink)}}>{model.latest.toLocaleString()}</dd></div><div><dt>区间最高</dt><dd style={{color:themeInk(ratingBand(platform,model.peak)?.ink)}}>{model.peak.toLocaleString()}</dd></div><div><dt>图中比赛</dt><dd>{points.length}<small>场</small></dd></div></dl>
       <div className="rating-history-scroll" ref={canvasRef} tabIndex={0} role="region" aria-label="Rating 走势；可横向滚动，聚焦比赛后用左右方向键切换">
         <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`${NAMES[platform]} Rated 比赛 Rating 历史`} aria-describedby={`${id}-detail`}>
           <g aria-hidden="true">
             <rect x={left} y={top} width={plotWidth} height={plotHeight} fill="var(--paper)" />
             {platform !== "nowcoder" && bands.map(band => {
               const from = Math.max(model.min,band.min), to = Math.min(model.max,band.max);
-              return to>from ? <rect className="rating-history-band" key={band.min} data-min={band.min} data-max={band.max} x={left} y={y(to)} width={plotWidth} height={y(from)-y(to)} fill={band.background}/> : null;
+              return to>from ? <rect className="rating-history-band" key={band.min} data-min={band.min} data-max={band.max} x={left} y={y(to)} width={plotWidth} height={y(from)-y(to)} fill={themeTint(band.background, 43)}/> : null;
             })}
             {model.ticks.map(tick => <g key={tick}><line className="rating-history-grid" x1={left} x2={width-right} y1={y(tick)} y2={y(tick)}/><text x={left-12} y={y(tick)+5} textAnchor="end">{tick}</text></g>)}
             {bands.filter(band => band.min > model.min && band.min < model.max).map(band => <g key={band.min} className="rating-history-threshold" data-min={band.min}>
               <line x1={left} x2={width-right} y1={y(band.min)} y2={y(band.min)} stroke={platform === "nowcoder" ? band.color : "#ffffff"} />
-              {platform === "nowcoder" && <text x={width-right+10} y={y(band.min)+5} style={{fill:band.ink}}>{band.min}</text>}
+              {platform === "nowcoder" && <text x={width-right+10} y={y(band.min)+5} style={{fill:themeInk(band.ink)}}>{band.min}</text>}
             </g>)}
             {[0,1,2,3,4].map(index => {
               const second = model.start+(model.end-model.start)*index/4;
@@ -83,10 +84,10 @@ export default function RatingHistoryChart({ items, platform = "codeforces", pen
         </svg>
       </div>
       <ul className="rating-history-legend" aria-label={`${NAMES[platform]} Rating 颜色分段`}>{bands.map(band => <li key={band.min}>
-        <i aria-hidden="true" style={{background:band.background,borderColor:band.color}}/><span>{band.label}</span><strong>{ratingBandRange(band)}</strong>
+        <i aria-hidden="true" style={{background:themeTint(band.background, 43),borderColor:band.color}}/><span>{band.label}</span><strong>{ratingBandRange(band)}</strong>
       </li>)}</ul>
       <div id={`${id}-detail`} className="rating-history-detail" aria-live="polite"><div><strong>{selected.contestName || `Contest ${selected.contestId}`}</strong><span>{date(selected.ratingUpdateTimeSeconds)} · Rank {selected.rank ?? "—"}</span></div>
-        <div className="rating-history-selected-score"><p><b style={{color:selectedBand.ink}}>{selected.newRating.toLocaleString()}</b><span data-positive={(selected.ratingChange??0)>0} data-negative={(selected.ratingChange??0)<0}>{delta(selected.ratingChange)}</span></p><small>{selectedBand.label} · {ratingBandRange(selectedBand)}</small></div>
+        <div className="rating-history-selected-score"><p><b style={{color:themeInk(selectedBand.ink)}}>{selected.newRating.toLocaleString()}</b><span data-positive={(selected.ratingChange??0)>0} data-negative={(selected.ratingChange??0)<0}>{delta(selected.ratingChange)}</span></p><small>{selectedBand.label} · {ratingBandRange(selectedBand)}</small></div>
         {selected.url && <a href={selected.url} target="_blank" rel="noopener noreferrer">比赛页面<ExternalLink size={16} aria-hidden="true"/></a>}</div>
       <button type="button" className="rating-history-table-toggle" aria-expanded={tableOpen} onClick={() => setTableOpen(value=>!value)}>{tableOpen ? "收起比赛数据" : "查看比赛数据"}</button>
       {tableOpen && <div className="rating-history-table"><table><caption>比赛数据 · {safePage*20+1}–{Math.min(points.length,(safePage+1)*20)} / {points.length}</caption><thead><tr><th>日期</th><th>比赛</th><th>Rating</th><th>变化</th></tr></thead><tbody>{points.slice().reverse().slice(safePage*20,(safePage+1)*20).map(point => <tr key={point.contestId}><td>{date(point.ratingUpdateTimeSeconds)}</td><td>{point.contestName}</td><td>{point.newRating}</td><td>{delta(point.ratingChange)}</td></tr>)}</tbody></table>

@@ -78,7 +78,7 @@ export default function CodeforcesOverview({
 
   if (!handle) {
     return compact ? null : (
-      <section className="bg-white border border-border rounded-ui p-5">
+      <section className="bg-bg-primary border border-border rounded-ui p-5">
         <h2 className="text-base font-semibold text-text-primary m-0">Codeforces 数据</h2>
         <p className="text-sm text-text-secondary mt-2 mb-0">
           绑定 Codeforces 账号后，这里会展示做题数、标签分布和近期 rated 比赛。
@@ -93,7 +93,7 @@ export default function CodeforcesOverview({
 
   if (error && !data) {
     return (
-      <section className="bg-white border border-border rounded-ui p-5">
+      <section className="bg-bg-primary border border-border rounded-ui p-5">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-text-primary m-0">
@@ -115,7 +115,7 @@ export default function CodeforcesOverview({
 
   if (compact) {
     return (
-      <section className="cf-compact-overview bg-white border border-border rounded-ui p-4">
+      <section className="cf-compact-overview bg-bg-primary border border-border rounded-ui p-4">
         <div className="cf-compact-heading flex items-center justify-between gap-3 mb-3">
           <div>
             <h2 className="m-0 mb-1 text-sm font-bold text-text-primary">Codeforces 概览</h2>
@@ -219,7 +219,7 @@ export default function CodeforcesOverview({
 
 function OverviewStat({ label, value, hint, valueColor }) {
   return (
-    <div className="bg-white border border-border rounded-ui p-4">
+    <div className="bg-bg-primary border border-border rounded-ui p-4">
       <p className="text-xs font-semibold tracking-wide text-text-secondary m-0">
         {label}
       </p>
@@ -251,7 +251,7 @@ function CompactStat({ label, value, valueColor }) {
 
 export function RecentContests({ items }) {
   return (
-    <div className="bg-white border border-border rounded-ui overflow-hidden">
+    <div className="bg-bg-primary border border-border rounded-ui overflow-hidden">
       <h3 className="text-sm font-semibold text-text-primary m-0 px-4 py-3 border-b border-border">
         近期 Rated 比赛
       </h3>

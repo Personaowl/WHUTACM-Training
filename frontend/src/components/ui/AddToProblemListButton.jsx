@@ -113,7 +113,7 @@ export default function AddToProblemListButton({ problem, compact = false, class
 
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-[#081627]/40 backdrop-blur-[2px]" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[90vh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-[0_28px_90px_rgba(8,22,39,0.22)] sm:p-6">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[90vh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-bg-primary p-5 shadow-[0_28px_90px_rgba(8,22,39,0.22)] sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <Dialog.Title className="m-0 text-xl font-bold text-text-primary">加入我的题单</Dialog.Title>
@@ -133,7 +133,7 @@ export default function AddToProblemListButton({ problem, compact = false, class
               <LoaderCircle className="mr-2 animate-spin" size={17} />正在读取题单
             </div>
           ) : saved ? (
-            <div className="mt-6 rounded-xl border border-[#b9ddc2] bg-[#f2fbf4] px-4 py-5 text-center text-sm font-bold text-success">
+            <div className="mt-6 rounded-xl border border-border bg-tone-mint px-4 py-5 text-center text-sm font-bold text-success">
               <Check className="mx-auto mb-2" size={24} />已加入题单
               <Dialog.Close asChild>
                 <button type="button" className="button-primary mt-4 w-full">完成</button>
@@ -188,10 +188,10 @@ export default function AddToProblemListButton({ problem, compact = false, class
                 />
               </Field>
 
-              {error && <p className="m-0 rounded-lg bg-[#fff2f2] px-3 py-2 text-xs text-error">{error}</p>}
+              {error && <p className="m-0 rounded-lg bg-tone-danger px-3 py-2 text-xs text-error">{error}</p>}
               <div className="flex justify-end gap-2 border-t border-border pt-4">
                 <Dialog.Close asChild>
-                  <button type="button" className="min-h-10 rounded-xl border border-border bg-white px-4 text-sm font-bold hover:bg-bg-secondary">取消</button>
+                  <button type="button" className="min-h-10 rounded-xl border border-border bg-bg-primary px-4 text-sm font-bold hover:bg-bg-secondary">取消</button>
                 </Dialog.Close>
                 <button type="submit" disabled={saving} className="button-primary min-w-28">
                   {saving ? "保存中..." : createNew ? "创建并加入" : "加入题单"}
@@ -229,7 +229,7 @@ function ModeButton({ active, onClick, children }) {
       onClick={onClick}
       aria-pressed={active}
       className={`flex min-h-9 items-center justify-center gap-1.5 rounded-lg border-0 text-xs font-bold transition-colors ${
-        active ? "bg-white text-text-primary shadow-xs" : "bg-transparent text-text-secondary hover:text-text-primary"
+        active ? "bg-bg-primary text-text-primary shadow-xs" : "bg-transparent text-text-secondary hover:text-text-primary"
       }`}
     >
       {children}

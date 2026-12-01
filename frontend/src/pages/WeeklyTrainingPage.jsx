@@ -32,7 +32,7 @@ export default function WeeklyTrainingPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-[#e3c6c6] bg-[#fff5f5] p-4 text-sm text-error"
+          className="rounded-xl border border-border bg-tone-danger p-4 text-sm text-error"
         >
           {error}
           <button type="button" onClick={reload} className="ml-3 underline">
@@ -43,14 +43,14 @@ export default function WeeklyTrainingPage() {
       {loading ? (
         <div
           role="status"
-          className="h-80 animate-pulse rounded-2xl border border-border bg-white"
+          className="h-80 animate-pulse rounded-2xl border border-border bg-bg-primary"
         >
           <span className="sr-only">正在加载周训练记录</span>
         </div>
       ) : (
         !error &&
         (member ? (
-          <div className="rounded-2xl border border-border bg-white p-4 shadow-xs sm:p-6">
+          <div className="rounded-2xl border border-border bg-bg-primary p-4 shadow-xs sm:p-6">
             <WeeklyTrainingDetails member={member} />
           </div>
         ) : (

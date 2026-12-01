@@ -2,7 +2,7 @@ import { Globe2, LockKeyhole } from "lucide-react";
 
 export default function ProblemListSidebar({ loading, sharedOnly, myLists, sharedLists, selectedId, onSelect }) {
   return (
-        <aside className="rounded-2xl border border-border bg-white p-3 shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
+        <aside className="rounded-2xl border border-border bg-bg-primary p-3 shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
           {loading ? (
             <div className="stack-y-2 p-1 animate-pulse">
               {Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-20 rounded-xl bg-bg-secondary" />)}
@@ -44,11 +44,11 @@ function ListGroup({ title, items, selectedId, onSelect, empty }) {
               type="button"
               onClick={() => onSelect(item.id)}
               aria-pressed={selectedId === item.id}
-              className={`library-select w-full rounded-xl border px-3 py-3 text-left transition-colors ${selectedId === item.id ? "border-[#17324f] bg-[#eef3f8]" : "border-transparent bg-white hover:bg-bg-secondary"}`}
+              className={`library-select w-full rounded-xl border px-3 py-3 text-left transition-colors ${selectedId === item.id ? "border-border bg-tone-blue" : "border-transparent bg-bg-primary hover:bg-bg-secondary"}`}
             >
               <span className="flex items-center justify-between gap-2">
                 <strong className="truncate text-sm text-text-primary">{item.name}</strong>
-                {item.shared ? <Globe2 size={13} className="shrink-0 text-[#2b6f9e]" /> : <LockKeyhole size={13} className="shrink-0 text-text-secondary" />}
+                {item.shared ? <Globe2 size={13} className="shrink-0 text-ink-blue" /> : <LockKeyhole size={13} className="shrink-0 text-text-secondary" />}
               </span>
               <small className="mt-1 block truncate text-xs text-text-secondary">{item.problemCount} 道题{!item.collaborative && ` · ${item.owner ? "我创建的" : item.ownerDisplayName || item.ownerUsername}`}</small>
             </button>

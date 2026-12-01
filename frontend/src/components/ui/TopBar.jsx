@@ -3,6 +3,7 @@ import { ChevronDown, Link2, LogOut, Menu, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import UserAvatar from "./UserAvatar";
+import ThemeSwitch from "./ThemeSwitch";
 
 const PAGE_NAMES = {
   "/": "首页",
@@ -22,7 +23,7 @@ const PAGE_NAMES = {
   "/admin/training/daily": "训练看板 / 每日一题",
   "/admin/training/weekly": "训练看板 / 每周一赛",
   "/admin/training/records": "训练看板 / 周训练记录",
-  "/admin/daily": "题目管理",
+  "/admin/daily": "每日一题管理",
   "/admin/users": "用户管理",
 };
 
@@ -52,6 +53,7 @@ export default function TopBar({ onMenuToggle, menuOpen }) {
             weekday: "short",
           }).format(new Date())}
         </span>
+        <ThemeSwitch />
         {isAuthenticated && user ? (
           <Dropdown.Root>
             <Dropdown.Trigger asChild>

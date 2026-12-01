@@ -20,7 +20,7 @@ function UploadForm({ label, fileLabel, accept, hint, busy, onUpload }) {
     }}>
       <label className="grid min-w-0 gap-1 text-sm font-medium">{fileLabel}
         <input type="file" accept={accept} required disabled={busy} onChange={event => setFile(event.target.files?.[0] || null)}
-          className="block min-h-11 w-full min-w-0 max-w-full rounded-ui border border-border bg-white p-2 text-sm" />
+          className="block min-h-11 w-full min-w-0 max-w-full rounded-ui border border-border bg-bg-primary p-2 text-sm" />
       </label>
       <p className="m-0 text-sm text-text-secondary">{hint}</p>
       <button type="submit" disabled={busy || !file} className={SECONDARY + " justify-self-start"}>
@@ -80,7 +80,7 @@ export default function TeamTrainingManagement({ contestId, result, reload, load
           onClick={() => mutate(() => syncTeamTrainingStandings(contestId), "成绩已同步", true)}>同步 CF 成绩</button>
       </div>
       {!result.syncConfigured && <p className="m-0 text-sm text-text-secondary">未配置组织者的 CF API 凭据，可先手动导入。</p>}
-      <details className="rounded-ui border border-border bg-white px-3">
+      <details className="rounded-ui border border-border bg-bg-primary px-3">
         <summary className="cursor-pointer py-3 text-sm">手动导入榜单</summary>
         <div className="pb-3">
           <UploadForm label="导入榜单 JSON" fileLabel="选择榜单文件" accept=".json,application/json" busy={disabled}

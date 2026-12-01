@@ -75,7 +75,7 @@ export default function DevPanel() {
   }
 
   return (
-    <div className="bg-[#fff8f0] border border-warning/30 rounded-ui p-4 stack-y-4">
+    <div className="bg-tone-amber border border-warning/30 rounded-ui p-4 stack-y-4">
       <div className="flex items-center gap-2">
         <span className="text-xs font-semibold text-warning uppercase tracking-wide">DEV TOOLS</span>
         {devTime?.fixed && (
@@ -106,7 +106,7 @@ export default function DevPanel() {
             设置
           </button>
           <button
-            className="px-2.5 py-1 text-xs border border-border rounded-sm bg-white text-text-secondary hover:bg-bg-secondary cursor-pointer shrink-0"
+            className="px-2.5 py-1 text-xs border border-border rounded-sm bg-bg-primary text-text-secondary hover:bg-bg-secondary cursor-pointer shrink-0"
             onClick={handleResetTime}
           >
             重置
@@ -125,7 +125,7 @@ export default function DevPanel() {
             onChange={(e) => setCheckInDate(e.target.value)}
           />
           <select
-            className="px-2 py-1 text-xs border border-border rounded-ui outline-hidden bg-white"
+            className="px-2 py-1 text-xs border border-border rounded-ui outline-hidden bg-bg-primary"
             value={checkInSlot}
             onChange={(e) => setCheckInSlot(e.target.value)}
           >
@@ -135,7 +135,7 @@ export default function DevPanel() {
             <option value="hard">hard</option>
           </select>
           <button
-            className="px-2.5 py-1 text-xs font-medium text-white bg-success hover:bg-[#268845] rounded-sm border-0 cursor-pointer shrink-0"
+            className="px-2.5 py-1 text-xs font-medium text-white bg-success-solid hover:bg-[#268845] rounded-sm border-0 cursor-pointer shrink-0"
             onClick={handleForceCheckIn}
           >
             完成打卡

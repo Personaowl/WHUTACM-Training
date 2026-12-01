@@ -54,7 +54,7 @@ export default function WeeklyExplanationDialog({ week, member, onUpdated }) {
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-[#081627]/45" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-white p-5 shadow-xl sm:p-6">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-bg-primary p-5 shadow-xl sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <Dialog.Title className="m-0 text-xl font-bold text-text-primary">
               周训练情况说明
@@ -83,7 +83,7 @@ export default function WeeklyExplanationDialog({ week, member, onUpdated }) {
                 value={content}
                 onChange={(event) => setContent(event.target.value)}
                 placeholder="请说明本周未能按要求训练的原因、涉及日期等信息。"
-                className="mt-2 box-border w-full resize-y rounded-xl border border-border bg-bg-secondary p-3 text-sm leading-6 outline-hidden focus:border-[#245b8f]"
+                className="mt-2 box-border w-full resize-y rounded-xl border border-border bg-bg-secondary p-3 text-sm leading-6 outline-hidden focus:border-border"
               />
             </label>
             <div className="flex justify-between gap-3 text-xs text-text-secondary">
@@ -100,7 +100,7 @@ export default function WeeklyExplanationDialog({ week, member, onUpdated }) {
             <div className="flex justify-end gap-2 border-t border-border pt-4">
               <Dialog.Close
                 disabled={saving}
-                className="min-h-10 rounded-xl border border-border bg-white px-4 text-sm font-bold text-text-primary"
+                className="min-h-10 rounded-xl border border-border bg-bg-primary px-4 text-sm font-bold text-text-primary"
               >
                 取消
               </Dialog.Close>

@@ -10,7 +10,10 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -190,7 +193,8 @@ public class UserRepository {
     public List<AdminUserDirectoryEntry> findDirectory() {
         return jdbcTemplate.query("""
                 SELECT u.id, u.username, u.display_name, u.email, u.real_name, u.college, u.class_name,
-                       u.role, u.member_type, u.total_points, NULLIF(TRIM(u.codeforces_handle), '') AS cf,
+                       u.role, u.member_type, u.total_points, u.avatar_url IS NOT NULL AS has_avatar,
+                       NULLIF(TRIM(u.codeforces_handle), '') AS cf,
                        NULLIF(TRIM(u.atcoder_handle), '') AS ac, nc.account_id AS nc, lg.account_id AS lg
                 FROM users u
                 LEFT JOIN user_platform_binding nc ON nc.user_id = u.id AND nc.platform = 'nowcoder'
@@ -204,7 +208,19 @@ public class UserRepository {
                 parseRole(rs.getString("role")),
                 "ACTIVE_TEAM".equals(rs.getString("member_type")) ? MemberType.ACTIVE_TEAM : MemberType.REGULAR,
                 rs.getLong("total_points"), new AdminUserDirectoryEntry.Bindings(
-                rs.getString("cf"), rs.getString("ac"), rs.getString("nc"), rs.getString("lg"))));
+                rs.getString("cf"), rs.getString("ac"), rs.getString("nc"), rs.getString("lg")),
+                rs.getBoolean("has_avatar")));
+    }
+
+    public Map<Long, String> findDirectoryAvatars(List<Long> ids) {
+        String placeholders = String.join(", ", Collections.nCopies(ids.size(), "?"));
+        return jdbcTemplate.query(
+                "SELECT id, avatar_url FROM users WHERE avatar_url IS NOT NULL AND id IN (" + placeholders + ")",
+                rs -> {
+                    var avatars = new HashMap<Long, String>();
+                    while (rs.next()) avatars.put(rs.getLong("id"), rs.getString("avatar_url"));
+                    return avatars;
+                }, ids.toArray());
     }
 
     public List<User> findByMemberType(MemberType memberType) {

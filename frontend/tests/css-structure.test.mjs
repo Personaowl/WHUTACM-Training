@@ -4,7 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { readGlobalStyles } from "./helpers/global-styles.mjs";
 
 const modules = ["foundation", "controls", "app-shell", "sidebar", "topbar", "surfaces", "profile",
-  "heatmap", "authentication", "responsive", "typography", "binding", "responsive-overrides"];
+  "heatmap", "authentication", "responsive", "typography", "binding", "responsive-overrides", "theme"];
 
 test("global styles retain their explicit cascade order and have no orphan modules", async () => {
   const entry = await readFile(new URL("../src/index.css", import.meta.url), "utf8");

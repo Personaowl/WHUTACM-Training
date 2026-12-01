@@ -1,3 +1,4 @@
+import { themeInk, themeTint } from "../utils/themeColor";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarClock, Clock3, ExternalLink, Radio, RefreshCw } from "lucide-react";
 import { getUpcomingContests } from "../api/contests";
@@ -80,7 +81,7 @@ export default function ContestsPage() {
         </div>
         <button
           type="button"
-          className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm border border-border rounded-ui bg-white text-text-primary hover:bg-bg-secondary disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 px-3 py-2 text-sm border border-border rounded-ui bg-bg-primary text-text-primary hover:bg-bg-secondary disabled:opacity-50"
           onClick={() => loadContests(true)}
           disabled={refreshing}
         >
@@ -93,7 +94,7 @@ export default function ContestsPage() {
       <h2 className="text-lg font-bold text-text-primary m-0">各平台赛程</h2>
 
       {error && (
-        <p className="text-sm text-error bg-[#fff0f0] rounded-ui px-3 py-2 m-0">{error}</p>
+        <p className="text-sm text-error bg-tone-danger rounded-ui px-3 py-2 m-0">{error}</p>
       )}
 
       {!loading && sortedContests.length > 0 && (
@@ -133,12 +134,12 @@ export default function ContestsPage() {
             return (
               <article
                 key={`${contest.platform}-${contest.contestId}`}
-                className="group bg-white border border-border rounded-ui p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(20,24,30,0.08)]"
+                className="group bg-bg-primary border border-border rounded-ui p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(20,24,30,0.08)]"
               >
                 <div className="flex items-start gap-4">
                   <div
                     className="hidden sm:flex w-12 h-12 shrink-0 items-center justify-center rounded-full transition-transform duration-200 group-hover:scale-105"
-                    style={{ backgroundColor: platform.soft, color: platform.color }}
+                    style={{ backgroundColor: themeTint(platform.soft), color: themeInk(platform.color) }}
                   >
                     {status.live ? <Radio size={20} /> : <CalendarClock size={20} />}
                   </div>
@@ -146,15 +147,15 @@ export default function ContestsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className="text-[10px] font-extrabold tracking-[0.12em] px-2 py-1 rounded-full"
-                        style={{ color: platform.color, backgroundColor: platform.soft }}
+                        style={{ color: themeInk(platform.color), backgroundColor: themeTint(platform.soft) }}
                       >
                         {platform.label.toUpperCase()} · {contest.type?.toUpperCase() || "CONTEST"}
                       </span>
                       <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                         status.live
-                          ? "bg-[#e8f8eb] text-[#216e39]"
+                          ? "bg-tone-mint text-success"
                           : index === 0
-                            ? "bg-[#fff4df] text-[#8a5a00]"
+                            ? "bg-tone-amber text-warning"
                             : "bg-bg-secondary text-text-secondary"
                       }`}>
                         {status.label}
@@ -205,8 +206,8 @@ function PlatformFilter({ active, label, count, color, onClick }) {
       onClick={onClick}
       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
         active
-          ? "border-text-primary bg-text-primary text-white"
-          : "border-border bg-white text-text-secondary hover:text-text-primary hover:border-[#aaa]"
+          ? "border-ink-blue bg-action text-white"
+          : "border-border bg-bg-primary text-text-secondary hover:text-text-primary hover:border-border"
       }`}
     >
       {color && !active && (

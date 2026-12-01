@@ -1,3 +1,4 @@
+import { themeInk } from "../../utils/themeColor";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -99,7 +100,7 @@ export default function AdminTrainingDashboardPage() {
       </header>
 
       {error && (
-        <div className="rounded-xl border border-[#e3c6c6] bg-[#fff5f5] px-4 py-3 text-sm text-error">
+        <div className="rounded-xl border border-border bg-tone-danger px-4 py-3 text-sm text-error">
           {error}
         </div>
       )}
@@ -129,7 +130,7 @@ export default function AdminTrainingDashboardPage() {
       </section>
 
       <section>
-        <div className="rounded-2xl border border-border bg-white p-5 shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
+        <div className="rounded-2xl border border-border bg-bg-primary p-5 shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="m-0 text-base font-bold text-text-primary">近 7 天每日完成趋势</h3>
@@ -147,7 +148,7 @@ export default function AdminTrainingDashboardPage() {
                   <span className="text-xs font-bold text-text-primary">{day.completedMembers}</span>
                   <div className="flex h-28 w-full items-end rounded-lg bg-bg-secondary p-1">
                     <div
-                      className="w-full rounded-md bg-text-primary transition-[height] duration-500"
+                      className="w-full rounded-md bg-action transition-[height] duration-500"
                       style={{ height: `${height}%` }}
                       title={`${day.date}：${day.completedMembers} 人完成`}
                     />
@@ -162,14 +163,14 @@ export default function AdminTrainingDashboardPage() {
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
+      <section className="overflow-hidden rounded-2xl border border-border bg-bg-primary shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
         <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h3 className="m-0 text-base font-bold text-text-primary">成员训练明细</h3>
             <p className="m-0 mt-1 text-xs text-text-secondary">共显示 {members.length} 名现役队员</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="flex min-h-10 items-center gap-2 rounded-xl border border-border bg-bg-secondary px-3 focus-within:border-text-primary">
+            <label className="flex min-h-10 items-center gap-2 rounded-xl border border-border bg-bg-secondary px-3 focus-within:border-ink-blue">
               <Search size={15} className="text-text-secondary" />
               <input
                 value={query}
@@ -181,7 +182,7 @@ export default function AdminTrainingDashboardPage() {
             <select
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
-              className="min-h-10 rounded-xl border border-border bg-white px-3 text-sm text-text-primary outline-hidden focus:border-text-primary"
+              className="min-h-10 rounded-xl border border-border bg-bg-primary px-3 text-sm text-text-primary outline-hidden focus:border-ink-blue"
             >
               {FILTERS.map((item) => (
                 <option key={item.value} value={item.value}>{item.label}</option>
@@ -227,7 +228,7 @@ export default function AdminTrainingDashboardPage() {
 
 function SummaryCard({ label, value, suffix, icon: Icon, hint }) {
   return (
-    <div className="rounded-2xl border border-border bg-white p-4 shadow-[0_10px_30px_rgba(17,17,17,0.035)]">
+    <div className="rounded-2xl border border-border bg-bg-primary p-4 shadow-[0_10px_30px_rgba(17,17,17,0.035)]">
       <div className="flex items-center justify-between text-text-secondary">
         <span className="text-xs font-semibold">{label}</span>
         <Icon size={18} strokeWidth={1.8} />
@@ -250,7 +251,7 @@ function MemberRow({ member }) {
   };
 
   return (
-    <tr className="border-t border-border transition-colors hover:bg-[#fafaf7]">
+    <tr className="border-t border-border transition-colors hover:bg-bg-secondary">
       <td className="px-5 py-4">
         <Link to={`/members/${member.userId}`} className="flex w-fit items-center gap-3">
           <span className="relative">
@@ -276,8 +277,8 @@ function MemberRow({ member }) {
       <td className="px-4 py-4">
         <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${
           member.todayCompleted
-            ? "bg-[#eaf8ed] text-[#216e39]"
-            : "bg-[#f3f3ef] text-text-secondary"
+            ? "bg-tone-mint text-success"
+            : "bg-bg-secondary text-text-secondary"
         }`}>
           <span className={`h-1.5 w-1.5 rounded-full ${member.todayCompleted ? "bg-[#30a14e]" : "bg-[#aaa]"}`} />
           {member.todayCompleted ? "已完成" : "待完成"}
@@ -299,7 +300,7 @@ function MemberRow({ member }) {
       </td>
       <td className="px-4 py-4">
         <span className="inline-flex items-center gap-1.5 font-bold text-text-primary">
-          <Flame size={14} className={member.currentStreakDays > 0 ? "text-[#f59e0b]" : "text-text-secondary"} />
+          <Flame size={14} className={member.currentStreakDays > 0 ? "text-warning" : "text-text-secondary"} />
           {member.currentStreakDays} 天
         </span>
         <small className="mt-1 block text-[10px] text-text-secondary">
@@ -316,7 +317,7 @@ function MemberRow({ member }) {
       <td className="px-4 py-4">
         {member.codeforcesHandle ? (
           <div>
-            <span className="block max-w-36 truncate text-xs font-bold" style={{ color: ratingMeta.color }}>
+            <span className="block max-w-36 truncate text-xs font-bold" style={{ color: themeInk(ratingMeta.color) }}>
               {member.codeforcesRating ?? "Unrated"} · {ratingMeta.label}
             </span>
             <small className="mt-1 block max-w-36 truncate text-[10px] text-text-secondary">
@@ -337,16 +338,16 @@ function MemberRow({ member }) {
 function DashboardSkeleton() {
   return (
     <div className="stack-y-5 animate-pulse">
-      <div className="h-16 w-80 rounded-xl bg-[#e8e8e3]" />
+      <div className="h-16 w-80 rounded-xl bg-hover" />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 3 }).map((_, index) => (
-          <div key={index} className="h-36 rounded-2xl border border-border bg-white p-4">
-            <div className="h-3 w-10 rounded-sm bg-[#ecece8]" />
-            <div className="mt-12 h-7 w-24 rounded-sm bg-[#ecece8]" />
+          <div key={index} className="h-36 rounded-2xl border border-border bg-bg-primary p-4">
+            <div className="h-3 w-10 rounded-sm bg-hover" />
+            <div className="mt-12 h-7 w-24 rounded-sm bg-hover" />
           </div>
         ))}
       </div>
-      <div className="h-72 rounded-2xl border border-border bg-white" />
+      <div className="h-72 rounded-2xl border border-border bg-bg-primary" />
     </div>
   );
 }

@@ -4,7 +4,7 @@ export default function Pagination({ page, totalPages, onPageChange }) {
   return (
     <div className="flex items-center justify-center gap-2 mt-4">
       <button
-        className="px-3 py-1.5 text-nav border border-border rounded-ui bg-white text-text-primary hover:bg-bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
+        className="px-3 py-1.5 text-nav border border-border rounded-ui bg-bg-primary text-text-primary hover:bg-bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
@@ -14,7 +14,7 @@ export default function Pagination({ page, totalPages, onPageChange }) {
         {page} / {totalPages}
       </span>
       <button
-        className="px-3 py-1.5 text-nav border border-border rounded-ui bg-white text-text-primary hover:bg-bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
+        className="px-3 py-1.5 text-nav border border-border rounded-ui bg-bg-primary text-text-primary hover:bg-bg-secondary disabled:opacity-40 disabled:cursor-not-allowed"
         disabled={page >= totalPages}
         onClick={() => onPageChange(page + 1)}
       >

@@ -1,3 +1,4 @@
+import { themeInk, themeTint } from "../../utils/themeColor";
 import { BookOpenCheck, Building2, CheckCircle2, ExternalLink, MapPin, Trophy, UserRound } from "lucide-react";
 import { platformSnapshotModel, platformStatisticRows } from "../../utils/platformSnapshot";
 import { formatPlatformMetric } from "../../utils/platformOverview";
@@ -32,7 +33,7 @@ export default function PlatformSnapshotCard({ platform, accountId, overview, co
   const showPerformance = metrics.length > 0 || !primary || (compact ? model.highlights.length : statistics.length) > 0;
 
   return <article className={`platform-snapshot-card${compact ? " is-compact" : ""}`} aria-label={`${platform.label} 账号展示卡`}
-    style={{ "--snapshot-accent": model.accent, "--snapshot-tint": model.tint }}>
+    style={{ "--snapshot-accent": themeInk(model.accent), "--snapshot-tint": themeTint(model.tint, 16) }}>
     <header className="platform-snapshot-header">
       <div className="platform-snapshot-person">
         <div className="platform-snapshot-identity">
@@ -50,7 +51,7 @@ export default function PlatformSnapshotCard({ platform, accountId, overview, co
         {!compact && <PublicFacts facts={identity} variant="context" platform={platform.label} />}
       </div>
       {!compact && primary && <dl className="platform-snapshot-primary" aria-label="主要统计"><div>
-        <dt>{primary.label}</dt><dd style={primary.color ? { color: primary.color } : undefined}>{formatPlatformMetric(primary.value)}</dd>
+        <dt>{primary.label}</dt><dd style={primary.color ? { color: themeInk(primary.color) } : undefined}>{formatPlatformMetric(primary.value)}</dd>
       </div></dl>}
     </header>
 
@@ -59,7 +60,7 @@ export default function PlatformSnapshotCard({ platform, accountId, overview, co
         {metrics.length > 0 && <dl className="platform-snapshot-metrics" aria-label={`${platform.label} 核心统计`}>
           {metrics.map(metric => <div key={metric.key} className={`snapshot-metric-${metric.key}`}>
             <dt>{metric.key === "solvedCount" ? <BookOpenCheck size={18} aria-hidden="true" /> : <Trophy size={18} aria-hidden="true" />}{metric.label}</dt>
-            <dd style={metric.color ? { color: metric.color } : undefined}>{formatPlatformMetric(metric.value)}</dd>
+            <dd style={metric.color ? { color: themeInk(metric.color) } : undefined}>{formatPlatformMetric(metric.value)}</dd>
             {metric.rank && <small>{metric.rank}</small>}
           </div>)}
         </dl>}

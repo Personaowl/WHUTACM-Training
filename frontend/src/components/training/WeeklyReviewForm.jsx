@@ -45,7 +45,7 @@ export default function WeeklyReviewForm({
   return (
     <form
       onSubmit={submit}
-      className="mt-5 stack-y-4 rounded-xl border border-[#d4dfeb] bg-[#f7f9fc] p-4"
+      className="mt-5 stack-y-4 rounded-xl border border-border bg-bg-secondary p-4"
     >
       <h3 className="m-0 text-base font-bold text-text-primary">
         {pending ? "审核情况说明" : "调整本周状态"}
@@ -82,7 +82,7 @@ export default function WeeklyReviewForm({
             <select
               value={status}
               onChange={(event) => setStatus(event.target.value)}
-              className="min-h-10 rounded-xl border border-border bg-white px-3 text-sm"
+              className="min-h-10 rounded-xl border border-border bg-bg-primary px-3 text-sm"
             >
               <option value="EXEMPT">已豁免</option>
               <option value="COMPLETED">已达标</option>
@@ -99,7 +99,7 @@ export default function WeeklyReviewForm({
             rows={3}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            className="mt-2 box-border w-full rounded-xl border border-border bg-white p-3 text-sm outline-hidden focus:border-[#245b8f]"
+            className="mt-2 box-border w-full rounded-xl border border-border bg-bg-primary p-3 text-sm outline-hidden focus:border-border"
             placeholder="必填，选手可看到此意见。"
           />
         </label>

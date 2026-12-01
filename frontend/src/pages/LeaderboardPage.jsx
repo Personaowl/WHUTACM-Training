@@ -61,7 +61,7 @@ export default function LeaderboardPage() {
       ) : items.length === 0 ? (
         <EmptyState title="暂无排行数据" />
       ) : (
-        <div className="bg-white border border-border rounded-ui overflow-hidden">
+        <div className="bg-bg-primary border border-border rounded-ui overflow-hidden">
           {items.map((item, idx) => (
             <Link
               key={item.userId}

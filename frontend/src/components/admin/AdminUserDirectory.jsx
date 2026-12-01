@@ -1,34 +1,54 @@
-import { useMemo, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronDown, Search } from "lucide-react";
+import { getUserDirectoryAvatars } from "../../api/admin";
 import EmptyState from "../ui/EmptyState";
 import Pagination from "../ui/Pagination";
 import UserAvatar from "../ui/UserAvatar";
+import "./AdminUserDirectory.css";
 
 const PLATFORMS = [["codeforces", "Codeforces"], ["atcoder", "AtCoder"], ["nowcoder", "Nowcoder"], ["luogu", "洛谷"]];
 const ROLES = [["USER", "普通用户"], ["ADMIN", "管理员"], ["SUPER_ADMIN", "超级管理员"]];
 const MEMBER_TYPES = [["REGULAR", "普通成员"], ["ACTIVE_TEAM", "现役队员"]];
 const PAGE_SIZE = 20;
-const FIELD = "min-h-10 rounded-ui border border-border bg-white px-2 text-sm text-text-primary";
-const HEADER = "whitespace-nowrap px-3 py-2 text-left font-semibold";
-const CELL = "px-3 py-3 align-middle text-text-secondary";
-const ACCOUNT = "md:sticky md:left-0 md:z-10";
+const FIELD = "directory-field";
 
-function RowSelect({ label, value, options, onChange, disabled }) {
-  return <select aria-label={label} className={FIELD + " w-full"} value={value} disabled={disabled}
-    onChange={event => onChange(event.target.value)}>
-    {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-  </select>;
+function CenteredSelect({ children, className = "", ...props }) {
+  return <span className={"directory-select " + className}>
+    <select className={FIELD} {...props}>{children}</select>
+    <ChevronDown size={15} aria-hidden="true" />
+  </span>;
 }
 
-function BindingCell({ account }) {
-  return <td className={CELL}>
-    {account ? <>
-      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-1 text-sm font-medium text-emerald-800">
-        <Check size={13} aria-hidden="true" />已绑定
+function RowSelect({ label, options, onChange, ...props }) {
+  return <CenteredSelect className="is-in-row" aria-label={label} onChange={event => onChange(event.target.value)} {...props}>
+    {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+  </CenteredSelect>;
+}
+
+function BindingCell({ account, groupStart }) {
+  return <td className={groupStart ? "directory-group-start" : undefined}>
+    {account ? <div className="directory-binding">
+      <span className="directory-bound">
+        <Check size={14} aria-hidden="true" />已绑定
       </span>
-      <span className="mt-1 block max-w-32 break-all text-sm">{account}</span>
-    </> : <span className="whitespace-nowrap">未绑定</span>}
+      <span title={account} className="directory-binding-account">{account}</span>
+    </div> : <span className="directory-unbound">未绑定</span>}
   </td>;
+}
+
+function useDirectoryAvatars(ids) {
+  const [avatars, setAvatars] = useState({});
+  useEffect(() => {
+    if (!ids) return undefined;
+    const controller = new AbortController();
+    getUserDirectoryAvatars(ids, controller.signal).then(response => {
+      if (!controller.signal.aborted && response?.code === 200 && response.data) {
+        setAvatars(response.data);
+      }
+    }).catch(() => { /* Initials remain visible if avatars cannot load. */ });
+    return () => controller.abort();
+  }, [ids]);
+  return avatars;
 }
 
 export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId, editing, resettingUserId,
@@ -52,85 +72,86 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const avatars = useDirectoryAvatars(visible.filter(user => user.hasAvatar).map(user => user.id).join(","));
   const setFilter = (setter, event) => { setter(event.target.value); setPage(1); };
 
-  return <section className="min-w-0 rounded-ui border border-border bg-white" aria-label="用户目录">
-    <div className="flex flex-wrap items-end gap-3 border-b border-border p-4">
-      <label className="grid min-w-0 flex-[1_1_16rem] gap-1 text-sm font-medium">搜索用户
-        <span className="relative block">
-          <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-secondary" />
-          <input className={FIELD + " w-full min-w-0 pl-9"} placeholder="姓名、班级、用户名或平台账号"
+  return <section className="directory-card" aria-label="用户目录">
+    <div className="directory-toolbar">
+      <label className="directory-search-label">搜索用户
+        <span className="directory-search">
+          <Search size={17} aria-hidden="true" />
+          <input className={FIELD} placeholder="姓名、班级、用户名或平台账号"
             value={search} onChange={event => setFilter(setSearch, event)} />
         </span>
       </label>
-      <label className="grid gap-1 text-sm font-medium">成员身份
-        <select className={FIELD} value={membership} onChange={event => setFilter(setMembership, event)}>
+      <label>成员身份
+        <CenteredSelect value={membership} onChange={event => setFilter(setMembership, event)}>
           <option value="">全部身份</option>
           {MEMBER_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
+        </CenteredSelect>
       </label>
-      <label className="grid gap-1 text-sm font-medium">平台绑定
-        <select className={FIELD} value={binding} onChange={event => setFilter(setBinding, event)}>
+      <label>平台绑定
+        <CenteredSelect value={binding} onChange={event => setFilter(setBinding, event)}>
           <option value="">全部绑定状态</option>
           <option value="all">四个平台均已绑定</option>
           {PLATFORMS.map(([key, label]) => <option key={key} value={key}>未绑定 {label}</option>)}
-        </select>
+        </CenteredSelect>
       </label>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm text-text-secondary">
-      <p className="m-0" role="status">显示 {filtered.length} / {users.length} 位成员 · 现役 {users.filter(u => u.memberType === "ACTIVE_TEAM").length} 人</p>
-      {visible.length > 0 && <span>表格可横向滚动，查看全部资料与操作 →</span>}
+    <div className="directory-summary">
+      <p role="status">显示 <strong>{filtered.length} / {users.length}</strong> 位成员<span className="directory-roster">现役 {users.filter(u => u.memberType === "ACTIVE_TEAM").length} 人</span></p>
+      {visible.length > 0 && <span>表格可横向滚动 →</span>}
     </div>
     {visible.length === 0 ? <div className="p-4"><EmptyState title={users.length ? "未找到匹配用户" : "暂无用户"} /></div> :
-      <div className="overflow-x-auto border-y border-border" role="region" tabIndex={0} aria-label="成员资料与平台绑定（可横向滚动）">
-        <table className="w-full min-w-[76rem] border-separate border-spacing-0 text-sm">
+      <div className="directory-scroll" role="region" tabIndex={0} aria-label="成员资料与平台绑定（可横向滚动）">
+        <table className="directory-table">
           <colgroup span={1} /><colgroup span={3} /><colgroup span={4} /><colgroup span={3} />
           {isSuperAdmin && <colgroup span={1} />}
-          <thead className="bg-bg-secondary text-text-primary">
-            <tr className="bg-bg-secondary">
-              <th scope="col" rowSpan={2} className={HEADER + " " + ACCOUNT + " min-w-36 bg-bg-secondary"}>用户 / 邮箱</th>
-              <th scope="colgroup" colSpan={3} className={HEADER + " border-l border-b border-border"}>校内资料</th>
-              <th scope="colgroup" colSpan={4} className={HEADER + " border-l border-b border-border"}>平台绑定</th>
-              <th scope="colgroup" colSpan={3} className={HEADER + " border-l border-b border-border"}>站内身份</th>
-              {isSuperAdmin && <th scope="col" rowSpan={2} className={HEADER + " border-l border-border"}>操作</th>}
+          <thead>
+            <tr>
+              <th scope="col" rowSpan={2} className="directory-account">用户 / 邮箱</th>
+              <th scope="colgroup" colSpan={3} className="directory-group-start">校内资料</th>
+              <th scope="colgroup" colSpan={4} className="directory-group-start">平台绑定</th>
+              <th scope="colgroup" colSpan={3} className="directory-group-start">站内身份</th>
+              {isSuperAdmin && <th scope="col" rowSpan={2} className="directory-group-start">操作</th>}
             </tr>
-            <tr className="text-text-secondary">
+            <tr>
               {["姓名", "学院", "班级", ...PLATFORMS.map(([, label]) => label), "角色", "成员身份", "积分"]
                 .map((label, index) => <th key={label} scope="col"
-                  className={HEADER + ([0, 3, 7].includes(index) ? " border-l border-border" : "")}>{label}</th>)}
+                  className={[0, 3, 7].includes(index) ? "directory-group-start" : undefined}>{label}</th>)}
             </tr>
           </thead>
-          <tbody className="[&>tr>td]:border-t [&>tr>td]:border-border [&>tr>th]:border-t [&>tr>th]:border-border">
+          <tbody>
             {visible.map(user => {
               const name = user.displayName || user.username;
-              return <tr key={user.id} className="group even:bg-bg-secondary/50 hover:bg-bg-secondary">
-                <th scope="row" className={ACCOUNT + " bg-white px-3 py-3 text-left font-normal group-even:bg-bg-secondary group-hover:bg-bg-secondary"}>
-                  <div className="flex items-start gap-2">
-                    <UserAvatar user={user} size={26} />
-                    <div className="min-w-0 max-w-40 break-all">
-                      <strong className="block font-semibold text-text-primary">{name}</strong>
+              return <tr key={user.id}>
+                <th scope="row" className="directory-account">
+                  <div className="directory-account-inner">
+                    <UserAvatar user={{ ...user, avatarUrl: user.hasAvatar ? avatars[user.id] : null }} size={34} decorative />
+                    <div>
+                      <strong>{name}</strong>
                       {[user.username !== name ? user.username : null, user.email !== user.username ? user.email : null]
-                        .filter(Boolean).map((label, index) => <span key={index} className="block text-text-secondary">{label}</span>)}
+                        .filter(Boolean).map((label, index) => <small key={index}>{label}</small>)}
                     </div>
                   </div>
                 </th>
-                <td className={CELL + " min-w-20 border-l"}>{user.realName || "—"}</td>
-                <td className={CELL + " min-w-24"}>{user.college || "—"}</td>
-                <td className={CELL + " min-w-20"}>{user.className || "—"}</td>
-                {PLATFORMS.map(([key]) => <BindingCell key={key} account={user.bindings?.[key]} />)}
-                <td className={CELL + " min-w-28 border-l"}>
+                <td className="directory-group-start">{user.realName || "—"}</td>
+                <td>{user.college || "—"}</td>
+                <td>{user.className || "—"}</td>
+                {PLATFORMS.map(([key], index) => <BindingCell key={key} account={user.bindings?.[key]} groupStart={index === 0} />)}
+                <td className="directory-group-start">
                   {isSuperAdmin ? <RowSelect label={name + "的角色"} value={user.role || "USER"} options={ROLES} disabled={editing}
                     onChange={role => onRoleChange(user.id, role)} />
                     : ROLES.find(([key]) => key === user.role)?.[1] ?? "普通用户"}
                 </td>
-                <td className={CELL + " min-w-28"}>
+                <td>
                   <RowSelect label={name + "的成员身份"} value={user.memberType || "REGULAR"} options={MEMBER_TYPES} disabled={editing}
                     onChange={type => onMemberTypeChange(user.id, type)} />
                 </td>
-                <td className={CELL + " whitespace-nowrap font-medium tabular-nums text-text-primary"}>{(user.totalPoints ?? 0).toLocaleString("zh-CN")}</td>
-                {isSuperAdmin && <td className={CELL + " whitespace-nowrap border-l"}>
+                <td className="directory-points">{(user.totalPoints ?? 0).toLocaleString("zh-CN")}</td>
+                {isSuperAdmin && <td className="directory-group-start">
                   {user.id !== currentUserId && user.role !== "SUPER_ADMIN" ? <button type="button"
-                    className="min-h-10 rounded-ui border border-red-200 bg-white px-2 text-sm font-medium text-error hover:bg-red-50 disabled:opacity-50"
+                    className="directory-reset"
                     onClick={() => onResetPassword(user)} disabled={resettingUserId != null}>
                     {resettingUserId === user.id ? "重置中…" : "重置密码"}
                   </button> : "—"}

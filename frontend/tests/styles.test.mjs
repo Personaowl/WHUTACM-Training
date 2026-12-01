@@ -63,7 +63,7 @@ test("home data cards align naturally without fixed heights or stretched content
 test("richer problem surfaces preserve server difficulty and Codeforces rating colors", async () => {
   const card = await readFile(new URL("../src/components/ui/ProblemCard.jsx", import.meta.url), "utf8");
   assert.match(card, /getRatingMeta\(problem.rating\)/);
-  assert.match(card, /style=\{\{ color: meta.color \}\}/);
+  assert.match(card, /style=\{\{ color: themeInk\(meta\.color\) \}\}/);
   assert.match(card, /data-slot=\{problem.slot\?\.toLowerCase\(\) \|\| problem.type\?\.toLowerCase\(\)\}/);
   const home = await readFile(new URL("../src/pages/HomePage.css", import.meta.url), "utf8");
   assert.ok(home.includes('[data-slot="easy"]'));
@@ -175,9 +175,11 @@ before(async () => {
     .join("\n");
 });
 
-test("the production stylesheet keeps the existing ink-blue theme and rounded cards", () => {
-  assert.match(css, /\.text-text-primary\s*\{\s*color:\s*#132238;/);
-  assert.match(css, /\.bg-bg-secondary\s*\{\s*background-color:\s*#f4f4f0;/);
+test("the production stylesheet uses shared theme colors and keeps rounded cards", () => {
+  assert.match(css, /\.text-text-primary\s*\{\s*color:\s*var\(--ink\);/);
+  assert.match(css, /\.bg-bg-secondary\s*\{\s*background-color:\s*var\(--soft\);/);
+  assert.match(css, /\.bg-bg-primary\s*\{\s*background-color:\s*var\(--paper\);/);
+  assert.match(css, /\[data-theme=(?:"dark"|dark)\][^{]*\{[^}]*color-scheme:\s*dark;/);
   assert.match(css, /\.rounded-ui\s*\{\s*border-radius:\s*16px;/);
   assert.match(css, /\.shadow-xs\s*\{[^}]*0 1px 2px 0/);
   assert.ok(css.includes(".shrink-0 {"));
@@ -188,7 +190,7 @@ test("conditional form fields and portals retain v3-compatible sibling spacing",
   assert.ok(rule, "spacing must be applied between visible siblings, not to every non-last child");
   assert.match(rule[1], /margin-top:\s*calc\(5 \* \.25rem \* \(1 - var\(--tw-space-y-reverse\)\)\)/);
   assert.match(rule[1], /margin-bottom:/);
-  assert.match(css, /textarea\s*\{\s*background-color:\s*(?:#fff|white);/);
+  assert.match(css, /textarea\s*\{\s*background-color:\s*var\(--paper\);/);
 });
 
 test("the locked dependency tree includes the native bindings used by Ubuntu CI", async () => {
@@ -251,7 +253,7 @@ test("polished surfaces reuse tokens and preserve stationary interaction feedbac
   const refinements = await readFile(new URL("../src/Refinements.css", import.meta.url), "utf8");
   assert.match(source, /--shadow-surface:/);
   assert.match(source, /--radius-control:\s*12px/);
-  assert.match(source, /\.app-main article\.bg-white:hover\s*\{[^}]*transform:\s*none/s);
+  assert.match(source, /\.app-main article\.bg-bg-primary:hover\s*\{[^}]*transform:\s*none/s);
   assert.match(refinements, /\.training-section-link\[aria-current="page"\]/);
   assert.match(refinements, /\[role="dialog"\] form\s*\{[^}]*scroll-padding-block:/);
 });

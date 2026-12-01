@@ -126,7 +126,7 @@ export default function ProfilePage() {
         <p
           className={`text-sm rounded-ui px-3 py-2 m-0 ${
             message.includes("成功") || message.includes("已更新")
-              ? "bg-[#f0fff0] text-success"
+              ? "bg-tone-mint text-success"
               : "text-text-secondary bg-bg-secondary"
           }`}
         >
@@ -134,7 +134,7 @@ export default function ProfilePage() {
         </p>
       )}
 
-      <div className="bg-white border border-border rounded-ui overflow-hidden">
+      <div className="bg-bg-primary border border-border rounded-ui overflow-hidden">
         <div className="profile-identity-header surface-contour-host flex items-start gap-4 p-5">
           <SurfaceContours tone="mint" />
           <div className="profile-avatar-editor">
@@ -182,10 +182,10 @@ export default function ProfilePage() {
               移除头像
             </button>
           )}
-          <Link to="/account-binding" className="inline-flex items-center gap-1.5 rounded-ui border border-border bg-white px-3 py-1 text-sm font-semibold text-text-primary hover:bg-bg-secondary">
+          <Link to="/account-binding" className="inline-flex items-center gap-1.5 rounded-ui border border-border bg-bg-primary px-3 py-1 text-sm font-semibold text-text-primary hover:bg-bg-secondary">
             <Link2 size={15} />账号绑定
           </Link>
-          <Link to="/weekly-training" className="inline-flex items-center gap-1.5 rounded-ui border border-border bg-white px-3 py-1 text-sm font-semibold text-text-primary hover:bg-bg-secondary">
+          <Link to="/weekly-training" className="inline-flex items-center gap-1.5 rounded-ui border border-border bg-bg-primary px-3 py-1 text-sm font-semibold text-text-primary hover:bg-bg-secondary">
             <CalendarRange size={15} aria-hidden="true" />我的周训练
           </Link>
           <ProfileEditDialog
@@ -203,7 +203,7 @@ export default function ProfilePage() {
 
       <section>
         <h2 className="text-base font-semibold text-text-primary m-0 mb-2">打卡热力图</h2>
-        <div className="bg-white border border-border rounded-ui p-5 overflow-hidden">
+        <div className="bg-bg-primary border border-border rounded-ui p-5 overflow-hidden">
           <Heatmap data={heatmapData} />
         </div>
       </section>

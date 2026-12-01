@@ -112,7 +112,7 @@ export default function HomePage() {
         {heatmapLoading ? (
           <CardSkeleton />
         ) : heatmapError ? (
-          <div className="bg-white border border-border rounded-ui p-6 text-sm text-text-secondary text-center">
+          <div className="bg-bg-primary border border-border rounded-ui p-6 text-sm text-text-secondary text-center">
             {heatmapError}
           </div>
         ) : (

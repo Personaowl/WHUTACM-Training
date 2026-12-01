@@ -1,3 +1,4 @@
+import { themeInk } from "../../utils/themeColor";
 import { getRatingMeta, parseTags } from "../../utils/cf";
 import { ArrowUpRight } from "lucide-react";
 
@@ -7,7 +8,7 @@ export default function ProblemCard({ problem, showTags = true, actions = null }
   const tags = parseTags(problem.tags);
 
   return (
-    <article className="problem-card bg-white border border-border rounded-ui p-4" data-slot={problem.slot?.toLowerCase() || problem.type?.toLowerCase()}>
+    <article className="problem-card bg-bg-primary border border-border rounded-ui p-4" data-slot={problem.slot?.toLowerCase() || problem.type?.toLowerCase()}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
           <h3 className="text-base font-semibold text-text-primary m-0 break-words">
@@ -22,7 +23,7 @@ export default function ProblemCard({ problem, showTags = true, actions = null }
         </div>
         <span
           className="problem-rating text-sm font-bold shrink-0"
-          style={{ color: meta.color }}
+          style={{ color: themeInk(meta.color) }}
         >
           {problem.rating ?? "未定级"}
         </span>

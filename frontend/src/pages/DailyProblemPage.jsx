@@ -187,10 +187,10 @@ export default function DailyProblemPage() {
       <PageHeading icon={CalendarCheck2} title={TEXT.title} />
 
       {error && (
-        <p className="text-sm text-error bg-[#fff0f0] rounded-ui px-3 py-2 m-0">{error}</p>
+        <p className="text-sm text-error bg-tone-danger rounded-ui px-3 py-2 m-0">{error}</p>
       )}
 
-      <section className="bg-white border border-border rounded-ui px-4 py-3">
+      <section className="bg-bg-primary border border-border rounded-ui px-4 py-3">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-bg-secondary">
@@ -219,11 +219,11 @@ export default function DailyProblemPage() {
               disabled={settingSaving}
               onClick={handleToggleTags}
               className={`relative w-11 h-6 rounded-full border-0 transition-colors cursor-pointer disabled:opacity-50 ${
-                showTags ? "bg-[#216e39]" : "bg-[#c8c8c2]"
+                showTags ? "bg-[#216e39]" : "bg-hover"
               }`}
             >
               <span
-                className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                className={`absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-bg-primary shadow-xs transition-transform ${
                   showTags ? "translate-x-5" : "translate-x-0"
                 }`}
               />
@@ -243,7 +243,7 @@ export default function DailyProblemPage() {
                   <>
                     <AddToProblemListButton problem={problem} />
                     <button
-                      className="min-h-8 px-3 text-xs font-bold text-white bg-success hover:bg-[#268845] rounded-lg border-0 cursor-pointer disabled:opacity-40"
+                      className="min-h-8 px-3 text-xs font-bold text-white bg-success-solid hover:bg-[#268845] rounded-lg border-0 cursor-pointer disabled:opacity-40"
                       disabled={problem.checkedIn}
                       onClick={() => openCheckIn(problem)}
                     >
@@ -264,7 +264,7 @@ export default function DailyProblemPage() {
           )}
         </div>
       ) : (
-        <div className="bg-white border border-border rounded-ui p-8 text-center text-sm text-text-secondary">
+        <div className="bg-bg-primary border border-border rounded-ui p-8 text-center text-sm text-text-secondary">
           {TEXT.notGenerated}
         </div>
       )}
@@ -283,7 +283,7 @@ export default function DailyProblemPage() {
             {pagedDates.map((date) => {
               const items = groupedHistory[date];
               return (
-                <details key={date} className="bg-white border border-border rounded-ui group">
+                <details key={date} className="bg-bg-primary border border-border rounded-ui group">
                   <summary className="flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-bg-secondary list-none">
                     <span className="text-sm font-medium text-text-primary">{date}</span>
                     <span className="text-xs text-text-secondary">
@@ -300,10 +300,10 @@ export default function DailyProblemPage() {
                           <span
                             className={`text-xs px-1.5 py-0.5 rounded-sm ${
                               item.slot === "easy"
-                                ? "bg-[#f0fff0] text-success"
+                                ? "bg-tone-mint text-success"
                                 : item.slot === "mid"
-                                  ? "bg-[#eef5ff] text-text-primary"
-                                  : "bg-[#fff8f0] text-warning"
+                                  ? "bg-tone-blue text-text-primary"
+                                  : "bg-tone-amber text-warning"
                             }`}
                           >
                             {item.slot ?? "?"}

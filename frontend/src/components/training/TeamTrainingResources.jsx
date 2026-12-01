@@ -15,7 +15,7 @@ function StandingsTable({ standings, memberNames }) {
     <>
       <p className="m-0 text-sm text-text-secondary">更新于 {TIME.format(standings.syncedAtSeconds * 1000)} · 仅显示匹配到本站账号的正式参赛记录，保留原榜单名次。</p>
       {!rows.length ? <p className="m-0 text-sm">榜单已读取，未匹配到本站队员。</p> : (
-        <div tabIndex={0} role="region" aria-label="训练赛榜单（可横向滚动）" className="max-w-full overflow-x-auto rounded-ui border border-border bg-white">
+        <div tabIndex={0} role="region" aria-label="训练赛榜单（可横向滚动）" className="max-w-full overflow-x-auto rounded-ui border border-border bg-bg-primary">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-bg-secondary">
               <tr>
@@ -75,7 +75,7 @@ export function EditorialList({ contestId, files, renderAction }) {
     {files.length === 0 ? <p className="m-0 text-sm text-text-secondary">还没有题解。</p> :
       <ul className="m-0 grid list-none gap-2 p-0">
         {files.map(file => (
-          <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-ui border border-border bg-white p-2">
+          <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-ui border border-border bg-bg-primary p-2">
             <div className="min-w-0 break-words px-1 text-sm">
               <p className="m-0 font-semibold">{file.fileName}</p>
               <p className="m-0 text-text-secondary">{file.uploader} · {Math.max(1, Math.ceil(file.sizeBytes / 1024))} KiB</p>

@@ -38,7 +38,7 @@ export default function TeamTrainingContests({ page, onPageChange, revision = 0,
   return <div className="grid min-w-0 gap-3">
     {view.items.map(contest => {
       const standingsUrl = codeforcesStandingsUrl(contest.contestUrl);
-      return <article key={contest.id} className="grid min-w-0 gap-4 rounded-ui border border-border bg-white p-4 sm:p-5">
+      return <article key={contest.id} className="grid min-w-0 gap-4 rounded-ui border border-border bg-bg-primary p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="m-0 break-words text-lg font-bold">{contest.title}</h2>

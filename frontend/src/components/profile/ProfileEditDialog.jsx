@@ -55,13 +55,13 @@ export default function ProfileEditDialog({ profile, onSaved }) {
   return (
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Trigger asChild>
-        <button type="button" disabled={!profile?.id} className="px-3 py-1 text-sm border border-border rounded-ui bg-white text-text-primary hover:bg-bg-secondary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+        <button type="button" disabled={!profile?.id} className="px-3 py-1 text-sm border border-border rounded-ui bg-bg-primary text-text-primary hover:bg-bg-secondary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
           修改个人资料
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 bg-black/35 z-40" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 flex max-h-[90dvh] w-[560px] max-w-[calc(100vw-24px)] flex-col rounded-ui border border-border bg-white p-5 shadow-xl sm:p-6">
+        <Dialog.Content className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 flex max-h-[90dvh] w-[560px] max-w-[calc(100vw-24px)] flex-col rounded-ui border border-border bg-bg-primary p-5 shadow-xl sm:p-6">
           <div className="flex items-center justify-between gap-3 mb-2">
             <Dialog.Title className="m-0 text-lg font-bold text-text-primary">修改个人资料</Dialog.Title>
             <Dialog.Close disabled={saving} aria-label="关闭资料编辑" className="flex items-center justify-center rounded-full border-0 bg-bg-secondary p-2 text-text-secondary cursor-pointer disabled:opacity-50">
@@ -81,7 +81,7 @@ export default function ProfileEditDialog({ profile, onSaved }) {
                     name={name}
                     value={draft[name]}
                     onChange={(event) => setDraft((current) => ({ ...current, [name]: event.target.value }))}
-                    className="w-full box-border px-3 py-2 text-sm border border-border rounded-ui bg-white text-text-primary outline-hidden focus:border-text-primary"
+                    className="w-full box-border px-3 py-2 text-sm border border-border rounded-ui bg-bg-primary text-text-primary outline-hidden focus:border-ink-blue"
                   />
                 </label>
               ))}
@@ -89,13 +89,13 @@ export default function ProfileEditDialog({ profile, onSaved }) {
                 <span className="text-sm text-text-secondary">个人简介</span>
                 <textarea value={draft.bio} maxLength={1000} rows={3}
                   onChange={(event) => setDraft((current) => ({ ...current, bio: event.target.value }))}
-                  className="w-full box-border px-3 py-2 text-sm border border-border rounded-ui outline-hidden focus:border-text-primary resize-y" />
+                  className="w-full box-border px-3 py-2 text-sm border border-border rounded-ui outline-hidden focus:border-ink-blue resize-y" />
               </label>
             </fieldset>
             {error && <p role="alert" className="m-0 text-sm text-error">{error}</p>}
-            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-white py-3">
+            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-border bg-bg-primary py-3">
               <button type="button" onClick={() => handleOpenChange(false)} disabled={saving}
-                className="px-4 py-2 text-sm border border-border rounded-ui bg-white text-text-primary cursor-pointer disabled:opacity-50">取消</button>
+                className="px-4 py-2 text-sm border border-border rounded-ui bg-bg-primary text-text-primary cursor-pointer disabled:opacity-50">取消</button>
               <button type="submit" disabled={saving} className="button-primary px-4 py-2 text-sm disabled:opacity-50">
                 {saving ? "保存中..." : "保存修改"}
               </button>

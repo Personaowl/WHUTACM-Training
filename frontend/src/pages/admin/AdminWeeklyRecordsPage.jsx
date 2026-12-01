@@ -74,7 +74,7 @@ export default function AdminWeeklyRecordsPage() {
       {error && (
         <div
           role="alert"
-          className="rounded-xl bg-[#fff5f5] p-4 text-sm text-error"
+          className="rounded-xl bg-tone-danger p-4 text-sm text-error"
         >
           {error}
           <button type="button" onClick={reload} className="ml-3 underline">
@@ -85,7 +85,7 @@ export default function AdminWeeklyRecordsPage() {
       {notice && (
         <p
           role="status"
-          className="rounded-xl bg-[#eaf5ed] p-3 text-sm text-[#216e39]"
+          className="rounded-xl bg-tone-mint p-3 text-sm text-success"
         >
           {notice}
         </p>
@@ -93,7 +93,7 @@ export default function AdminWeeklyRecordsPage() {
       {loading ? (
         <div
           role="status"
-          className="h-80 animate-pulse rounded-2xl border border-border bg-white"
+          className="h-80 animate-pulse rounded-2xl border border-border bg-bg-primary"
         >
           <span className="sr-only">正在加载周训练记录</span>
         </div>
@@ -104,7 +104,7 @@ export default function AdminWeeklyRecordsPage() {
               {statistics.map(([label, count]) => (
                 <div
                   key={label}
-                  className="rounded-2xl border border-border bg-white p-4"
+                  className="rounded-2xl border border-border bg-bg-primary p-4"
                 >
                   <span className="text-xs text-text-secondary">{label}</span>
                   <strong className="mt-3 block text-2xl font-bold text-text-primary">
@@ -113,7 +113,7 @@ export default function AdminWeeklyRecordsPage() {
                 </div>
               ))}
             </section>
-            <section className="overflow-hidden rounded-2xl border border-border bg-white shadow-xs">
+            <section className="overflow-hidden rounded-2xl border border-border bg-bg-primary shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
                 <h3 className="m-0 text-base font-bold text-text-primary">
                   成员周训练明细
@@ -156,7 +156,7 @@ export default function AdminWeeklyRecordsPage() {
                       {visible.map((member) => (
                         <tr
                           key={member.userId}
-                          className="border-t border-border hover:bg-[#fafbf9]"
+                          className="border-t border-border hover:bg-bg-secondary"
                         >
                           <td className="px-4 py-4">
                             <div className="flex items-center gap-3">
@@ -207,7 +207,7 @@ export default function AdminWeeklyRecordsPage() {
                             <span
                               className={
                                 member.explanation.reviewStatus === "PENDING"
-                                  ? "font-bold text-[#8a640a]"
+                                  ? "font-bold text-warning"
                                   : "text-text-secondary"
                               }
                             >
@@ -221,7 +221,7 @@ export default function AdminWeeklyRecordsPage() {
                                 setNotice("");
                                 setSelectedId(member.userId);
                               }}
-                              className="min-h-9 rounded-xl border border-border px-3 text-xs font-bold text-[#245b8f] hover:bg-bg-secondary"
+                              className="min-h-9 rounded-xl border border-border px-3 text-xs font-bold text-ink-blue hover:bg-bg-secondary"
                             >
                               {member.explanation.reviewStatus === "PENDING"
                                 ? "审核说明"
@@ -251,7 +251,7 @@ export default function AdminWeeklyRecordsPage() {
       >
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-[80] bg-[#081627]/45" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[92dvh] w-[calc(100vw-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-white p-4 shadow-xl sm:p-6">
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[92dvh] w-[calc(100vw-2rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-border bg-bg-primary p-4 shadow-xl sm:p-6">
             <div className="mb-2 flex items-start justify-between gap-3">
               <Dialog.Title className="m-0 text-xl font-bold text-text-primary">
                 {selected?.realName ||
@@ -274,7 +274,7 @@ export default function AdminWeeklyRecordsPage() {
               <>
                 <WeeklyTrainingDetails member={selected} />
                 {notice && (
-                  <p role="status" className="text-sm text-[#216e39]">
+                  <p role="status" className="text-sm text-success">
                     {notice}
                   </p>
                 )}

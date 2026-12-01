@@ -20,22 +20,22 @@ export function shiftWeek(monday, amount) {
 
 export const TRAINING_STATUS = {
   AUTO: { label: "自动判定", color: "bg-bg-secondary text-text-secondary" },
-  COMPLETED: { label: "已达标", color: "bg-[#e8f6ec] text-[#216e39]" },
-  EXEMPT: { label: "已豁免", color: "bg-[#e9f1fa] text-[#245b8f]" },
-  INCOMPLETE: { label: "未达标", color: "bg-[#fff0ed] text-[#ab4431]" },
-  IN_PROGRESS: { label: "进行中", color: "bg-[#edf2f8] text-[#355778]" },
-  PENDING: { label: "待确认", color: "bg-[#fff6df] text-[#8a640a]" },
-  DATA_ERROR: { label: "数据异常", color: "bg-[#fff6df] text-[#8a640a]" },
+  COMPLETED: { label: "已达标", color: "bg-tone-mint text-success" },
+  EXEMPT: { label: "已豁免", color: "bg-tone-blue text-ink-blue" },
+  INCOMPLETE: { label: "未达标", color: "bg-tone-danger text-error" },
+  IN_PROGRESS: { label: "进行中", color: "bg-tone-blue text-ink-blue" },
+  PENDING: { label: "待确认", color: "bg-tone-amber text-warning" },
+  DATA_ERROR: { label: "数据异常", color: "bg-tone-amber text-warning" },
   NOT_REQUIRED: {
     label: "无需参加",
     color: "bg-bg-secondary text-text-secondary",
   },
-  UNBOUND: { label: "未绑定账号", color: "bg-[#fff0ed] text-[#ab4431]" },
+  UNBOUND: { label: "未绑定账号", color: "bg-tone-danger text-error" },
   PARTICIPATED: {
     label: "已参赛·未达标",
-    color: "bg-[#fff6df] text-[#8a640a]",
+    color: "bg-tone-amber text-warning",
   },
-  ABSENT: { label: "缺席", color: "bg-[#fff0ed] text-[#ab4431]" },
+  ABSENT: { label: "缺席", color: "bg-tone-danger text-error" },
   UPCOMING: { label: "待开始", color: "bg-bg-secondary text-text-secondary" },
 };
 

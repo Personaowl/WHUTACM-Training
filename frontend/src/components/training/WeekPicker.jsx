@@ -5,14 +5,14 @@ export default function WeekPicker({ report, loading, onChange, onReload }) {
   const start = report?.weekStart || "";
   const currentWeek = mondayOf(report?.today);
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-white p-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-bg-primary p-4">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           aria-label="上一周"
           disabled={!start || loading}
           onClick={() => onChange(shiftWeek(start, -1))}
-          className="rounded-xl border border-border bg-white p-2.5 text-text-primary disabled:opacity-40"
+          className="rounded-xl border border-border bg-bg-primary p-2.5 text-text-primary disabled:opacity-40"
         >
           <ChevronLeft size={18} />
         </button>
@@ -36,7 +36,7 @@ export default function WeekPicker({ report, loading, onChange, onReload }) {
           aria-label="下一周"
           disabled={!start || loading || start >= currentWeek}
           onClick={() => onChange(shiftWeek(start, 1))}
-          className="rounded-xl border border-border bg-white p-2.5 text-text-primary disabled:opacity-40"
+          className="rounded-xl border border-border bg-bg-primary p-2.5 text-text-primary disabled:opacity-40"
         >
           <ChevronRight size={18} />
         </button>
@@ -44,7 +44,7 @@ export default function WeekPicker({ report, loading, onChange, onReload }) {
           type="button"
           disabled={loading}
           onClick={() => onChange("")}
-          className="min-h-10 rounded-xl px-3 text-sm font-bold text-[#245b8f] hover:bg-bg-secondary disabled:opacity-40"
+          className="min-h-10 rounded-xl px-3 text-sm font-bold text-ink-blue hover:bg-bg-secondary disabled:opacity-40"
         >
           本周
         </button>

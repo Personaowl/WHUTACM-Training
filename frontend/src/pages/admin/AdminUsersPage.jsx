@@ -7,7 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { UserPlus, Users } from "lucide-react";
 import PageHeading from "../../components/ui/PageHeading";
 
-const FIELD = "w-full min-h-11 rounded-ui border border-border bg-white px-3 py-2 text-sm";
+const FIELD = "w-full min-h-11 rounded-ui border border-border bg-bg-primary px-3 py-2 text-sm";
 
 export default function AdminUsersPage() {
   const { user, isSuperAdmin } = useAuth();
@@ -139,7 +139,7 @@ export default function AdminUsersPage() {
           <PageHeading icon={Users} title="用户管理" />
           <p className="mt-2 mb-0 text-sm text-text-secondary">查看成员身份、校内资料与四个平台的绑定状态。</p>
         </div>
-        <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-ui bg-text-primary px-4 text-sm font-semibold text-white hover:opacity-90"
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-ui bg-action px-4 text-sm font-semibold text-white hover:opacity-90"
           onClick={() => { setCreateError(""); setCreateOpen(true); }}>
           <UserPlus size={16} aria-hidden="true" /> 创建用户
         </button>
@@ -147,7 +147,7 @@ export default function AdminUsersPage() {
       {message && <p role="status" className="m-0 rounded-ui bg-bg-secondary px-3 py-2 text-sm text-text-secondary">{message}</p>}
       {loadError && <div className="flex flex-wrap items-center gap-2">
         <p role="alert" className="m-0 text-sm text-error">{loadError}</p>
-        <button type="button" className="min-h-10 rounded-ui border border-border bg-white px-3 text-sm" onClick={loadUsers}>重试</button>
+        <button type="button" className="min-h-10 rounded-ui border border-border bg-bg-primary px-3 text-sm" onClick={loadUsers}>重试</button>
       </div>}
       {loading ? <ListSkeleton rows={8} /> : (!loadError || users.length > 0) && (
         <AdminUserDirectory users={users} currentUserId={user?.id} isSuperAdmin={isSuperAdmin}
@@ -159,7 +159,7 @@ export default function AdminUsersPage() {
       <Dialog.Root open={createOpen} onOpenChange={open => { if (!creating) setCreateOpen(open); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 bg-black/30 z-40" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(90vw,460px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-ui border border-border bg-white p-5 shadow-lg sm:p-6">
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(90vw,460px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-ui border border-border bg-bg-primary p-5 shadow-lg sm:p-6">
             <Dialog.Title className="m-0 text-lg font-bold">创建用户</Dialog.Title>
             <Dialog.Description className="mt-1 text-sm text-text-secondary">新账号建成后，可在用户目录调整成员身份。</Dialog.Description>
             <form className="grid gap-3" onSubmit={handleCreate}>
@@ -184,9 +184,9 @@ export default function AdminUsersPage() {
                 </label>}
               </fieldset>
               <div className="flex justify-end gap-2">
-                <button type="button" className="min-h-11 rounded-ui border border-border bg-white px-3 text-sm hover:bg-bg-secondary"
+                <button type="button" className="min-h-11 rounded-ui border border-border bg-bg-primary px-3 text-sm hover:bg-bg-secondary"
                   disabled={creating} onClick={() => setCreateOpen(false)}>取消</button>
-                <button type="submit" className="min-h-11 rounded-ui bg-text-primary px-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+                <button type="submit" className="min-h-11 rounded-ui bg-action px-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
                   disabled={creating}>{creating ? "创建中…" : "创建"}</button>
               </div>
             </form>

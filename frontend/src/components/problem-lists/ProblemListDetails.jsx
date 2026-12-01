@@ -9,7 +9,7 @@ export default function ProblemListDetails({
   openAddProblem, openEditProblem, removeProblem,
 }) {
   return (
-        <main className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
+        <main className="overflow-hidden rounded-2xl border border-border bg-bg-primary shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
           {detailLoading ? (
             <div className="p-6 animate-pulse">
               <div className="h-7 w-52 rounded-sm bg-bg-secondary" />
@@ -33,10 +33,10 @@ export default function ProblemListDetails({
                   </div>
                   {detail.list.owner && !detail.list.collaborative && (
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={openEditList} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-xs font-bold hover:bg-bg-secondary">
+                      <button type="button" onClick={openEditList} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-bg-primary px-3 text-xs font-bold hover:bg-bg-secondary">
                         <Pencil size={14} />编辑
                       </button>
-                      <button type="button" onClick={removeList} disabled={saving} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#ecd1d1] bg-white px-3 text-xs font-bold text-error hover:bg-[#fff5f5]">
+                      <button type="button" onClick={removeList} disabled={saving} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-bg-primary px-3 text-xs font-bold text-error hover:bg-tone-danger">
                         <Trash2 size={14} />删除
                       </button>
                     </div>
@@ -84,7 +84,7 @@ export default function ProblemListDetails({
 function VisibilityBadge({ shared, collaborative }) {
   if (collaborative) return <span className="list-mode-badge">公共投稿</span>;
   return shared ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#e7f3fb] px-2 py-1 text-[10px] font-bold text-[#245b8f]"><Globe2 size={11} />只读分享</span>
+    <span className="inline-flex items-center gap-1 rounded-full bg-tone-blue px-2 py-1 text-[10px] font-bold text-ink-blue"><Globe2 size={11} />只读分享</span>
   ) : (
     <span className="inline-flex items-center gap-1 rounded-full bg-bg-secondary px-2 py-1 text-[10px] font-bold text-text-secondary"><LockKeyhole size={11} />仅自己</span>
   );
@@ -103,8 +103,8 @@ function ProblemRow({ problem, index, editable, onEdit, onDelete }) {
             {problem.problemKey && <span className="font-mono font-bold">{problem.problemKey}</span>}
             {problem.rating != null && <span>Rating {problem.rating}</span>}
           </div>
-          {tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{tags.map((tag) => <span key={tag} className="rounded-md bg-white px-2 py-1 text-[10px] text-text-secondary ring-1 ring-border">{tag}</span>)}</div>}
-          {problem.note && <p className="m-0 mt-3 border-l-2 border-[#b7c8d9] pl-3 text-xs leading-5 text-text-secondary">{problem.note}</p>}
+          {tags.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{tags.map((tag) => <span key={tag} className="rounded-md bg-bg-primary px-2 py-1 text-[10px] text-text-secondary ring-1 ring-border">{tag}</span>)}</div>}
+          {problem.note && <p className="m-0 mt-3 border-l-2 border-border pl-3 text-xs leading-5 text-text-secondary">{problem.note}</p>}
         </div>
         <div className="library-problem-actions" role="group" aria-label={`${problem.title}的操作`}>
           <AddToProblemListButton problem={problem} compact initialNote={problem.note || ""} />

@@ -9,7 +9,7 @@ export default function Skeleton({ className = "", ...props }) {
 
 export function CardSkeleton() {
   return (
-    <div className="bg-white border border-border rounded-ui p-4">
+    <div className="bg-bg-primary border border-border rounded-ui p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1">
           <Skeleton className="h-5 w-3/4" />

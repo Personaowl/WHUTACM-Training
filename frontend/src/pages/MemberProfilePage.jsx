@@ -1,3 +1,4 @@
+import { themeInk } from "../utils/themeColor";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
@@ -66,7 +67,7 @@ export default function MemberProfilePage() {
         <ArrowLeft size={15} /> 返回排行榜
       </Link>
 
-      <section className="bg-white border border-border rounded-ui p-5">
+      <section className="bg-bg-primary border border-border rounded-ui p-5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <UserAvatar user={profile} size={88} />
           <div className="flex-1 min-w-0">
@@ -91,7 +92,7 @@ export default function MemberProfilePage() {
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-sm font-semibold no-underline hover:underline"
-              style={{ color: ratingMeta.color }}
+              style={{ color: themeInk(ratingMeta.color) }}
             >
               {profile.codeforcesHandle} · {profile.codeforcesRating ?? "Unrated"}
               <ExternalLink size={13} />

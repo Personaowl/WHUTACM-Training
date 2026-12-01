@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { saveTeamTrainingContest } from "../../api/contests";
 import { PRIMARY, SECONDARY } from "./teamTrainingLinks";
 
-const INPUT = "w-full min-w-0 min-h-11 rounded-ui border border-border bg-white px-3 py-2 text-sm";
+const INPUT = "w-full min-w-0 min-h-11 rounded-ui border border-border bg-bg-primary px-3 py-2 text-sm";
 const SHANGHAI_FIELDS = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
@@ -60,7 +60,7 @@ export default function ContestEditor({ contest, onClose, onSaved, trigger }) {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(92vw,540px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-ui border border-border bg-white p-5 shadow-lg sm:p-6"
+          className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[min(92vw,540px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-ui border border-border bg-bg-primary p-5 shadow-lg sm:p-6"
           onCloseAutoFocus={event => { event.preventDefault(); trigger.current?.focus(); }}
           onEscapeKeyDown={event => { if (saving) event.preventDefault(); }}
           onInteractOutside={event => event.preventDefault()}

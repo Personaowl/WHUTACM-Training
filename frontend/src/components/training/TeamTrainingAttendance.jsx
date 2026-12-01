@@ -5,12 +5,12 @@ import { SECONDARY, TIME } from "./teamTrainingLinks";
 
 const PAGE_SIZE = 20;
 const STATUS = {
-  COMPLETED: ["已完成", "bg-emerald-50 text-emerald-800"],
-  NO_POINTS: ["已参赛 · 无得分", "bg-amber-50 text-amber-900"],
-  NO_RECORD: ["榜单无记录", "bg-amber-50 text-amber-900"],
-  NOT_SYNCED: ["未同步成绩", "bg-slate-100 text-slate-700"],
-  NOT_COVERED: ["需重新同步", "bg-sky-50 text-sky-800"],
-  NOT_BOUND: ["未绑定 CF", "bg-slate-100 text-slate-700"],
+  COMPLETED: ["已完成", "bg-tone-mint text-success"],
+  NO_POINTS: ["已参赛 · 无得分", "bg-tone-amber text-warning"],
+  NO_RECORD: ["榜单无记录", "bg-tone-amber text-warning"],
+  NOT_SYNCED: ["未同步成绩", "bg-bg-secondary text-text-secondary"],
+  NOT_COVERED: ["需重新同步", "bg-tone-blue text-ink-blue"],
+  NOT_BOUND: ["未绑定 CF", "bg-bg-secondary text-text-secondary"],
 };
 
 export default function TeamTrainingAttendance({ contestId, revision }) {
@@ -45,7 +45,7 @@ export default function TeamTrainingAttendance({ contestId, revision }) {
         <h3 className="m-0 text-base font-semibold">现役完成情况</h3>
         <p className="mt-1 mb-0 text-sm text-text-secondary">按当前现役名单核对：正式参赛且至少一题得正分即完成。</p>
       </div>
-      {snapshot && <span className="rounded-ui border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
+      {snapshot && <span className="rounded-ui border border-border bg-tone-mint px-3 py-2 text-sm font-semibold text-success">
         已完成 {completed} / {members.length} 人
       </span>}
     </div>
@@ -58,7 +58,7 @@ export default function TeamTrainingAttendance({ contestId, revision }) {
           {snapshot.syncedAtSeconds ? "榜单更新于 " + TIME.format(snapshot.syncedAtSeconds * 1000) : "尚未同步榜单"}
         </p>
         {members.length > 0 && <label className="flex items-center gap-2 text-sm">完成状态
-          <select className="min-h-10 rounded-ui border border-border bg-white px-2 text-sm" value={filter}
+          <select className="min-h-10 rounded-ui border border-border bg-bg-primary px-2 text-sm" value={filter}
             onChange={event => { setFilter(event.target.value); setPage(1); }}>
             <option value="">全部状态</option>
             {Object.entries(STATUS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
@@ -74,7 +74,7 @@ export default function TeamTrainingAttendance({ contestId, revision }) {
             </thead>
             <tbody>
               {filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map(member => {
-                const [label, tone] = STATUS[member.status] ?? ["未知", "bg-slate-100 text-slate-700"];
+                const [label, tone] = STATUS[member.status] ?? ["未知", "bg-bg-secondary text-text-secondary"];
                 return <tr key={member.userId} className="border-t border-border">
                   <th scope="row" className="min-w-28 px-3 py-2 text-left font-semibold">
                     {member.name}

@@ -14,7 +14,7 @@
 
 .form-input:focus {
   border-color: #17324f;
-  background: white;
+  background: var(--paper);
   box-shadow: 0 0 0 3px rgba(23, 50, 79, 0.08);
 }
 
@@ -70,10 +70,10 @@
   gap: 6px;
   min-height: 32px;
   padding: 0 11px;
-  border: 1px solid #c7d2de;
+  border: 1px solid light-dark(#c7d2de, var(--line));
   border-radius: 9px;
-  color: #17324f;
-  background: #f7f9fb;
+  color: light-dark(#17324f, var(--ink));
+  background: light-dark(#f7f9fb, var(--surface-subtle));
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -82,7 +82,7 @@
 
 .problem-list-add:hover:not(:disabled) {
   border-color: #7890a8;
-  background: #edf3f8;
+  background: light-dark(#edf3f8, var(--accent-soft));
   transform: translateY(-1px);
 }
 
@@ -105,7 +105,7 @@
 }
 
 .problem-card:hover {
-  border-color: #bdc9d5;
+  border-color: light-dark(#bdc9d5, var(--line));
   box-shadow: 0 12px 32px rgba(8, 22, 39, 0.055);
   transform: none;
 }

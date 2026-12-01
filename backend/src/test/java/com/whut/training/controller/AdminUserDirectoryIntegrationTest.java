@@ -36,14 +36,18 @@ class AdminUserDirectoryIntegrationTest {
         member.setClassName("成员班级");
         member.setCodeforcesHandle("CfDirectory");
         member.setAtcoderHandle("AcDirectory");
+        String avatar = "data:image/png;base64,aW1hZ2U=";
+        member.setAvatarUrl(avatar);
         users.save(member);
         long now = Instant.now().getEpochSecond();
         bindings.ensure(member.getId(), "nowcoder");
         bindings.finish(member.getId(), "nowcoder", "916013", now);
         bindings.ensure(member.getId(), "luogu");
         bindings.start(member.getId(), "luogu", "916014", "pending-fixture", now);
-        mvc.perform(get("/api/admin/users").header("Authorization", token(member, now))).andExpect(status().isForbidden());
-        mvc.perform(get("/api/admin/users").header("Authorization", token(admin, now))).andExpect(status().isOk())
+        String memberToken = token(member, now);
+        String adminToken = token(admin, now);
+        mvc.perform(get("/api/admin/users").header("Authorization", memberToken)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/users").header("Authorization", adminToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].realName", hasItems("成员姓名")))
                 .andExpect(jsonPath("$.data[*].college", hasItems("成员学院")))
                 .andExpect(jsonPath("$.data[*].className", hasItems("成员班级")))
@@ -51,8 +55,21 @@ class AdminUserDirectoryIntegrationTest {
                 .andExpect(jsonPath("$.data[*].bindings.atcoder", hasItems("AcDirectory")))
                 .andExpect(jsonPath("$.data[*].bindings.nowcoder", hasItems("916013")))
                 .andExpect(jsonPath("$.data[*].bindings.luogu", not(hasItems("916014"))))
+                .andExpect(jsonPath("$.data[*].hasAvatar", hasItems(true)))
+                .andExpect(jsonPath("$.data[*].avatarUrl").isEmpty())
                 .andExpect(content().string(not(org.hamcrest.Matchers.containsString("pending-fixture"))))
                 .andExpect(jsonPath("$.data[*].password").isEmpty());
+
+        String avatars = "/api/admin/users/avatars";
+        String ids = member.getId() + "," + admin.getId();
+        mvc.perform(get(avatars).param("ids", ids).header("Authorization", memberToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(avatars).param("ids", ids).header("Authorization", adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data['" + member.getId() + "']").value(avatar))
+                .andExpect(jsonPath("$.data['" + admin.getId() + "']").doesNotExist());
+        mvc.perform(get(avatars).param("ids", "1,".repeat(20) + "1").header("Authorization", adminToken))
+                .andExpect(status().isBadRequest());
     }
 
     private String token(User user, long now) {
