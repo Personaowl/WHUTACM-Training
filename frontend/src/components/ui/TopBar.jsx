@@ -9,6 +9,8 @@ const PAGE_NAMES = {
   "/daily": "每日一题",
   "/weekly-training": "我的周训练",
   "/contests": "近期比赛",
+  "/team-training": "队内训练赛",
+  "/admin/team-training": "训练赛管理",
   "/leaderboard": "排行榜",
   "/practice": "自主练习",
   "/upsolve": "补题计划",

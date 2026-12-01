@@ -1,5 +1,6 @@
 package com.whut.training.repository;
 
+import com.whut.training.domain.dto.AdminUserDirectoryEntry;
 import com.whut.training.domain.dto.LeaderboardItem;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.MemberType;
@@ -184,6 +185,26 @@ public class UserRepository {
                 "SELECT " + SELECT_COLUMNS + " FROM users",
                 userRowMapperWithPoints
         );
+    }
+
+    public List<AdminUserDirectoryEntry> findDirectory() {
+        return jdbcTemplate.query("""
+                SELECT u.id, u.username, u.display_name, u.email, u.real_name, u.college, u.class_name,
+                       u.role, u.member_type, u.total_points, NULLIF(TRIM(u.codeforces_handle), '') AS cf,
+                       NULLIF(TRIM(u.atcoder_handle), '') AS ac, nc.account_id AS nc, lg.account_id AS lg
+                FROM users u
+                LEFT JOIN user_platform_binding nc ON nc.user_id = u.id AND nc.platform = 'nowcoder'
+                    AND nc.verified_at > 0
+                LEFT JOIN user_platform_binding lg ON lg.user_id = u.id AND lg.platform = 'luogu'
+                    AND lg.verified_at > 0
+                ORDER BY u.id
+                """, (rs, i) -> new AdminUserDirectoryEntry(
+                rs.getLong("id"), rs.getString("username"), rs.getString("display_name"), rs.getString("email"),
+                rs.getString("real_name"), rs.getString("college"), rs.getString("class_name"),
+                parseRole(rs.getString("role")),
+                "ACTIVE_TEAM".equals(rs.getString("member_type")) ? MemberType.ACTIVE_TEAM : MemberType.REGULAR,
+                rs.getLong("total_points"), new AdminUserDirectoryEntry.Bindings(
+                rs.getString("cf"), rs.getString("ac"), rs.getString("nc"), rs.getString("lg"))));
     }
 
     public List<User> findByMemberType(MemberType memberType) {

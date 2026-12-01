@@ -3,6 +3,7 @@ package com.whut.training.controller;
 import com.whut.training.common.ApiResponse;
 import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.AdminCreateUserRequest;
+import com.whut.training.domain.dto.AdminUserDirectoryEntry;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.enums.UserRole;
@@ -12,6 +13,7 @@ import com.whut.training.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,6 +29,15 @@ public class AdminUserController {
     public AdminUserController(UserService userService, UserRepository userRepository) {
         this.userService = userService;
         this.userRepository = userRepository;
+    }
+
+    @GetMapping
+    public ApiResponse<List<AdminUserDirectoryEntry>> directory() {
+        User currentUser = UserContext.getCurrentUser();
+        if (currentUser == null || (currentUser.getRole() != UserRole.ADMIN && currentUser.getRole() != UserRole.SUPER_ADMIN)) {
+            throw new BusinessException(403, "admin role required");
+        }
+        return ApiResponse.ok(userRepository.findDirectory());
     }
 
     /**

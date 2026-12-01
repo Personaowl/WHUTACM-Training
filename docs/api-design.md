@@ -156,12 +156,13 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 | POST /api/team-training-contests | 管理员；发布邀请和比赛入口 |
 | PUT /api/team-training-contests/{id} | 管理员；编辑发布记录 |
 | DELETE /api/team-training-contests/{id} | 管理员；仅移除本站记录 |
-| GET /api/team-training-contests/{id}/resources | 赛事可见用户；读取已保存榜单、文件元信息，管理员可见是否配置 CF 同步 |
+| GET /api/team-training-contests/{id}/resources | 赛事可见用户；读取当前仍匹配的本站榜单、CF 账号到站内显示名的映射及文件元信息 |
+| GET /api/team-training-contests/{id}/attendance | 管理员；按当前现役名单返回比赛完成状态、原 CF 排名、分数及得分题数 |
 | POST /api/team-training-contests/{id}/standings/sync | 管理员；用组织者凭据请求赛事榜单，比赛结束后才保存；失败不替换旧成绩 |
 | POST /api/team-training-contests/{id}/standings/import | 管理员；multipart 的 file 字段为对应场次的已结束 CF 榜单 API JSON |
-| POST /api/team-training-contests/{id}/editorials | 赛事可见用户；multipart 的 file 字段为 PDF、Markdown 或 UTF-8 TXT |
+| POST /api/team-training-contests/{id}/editorials | 管理员；multipart 的 file 字段为 PDF、Markdown 或 UTF-8 TXT |
 | GET /api/team-training-contests/{id}/editorials/{fileId}/download | 赛事可见用户；携带访问令牌，返回二进制附件，不缓存 |
-| DELETE /api/team-training-contests/{id}/editorials/{fileId} | 赛事可见且为作者或管理员 |
+| DELETE /api/team-training-contests/{id}/editorials/{fileId} | 管理员 |
 
 发布/编辑 JSON 为 title、contestUrl、invitationUrl、teamOnly（必填）、startsAt、note（可选）。startsAt 为北京时间的 YYYY-MM-DDTHH:mm，读取时返回 startsAtSeconds（Unix 秒）。比赛 ID 从链接提取，不可重复发布；链接只接受 Codeforces HTTPS 的对应路径，不执行服务器端请求。
 
@@ -171,6 +172,7 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 | 方法与路径 | 权限 / 参数 |
 | --- | --- |
+| GET /api/admin/users | 管理员；返回用户目录、校内资料、站内身份和四平台已绑定账号；不返回密码、验证码或头像原图 |
 | POST /api/admin/users | 管理员；username、email、password、role 必填；普通 ADMIN 只能创建 USER，超管可创建高权限账号 |
 | PUT /api/admin/users/{id}/role | 超管；JSON：role；写审计，不能降级最后一位超管 |
 | PUT /api/admin/users/{id}/member-type | 管理员；JSON：memberType=REGULAR 或 ACTIVE_TEAM |

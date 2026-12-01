@@ -32,6 +32,10 @@ export async function getTeamTrainingResources(id, signal) {
   return (await http.get(TEAM_CONTESTS + "/" + id + "/resources", { headers: authHeaders(), signal })).data;
 }
 
+export async function getTeamTrainingAttendance(id, signal) {
+  return (await http.get(TEAM_CONTESTS + "/" + id + "/attendance", { headers: authHeaders(), signal })).data;
+}
+
 export async function syncTeamTrainingStandings(id) {
   return (await http.post(TEAM_CONTESTS + "/" + id + "/standings/sync", null,
     { headers: authHeaders(), timeout: 40000 })).data;

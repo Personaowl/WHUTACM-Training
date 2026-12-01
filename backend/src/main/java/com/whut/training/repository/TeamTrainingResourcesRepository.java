@@ -14,11 +14,23 @@ public class TeamTrainingResourcesRepository {
         this.jdbc = jdbc;
     }
 
-    public List<String> findEligibleHandles(boolean teamOnly) {
-        return jdbc.queryForList("""
-                SELECT codeforces_handle FROM users WHERE codeforces_handle IS NOT NULL
+    public List<Member> findEligibleMembers(boolean teamOnly) {
+        return jdbc.query("""
+                SELECT id, COALESCE(NULLIF(display_name, ''), username) AS name, codeforces_handle
+                FROM users WHERE NULLIF(TRIM(codeforces_handle), '') IS NOT NULL
                     AND (? = 0 OR member_type = 'ACTIVE_TEAM' OR role IN ('ADMIN', 'SUPER_ADMIN'))
-                """, String.class, teamOnly ? 1 : 0);
+                ORDER BY id
+                """, (rs, i) -> new Member(rs.getLong("id"), rs.getString("name"),
+                rs.getString("codeforces_handle")), teamOnly ? 1 : 0);
+    }
+
+    public List<ActiveMember> findActiveMembers() {
+        return jdbc.query("""
+                SELECT id, COALESCE(NULLIF(display_name, ''), username) AS name, real_name,
+                       NULLIF(TRIM(codeforces_handle), '') AS handle
+                FROM users WHERE member_type = 'ACTIVE_TEAM' ORDER BY id
+                """, (rs, i) -> new ActiveMember(rs.getLong("id"), rs.getString("name"),
+                rs.getString("real_name"), rs.getString("handle")));
     }
 
     public Optional<String> findStandings(long contestId) {
@@ -36,11 +48,11 @@ public class TeamTrainingResourcesRepository {
 
     public List<FileInfo> listFiles(long contestId) {
         return jdbc.query("""
-                SELECT e.id, e.uploader_id, e.file_name, e.size_bytes, e.uploaded_at_seconds,
+                SELECT e.id, e.file_name, e.size_bytes, e.uploaded_at_seconds,
                        COALESCE(NULLIF(u.display_name, ''), '队员') AS uploader
                 FROM team_training_editorial e LEFT JOIN users u ON e.uploader_id = u.id
                 WHERE e.training_id = ? ORDER BY e.id DESC
-                """, (rs, i) -> new FileInfo(rs.getLong("id"), rs.getLong("uploader_id"), rs.getString("file_name"),
+                """, (rs, i) -> new FileInfo(rs.getLong("id"), rs.getString("file_name"),
                 rs.getInt("size_bytes"), rs.getLong("uploaded_at_seconds"), rs.getString("uploader")), contestId);
     }
 
@@ -61,11 +73,12 @@ public class TeamTrainingResourcesRepository {
                 (rs, i) -> new FileContent(rs.getString(1), rs.getBytes(2)), contestId, id).stream().findFirst();
     }
 
-    public boolean deleteFile(long contestId, long id, long viewerId, boolean admin) {
-        return jdbc.update("DELETE FROM team_training_editorial WHERE training_id = ? AND id = ? AND (? = 1 OR uploader_id = ?)",
-                contestId, id, admin ? 1 : 0, viewerId) > 0;
+    public boolean deleteFile(long contestId, long id) {
+        return jdbc.update("DELETE FROM team_training_editorial WHERE training_id = ? AND id = ?", contestId, id) > 0;
     }
 
-    public record FileInfo(long id, long uploaderId, String name, int size, long uploadedAt, String uploader) {}
+    public record Member(long id, String name, String handle) {}
+    public record ActiveMember(long id, String name, String realName, String handle) {}
+    public record FileInfo(long id, String name, int size, long uploadedAt, String uploader) {}
     public record FileContent(String name, byte[] bytes) {}
 }

@@ -2,6 +2,7 @@ package com.whut.training.controller;
 
 import com.whut.training.common.ApiResponse;
 import com.whut.training.context.UserContext;
+import com.whut.training.domain.dto.TeamTrainingAttendance;
 import com.whut.training.domain.dto.TeamTrainingResources;
 import com.whut.training.service.TeamTrainingResourcesService;
 import org.springframework.http.ContentDisposition;
@@ -32,6 +33,11 @@ public class TeamTrainingResourcesController {
     public ApiResponse<Void> sync(@PathVariable long id) {
         service.sync(UserContext.getCurrentUser(), id);
         return ApiResponse.ok();
+    }
+
+    @GetMapping("/attendance")
+    public ApiResponse<TeamTrainingAttendance> attendance(@PathVariable long id) {
+        return ApiResponse.ok(service.attendance(UserContext.getCurrentUser(), id));
     }
 
     @PostMapping(value = "/standings/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

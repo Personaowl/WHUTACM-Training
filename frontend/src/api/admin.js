@@ -1,6 +1,10 @@
 import http from "./http";
 import { authHeaders } from "./auth";
 
+export async function getUserDirectory() {
+  return (await http.get("/api/admin/users", { headers: authHeaders() })).data;
+}
+
 export async function adminCreateUser(payload) {
   const res = await http.post("/api/admin/users", payload, { headers: authHeaders() });
   return res.data;

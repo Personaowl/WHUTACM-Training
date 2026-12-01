@@ -90,14 +90,16 @@ class TeamTrainingResourcesIntegrationTest {
 
     @Test void attachmentsArePrivateToTheEventAndDownloadTheOriginalBytes() throws Exception {
         var admin = user("manager", UserRole.ADMIN, MemberType.REGULAR, null);
-        String owner = token(user("author", UserRole.USER, MemberType.ACTIVE_TEAM, null));
+        String owner = token(admin);
         String teammate = token(user("teammate", UserRole.USER, MemberType.ACTIVE_TEAM, null));
         String regular = token(user("outside", UserRole.USER, MemberType.REGULAR, null));
         String path = API + contest(admin, "323456", true);
         String otherPath = API + contest(admin, "323457", false);
         var editorial = file("A-题解.md", "# 双指针\n");
         mvc.perform(multipart(path + "/editorials").file(editorial).header("Authorization", regular))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden());
+        mvc.perform(multipart(path + "/editorials").file(editorial).header("Authorization", teammate))
+                .andExpect(status().isForbidden());
         mvc.perform(multipart(path + "/editorials").file(editorial).header("Authorization", owner))
                 .andExpect(status().isOk());
         var listing = mvc.perform(get(path + "/resources").header("Authorization", teammate))
@@ -115,7 +117,7 @@ class TeamTrainingResourcesIntegrationTest {
                 .andExpect(header().string("Content-Disposition", containsString("attachment")))
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(content().bytes(editorial.getBytes()));
-        mvc.perform(delete(path + "/editorials/" + fileId).header("Authorization", teammate)).andExpect(status().isNotFound());
+        mvc.perform(delete(path + "/editorials/" + fileId).header("Authorization", teammate)).andExpect(status().isForbidden());
         mvc.perform(delete(path + "/editorials/" + fileId).header("Authorization", owner)).andExpect(status().isOk());
         mvc.perform(get(path + download).header("Authorization", teammate)).andExpect(status().isNotFound());
     }
@@ -157,5 +159,47 @@ class TeamTrainingResourcesIntegrationTest {
                 .andExpect(jsonPath("$.data.standings.rows[0].handles.length()").value(1))
                 .andExpect(jsonPath("$.data.standings.rows[0].problemPoints[0]").value(0.75));
         verify(upstream, never()).fetch(anyString(), anySet());
+    }
+
+    @Test void attendanceUsesCurrentRosterAndDoesNotCountUnmatchedMembersAsCompleted() throws Exception {
+        var admin = user("attendance-admin", UserRole.ADMIN, MemberType.REGULAR, null);
+        user("zero", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamZero");
+        var active = user("complete", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamOne");
+        user("absent", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamAbsent");
+        user("unbound", UserRole.USER, MemberType.ACTIVE_TEAM, null);
+        user("ordinary-scorer", UserRole.USER, MemberType.REGULAR, "TeamOther");
+        String path = API + contest(admin, "523499", false);
+        String auth = token(admin);
+        String memberToken = token(active);
+        mvc.perform(get(path + "/attendance").header("Authorization", memberToken)).andExpect(status().isForbidden());
+        mvc.perform(get(path + "/attendance").header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.members[*].status", org.hamcrest.Matchers.hasItems("NOT_BOUND", "NOT_SYNCED")));
+        String response = """
+                {"status":"OK","result":{"contest":{"id":523499,"phase":"FINISHED"},
+                  "problems":[{"index":"A","name":"Example"}],
+                  "rows":[{"party":{"participantType":"CONTESTANT","members":[{"handle":"teamone"},{"handle":"Unrelated"}]},
+                           "rank":3,"points":0.25,"problemResults":[{"points":0.25}]},
+                          {"party":{"participantType":"CONTESTANT","members":[{"handle":"TeamZero"}]},
+                           "rank":4,"points":0,"problemResults":[{"points":0}]},
+                          {"party":{"participantType":"CONTESTANT","members":[{"handle":"TeamOther"}]},
+                           "rank":5,"points":0,"problemResults":[{"points":0}]}]}}
+                """;
+        mvc.perform(multipart(path + "/standings/import").file(file("standings.json", response)).header("Authorization", auth))
+                .andExpect(status().isOk());
+        user("new-binding", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamLate");
+        mvc.perform(get(path + "/attendance").header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.members.length()").value(5))
+                .andExpect(jsonPath("$.data.members[*].status", org.hamcrest.Matchers.contains(
+                        "COMPLETED", "NO_POINTS", "NO_RECORD", "NOT_BOUND", "NOT_COVERED")))
+                .andExpect(jsonPath("$.data.members[0].rank").value(3));
+        mvc.perform(get(path + "/resources").header("Authorization", memberToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memberNames.teamone").value("training-resource-complete"))
+                .andExpect(jsonPath("$.data.standings.rows[0].handles.length()").value(1))
+                .andExpect(jsonPath("$.data.standings.rows.length()").value(3));
+        active.setCodeforcesHandle(null);
+        users.save(active);
+        mvc.perform(get(path + "/resources").header("Authorization", memberToken)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memberNames.teamone").doesNotExist())
+                .andExpect(jsonPath("$.data.standings.rows.length()").value(2));
     }
 }

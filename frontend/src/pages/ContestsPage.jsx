@@ -4,7 +4,6 @@ import { getUpcomingContests } from "../api/contests";
 import EmptyState from "../components/ui/EmptyState";
 import { ListSkeleton } from "../components/ui/Skeleton";
 import PageHeading from "../components/ui/PageHeading";
-import TeamTrainingContests from "../components/training/TeamTrainingContests";
 
 const SHANGHAI_TIME = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai",
@@ -90,7 +89,6 @@ export default function ContestsPage() {
         </button>
       </div>
 
-      <TeamTrainingContests />
 
       <h2 className="text-lg font-bold text-text-primary m-0">各平台赛程</h2>
 

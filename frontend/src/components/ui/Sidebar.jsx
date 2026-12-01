@@ -14,6 +14,7 @@ import {
   Globe2,
   Settings2,
   Trophy,
+  Flag,
   UserRound,
   Users,
   PanelLeftClose,
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
   { to: "/weekly-training", label: "我的周训练", icon: CalendarRange, requireAuth: true },
   { to: "/contests", label: "近期比赛", icon: CalendarClock },
   { to: "/leaderboard", label: "排行榜", icon: Medal },
+  { to: "/team-training", label: "队内训练赛", icon: Flag, requireAuth: true },
   { to: "/practice", label: "自主练习", icon: Crosshair },
   { to: "/upsolve", label: "补题计划", icon: NotebookPen, requireAuth: true },
   { to: "/problem-lists", label: "我的题单", icon: BookOpenText },
@@ -42,6 +44,7 @@ const NAV_ITEMS = [
 
 const ADMIN_ITEMS = [
   { to: "/admin/training", label: "训练看板", icon: ChartNoAxesCombined },
+  { to: "/admin/team-training", label: "训练赛管理", icon: Flag },
   { to: "/admin/daily", label: "题管理", icon: Settings2 },
   { to: "/admin/users", label: "用户管理", icon: Users },
 ];
@@ -49,7 +52,7 @@ const ADMIN_ITEMS = [
 const GROUPS = [
   { name: "个人训练", icon: Target, paths: ["/daily", "/weekly-training", "/practice", "/upsolve"] },
   { name: "题单", icon: BookCopy, paths: ["/problem-lists", "/shared-problem-lists"] },
-  { name: "赛事与排名", icon: Trophy, paths: ["/contests", "/leaderboard"] },
+  { name: "赛事与排名", icon: Trophy, paths: ["/contests", "/leaderboard"], after: "/team-training" },
   { name: "我的账号", icon: UserRound, paths: ["/profile", "/account-binding"] },
 ];
 
@@ -170,9 +173,15 @@ export default function Sidebar({
           />
         ))}
 
-        {GROUPS.map(group => <NavigationGroup key={`${group.name}-${location.pathname}`} name={group.name} icon={group.icon}
-          items={filteredItems.filter(item => group.paths.includes(item.to))} pathname={location.pathname}
-          compact={collapsed && !mobileOpen} onClose={onClose} />)}
+        {GROUPS.flatMap(group => [
+          <NavigationGroup key={`${group.name}-${location.pathname}`} name={group.name} icon={group.icon}
+            items={filteredItems.filter(item => group.paths.includes(item.to))} pathname={location.pathname}
+            compact={collapsed && !mobileOpen} onClose={onClose} />,
+          ...filteredItems.filter(item => item.to === group.after).map(item => (
+            <NavLink key={item.to} item={item} active={location.pathname === item.to}
+              collapsed={collapsed} onNavigate={onClose} />
+          )),
+        ])}
 
         {isAdmin && (
           <div className="sidebar-admin">

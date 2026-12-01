@@ -10,6 +10,8 @@ const HomePage = lazy(() => import("./pages/HomePage"));
 const DailyProblemPage = lazy(() => import("./pages/DailyProblemPage"));
 const WeeklyTrainingPage = lazy(() => import("./pages/WeeklyTrainingPage"));
 const ContestsPage = lazy(() => import("./pages/ContestsPage"));
+const TeamTrainingPage = lazy(() => import("./pages/TeamTrainingPage"));
+const AdminTeamTrainingPage = lazy(() => import("./pages/admin/AdminTeamTrainingPage"));
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage"));
 const PracticePage = lazy(() => import("./pages/PracticePage"));
 const ProblemListsPage = lazy(() => import("./pages/ProblemListsPage"));
@@ -74,6 +76,7 @@ export default function App() {
         <Route path="/daily" element={<DailyProblemPage />} />
         <Route path="/weekly-training" element={<WeeklyTrainingPage />} />
         <Route path="/contests" element={<ContestsPage />} />
+        <Route path="/team-training" element={<TeamTrainingPage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/practice" element={<PracticePage />} />
         <Route path="/upsolve" element={<UpsolvePlanPage />} />
@@ -92,6 +95,7 @@ export default function App() {
         </Route>
         <Route path="/admin/daily" element={<AdminGuard><AdminDailyPage /></AdminGuard>} />
         <Route path="/admin/users" element={<AdminGuard><AdminUsersPage /></AdminGuard>} />
+        <Route path="/admin/team-training" element={<AdminGuard><AdminTeamTrainingPage /></AdminGuard>} />
       </Route>
 
       {/* 404 */}
