@@ -6,6 +6,8 @@ import com.whut.training.domain.dto.TeamTrainingAttendance;
 import com.whut.training.domain.dto.TeamTrainingAttendance.Status;
 import com.whut.training.domain.dto.TeamTrainingContest;
 import com.whut.training.domain.dto.TeamTrainingResources;
+import com.whut.training.domain.dto.TeamTrainingResources.Practice;
+import com.whut.training.domain.dto.TeamTrainingResources.PracticeStatus;
 import com.whut.training.domain.entity.User;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.TeamTrainingResourcesRepository;
@@ -52,6 +54,7 @@ public class TeamTrainingResourcesService {
         var snapshot = repository.findStandings(contestId).map(this::decode).orElse(null);
         var memberNames = new HashMap<String, String>();
         TeamTrainingResources.Standings standings = null;
+        Practice practice = Practice.empty(PracticeStatus.NOT_SYNCED);
         if (snapshot != null) {
             var boundNames = new HashMap<String, String>();
             repository.findBoundMembers()
@@ -63,13 +66,21 @@ public class TeamTrainingResourcesService {
                         row.penalty(), row.problemResults());
             }).filter(row -> !row.handles().isEmpty()).toList();
             standings = new TeamTrainingResources.Standings(snapshot.syncedAtSeconds(), snapshot.problems(), rows,
-                    snapshot.contestType(), snapshot.frozen());
+                    snapshot.contestType(), snapshot.frozen(), snapshot.endTimeSeconds());
+            if (snapshot.practice() != null) {
+                var retained = new HashMap<String, List<String>>();
+                memberNames.keySet().forEach(handle -> {
+                    var indices = snapshot.practice().solvedByHandle().get(handleKey(handle));
+                    if (indices != null) retained.put(handleKey(handle), indices);
+                });
+                practice = new Practice(snapshot.practice().status(), Map.copyOf(retained));
+            }
         }
         boolean admin = TeamTrainingContestService.isAdmin(user);
         var files = repository.listFiles(contestId).stream().map(file -> new TeamTrainingResources.Editorial(
                 file.id(), file.name(), file.size(), file.uploadedAt(), file.uploader(), admin)).toList();
         var icpcStatus = standings == null ? TeamTrainingResources.IcpcStatus.NOT_SYNCED : standings.icpcStatus();
-        return new TeamTrainingResources(standings, icpcStatus, Map.copyOf(memberNames), files, admin && client.configured());
+        return new TeamTrainingResources(standings, icpcStatus, Map.copyOf(memberNames), practice, files, admin && client.configured());
     }
 
     public TeamTrainingAttendance attendance(User user, long contestId) {
@@ -79,21 +90,21 @@ public class TeamTrainingResourcesService {
         var results = new HashMap<String, TeamTrainingResources.Row>();
         if (snapshot != null) snapshot.rows().forEach(row ->
                 row.handles().forEach(handle -> results.merge(handleKey(handle), row,
-                        (first, next) -> !first.official() && next.official() ? next : first)));
+                        (first, next) -> next.rank() != null && (first.rank() == null || next.rank() < first.rank()) ? next : first)));
         var entries = repository.findActiveMembers().stream().map(member -> {
             String handle = member.handle();
             var row = handle != null ? results.get(handleKey(handle)) : null;
-            Integer scored = row == null ? null : (int) row.problemPoints().stream().filter(points -> points > 0).count();
+            boolean icpc = row != null && "ICPC".equals(snapshot.contestType());
+            Integer solved = icpc ? (int) row.problemPoints().stream().filter(points -> points == 1).count() : null;
             Status status;
             if (handle == null) status = Status.NOT_BOUND;
             else if (snapshot == null) status = Status.NOT_SYNCED;
-            else if (row != null) status = !row.official() ? Status.UNOFFICIAL
-                    : scored > 0 ? Status.COMPLETED : Status.NO_POINTS;
+            else if (row != null) status = Status.PARTICIPATED;
             else if (snapshot.coveredHandles() == null || !snapshot.coveredHandles().contains(handleKey(handle))) {
                 status = Status.NOT_COVERED;
             } else status = Status.NO_RECORD;
             return new TeamTrainingAttendance.Entry(member.id(), member.name(), member.realName(), handle,
-                    status, row == null ? null : row.rank(), row == null ? null : row.points(), scored);
+                    status, row == null ? null : row.rank(), solved, icpc ? row.penalty() : null);
         }).sorted(Comparator.comparing(TeamTrainingAttendance.Entry::rank, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparingLong(TeamTrainingAttendance.Entry::userId)).toList();
         return new TeamTrainingAttendance(snapshot == null ? null : snapshot.syncedAtSeconds(), entries);
@@ -107,9 +118,12 @@ public class TeamTrainingResourcesService {
             // Keep external network work outside of the database transaction.
             var handles = boundHandles();
             var standings = client.fetch(contest.contestId(), handles);
-            saveStandings(user, contest, standings, handles);
-            int official = (int) standings.rows().stream().filter(TeamTrainingResources.Row::official).count();
-            return new TeamTrainingResources.SyncResult(official, standings.rows().size() - official);
+            var practice = Practice.empty(PracticeStatus.NOT_SYNCED);
+            if (standings.icpcStatus() == TeamTrainingResources.IcpcStatus.AVAILABLE && !standings.rows().isEmpty()) {
+                practice = client.fetchPractice(contest.contestId(), standings);
+            }
+            saveStandings(user, contest, standings, handles, practice);
+            return new TeamTrainingResources.SyncResult(standings.rows().size(), practice.status());
         } finally {
             syncing.set(false);
         }
@@ -125,10 +139,11 @@ public class TeamTrainingResourcesService {
     }
 
     private void saveStandings(User user, TeamTrainingContest contest, TeamTrainingResources.Standings standings,
-                               Set<String> coveredHandles) {
+                               Set<String> coveredHandles, Practice practice) {
         try {
             String payload = mapper.writeValueAsString(new StoredStandings(standings.syncedAtSeconds(),
-                    standings.problems(), standings.rows(), coveredHandles, standings.contestType(), standings.frozen()));
+                    standings.problems(), standings.rows(), coveredHandles, standings.contestType(), standings.frozen(),
+                    standings.endTimeSeconds(), practice));
             transaction.executeWithoutResult(ignored -> {
                 contests.requireContest(user, contest.id(), true);
                 repository.saveStandings(contest.id(), standings.syncedAtSeconds(), payload);
@@ -188,7 +203,7 @@ public class TeamTrainingResourcesService {
     // Snapshots saved before coverage tracking have null coveredHandles.
     private record StoredStandings(long syncedAtSeconds, List<TeamTrainingResources.Problem> problems,
                                   List<TeamTrainingResources.Row> rows, Set<String> coveredHandles,
-                                  String contestType, Boolean frozen) {}
+                                  String contestType, Boolean frozen, Long endTimeSeconds, Practice practice) {}
 
     private static void validateContent(String lowerName, byte[] bytes) throws IOException {
         if (lowerName.endsWith(".pdf")) {

@@ -38,7 +38,7 @@ export async function getTeamTrainingAttendance(id, signal) {
 
 export async function syncTeamTrainingStandings(id) {
   return (await http.post(TEAM_CONTESTS + "/" + id + "/standings/sync", null,
-    { headers: authHeaders(), timeout: 40000 })).data;
+    { headers: authHeaders(), timeout: 45000 })).data;
 }
 
 export async function uploadTeamTrainingEditorial(id, file) {

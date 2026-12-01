@@ -4,10 +4,19 @@ import java.util.List;
 import java.util.Map;
 
 public record TeamTrainingResources(Standings standings, IcpcStatus icpcStatus, Map<String, String> memberNames,
-                                    List<Editorial> editorials, boolean syncConfigured) {
+                                    Practice practice, List<Editorial> editorials, boolean syncConfigured) {
     public enum IcpcStatus { NOT_SYNCED, RESYNC_REQUIRED, NOT_ICPC, INCOMPLETE, AVAILABLE }
 
-    public record Standings(long syncedAtSeconds, List<Problem> problems, List<Row> rows, String contestType, Boolean frozen) {
+    public enum PracticeStatus { NOT_SYNCED, COMPLETE, PARTIAL, UNAVAILABLE }
+
+    public record Practice(PracticeStatus status, Map<String, List<String>> solvedByHandle) {
+        public static Practice empty(PracticeStatus status) {
+            return new Practice(status, Map.of());
+        }
+    }
+
+    public record Standings(long syncedAtSeconds, List<Problem> problems, List<Row> rows, String contestType,
+                            Boolean frozen, Long endTimeSeconds) {
         public IcpcStatus icpcStatus() {
             if (contestType == null) return IcpcStatus.RESYNC_REQUIRED;
             if (!"ICPC".equals(contestType)) return IcpcStatus.NOT_ICPC;
@@ -29,10 +38,6 @@ public record TeamTrainingResources(Standings standings, IcpcStatus icpcStatus, 
             if (participantType == null) participantType = ParticipantType.CONTESTANT;
         }
 
-        public boolean official() {
-            return participantType == ParticipantType.CONTESTANT;
-        }
-
         private boolean hasIcpcDetails(int problemCount) {
             if (penalty == null || penalty < 0 || problemResults == null
                     || problemResults.size() != problemCount || problemPoints.size() != problemCount) return false;
@@ -50,7 +55,7 @@ public record TeamTrainingResources(Standings standings, IcpcStatus icpcStatus, 
         }
     }
 
-    public record SyncResult(int officialRows, int unofficialRows) {}
+    public record SyncResult(int matchedRows, PracticeStatus practiceStatus) {}
     public record Editorial(long id, String fileName, int sizeBytes, long uploadedAtSeconds,
                             String uploader, boolean canRemove) {}
 }

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.whut.training.domain.dto.TeamTrainingContest;
 import com.whut.training.domain.dto.TeamTrainingResources;
 import com.whut.training.domain.dto.TeamTrainingResources.ParticipantType;
+import com.whut.training.domain.dto.TeamTrainingResources.Practice;
+import com.whut.training.domain.dto.TeamTrainingResources.PracticeStatus;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.enums.UserRole;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.*;
@@ -81,10 +84,12 @@ class TeamTrainingResourcesIntegrationTest {
                 List.of(new TeamTrainingResources.Row(2, 1, List.of("CaseSensitive"), List.of(1.0), ParticipantType.CONTESTANT, 31,
                                 List.of(new TeamTrainingResources.ProblemResult(1, 660, true))),
                         new TeamTrainingResources.Row(3, 1, List.of("OtherHandle"), List.of(1.0), ParticipantType.CONTESTANT, 33,
-                                List.of(new TeamTrainingResources.ProblemResult(0, 1980, true)))), "ICPC", false);
+                                List.of(new TeamTrainingResources.ProblemResult(0, 1980, true)))), "ICPC", false, 2000L);
         when(upstream.configured()).thenReturn(true);
         when(upstream.fetch("123456", Set.of("casesensitive", "otherhandle"))).thenReturn(saved)
                 .thenThrow(new BusinessException(502, "模拟 CF 不可用"));
+        when(upstream.fetchPractice("123456", saved)).thenReturn(
+                new Practice(PracticeStatus.PARTIAL, Map.of("casesensitive", List.of("A"))));
         mvc.perform(post(path + "/standings/sync").header("Authorization", activeToken)).andExpect(status().isForbidden());
         mvc.perform(get(path + "/resources")).andExpect(status().isUnauthorized());
         mvc.perform(post(path + "/standings/sync").header("Authorization", adminToken)).andExpect(status().isOk());
@@ -92,6 +97,8 @@ class TeamTrainingResourcesIntegrationTest {
         mvc.perform(get(path + "/resources").header("Authorization", activeToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.syncConfigured").value(false))
                 .andExpect(jsonPath("$.data.icpcStatus").value("AVAILABLE"))
+                .andExpect(jsonPath("$.data.practice.status").value("PARTIAL"))
+                .andExpect(jsonPath("$.data.practice.solvedByHandle.casesensitive[0]").value("A"))
                 .andExpect(jsonPath("$.data.standings.rows[0].rank").value(2))
                 .andExpect(jsonPath("$.data.standings.rows[0].handles[0]").value("CaseSensitive"))
                 .andExpect(jsonPath("$.data.standings.rows[0].penalty").value(31))
@@ -201,14 +208,13 @@ class TeamTrainingResourcesIntegrationTest {
         when(upstream.fetch(eq("523499"), anySet())).thenAnswer(call ->
                 CodeforcesTrainingStandingsClient.parse(responseNode, "523499", call.getArgument(1), 123L));
         mvc.perform(post(path + "/standings/sync").header("Authorization", auth))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.officialRows").value(3))
-                .andExpect(jsonPath("$.data.unofficialRows").value(2));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.matchedRows").value(5));
         user("new-binding", UserRole.USER, MemberType.ACTIVE_TEAM, "TeamLate");
         mvc.perform(get(path + "/attendance").header("Authorization", auth)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.members.length()").value(6))
                 .andExpect(jsonPath("$.data.members[*].status", org.hamcrest.Matchers.contains(
-                        "COMPLETED", "NO_POINTS", "NO_RECORD", "NOT_BOUND", "UNOFFICIAL", "NOT_COVERED")))
-                .andExpect(jsonPath("$.data.members[0].rank").value(3));
+                        "PARTICIPATED", "PARTICIPATED", "NO_RECORD", "NOT_BOUND", "PARTICIPATED", "NOT_COVERED")))
+                .andExpect(jsonPath("$.data.members[0].rank").value(1));
         mvc.perform(get(path + "/resources").header("Authorization", memberToken)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.memberNames.teamone").value("training-resource-complete"))
                 .andExpect(jsonPath("$.data.standings.rows[0].handles.length()").value(1))

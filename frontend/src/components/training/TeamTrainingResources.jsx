@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, ChevronDown, Download, ExternalLink, FileText, Table2 } from "lucide-react";
+import { BookOpen, ChevronDown, Download, ExternalLink, FileDown, FileText, Table2 } from "lucide-react";
 import { downloadTeamTrainingEditorial, getTeamTrainingResources } from "../../api/contests";
 import IcpcStandingsTable from "./IcpcStandingsTable";
 import { SECONDARY as BUTTON, TIME } from "./teamTrainingLinks";
@@ -29,7 +29,7 @@ export function StandingsPanel({ result, standingsUrl, actions, feedback }) {
       {actions}
     </header>
     {feedback}
-    {available ? <IcpcStandingsTable standings={standings} memberNames={result.memberNames} /> :
+    {available ? <IcpcStandingsTable standings={standings} memberNames={result.memberNames} practice={result.practice} /> :
       <div className="icpc-fallback">
         <PanelEmpty icon={Table2}>{emptyText}</PanelEmpty>
         {standingsUrl && <a className={BUTTON} href={standingsUrl} target="_blank" rel="noopener noreferrer">
@@ -66,16 +66,19 @@ export function EditorialList({ contestId, files, renderAction, upload }) {
 
   return <section className="training-panel" aria-label="赛后题解">
     <header className="training-panel-heading">
-      <div><h3><FileText size={18} aria-hidden="true" />赛后题解</h3><p>已发布 {files.length} 份</p></div>
+      <div><h3><FileText size={18} aria-hidden="true" />赛后题解</h3><p>已发布 {files.length} 份 · 下载后查看</p></div>
     </header>
     {error && <p role="alert" className="m-0 text-sm text-error">{error}</p>}
     {files.length === 0 ? !upload && <PanelEmpty icon={FileText}>还没有发布题解。</PanelEmpty> :
-      <ul className="m-0 grid list-none gap-2 p-0">
+      <ul className="training-editorial-list">
         {files.map(file => (
-          <li key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-ui border border-border bg-bg-primary p-2">
-            <div className="min-w-0 break-all px-1 text-sm">
-              <p className="m-0 font-semibold">{file.fileName}</p>
-              <p className="m-0 text-text-secondary">{file.uploader} · {Math.max(1, Math.ceil(file.sizeBytes / 1024))} KiB</p>
+          <li key={file.id} className="training-editorial-row">
+            <div className="training-editorial-identity">
+              <span className="training-editorial-icon" aria-hidden="true"><FileDown size={19} /></span>
+              <div className="min-w-0">
+                <p className="training-editorial-name">{file.fileName}</p>
+                <p className="training-editorial-meta">{file.uploader} · {Math.max(1, Math.ceil(file.sizeBytes / 1024))} KiB</p>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={Boolean(busy)} className={BUTTON} onClick={() => download(file)}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RefreshCw, Upload } from "lucide-react";
+import { Paperclip, RefreshCw, Upload } from "lucide-react";
 import { removeTeamTrainingEditorial, syncTeamTrainingStandings, uploadTeamTrainingEditorial } from "../../api/contests";
 import { EditorialList, StandingsPanel } from "./TeamTrainingResources";
 import TeamTrainingAttendance from "./TeamTrainingAttendance";
@@ -17,14 +17,19 @@ function EditorialUpload({ disabled, uploading, onUpload }) {
       setFile(null);
     }
   }}>
-    <label className="grid min-w-0 gap-1.5 text-sm font-semibold">选择题解文件
-      <input type="file" accept=".pdf,.md,.markdown" required disabled={disabled} onChange={event => setFile(event.target.files?.[0] || null)}
-        className="training-file-input" />
+    <div className="training-upload-copy">
+      <strong>添加题解</strong>
+      <p>PDF 或 Markdown · 单份最多 900 KiB</p>
+    </div>
+    <label className="training-file-picker" data-disabled={disabled}>
+      <input type="file" aria-label="选择题解文件" accept=".pdf,.md,.markdown" required disabled={disabled}
+        onChange={event => setFile(event.target.files?.[0] || null)} className="sr-only" />
+      <Paperclip size={16} aria-hidden="true" />
+      <span title={file?.name}>{file?.name || "选择文件"}</span>
     </label>
     <button type="submit" disabled={disabled || !file} className={SECONDARY}>
       <Upload size={15} aria-hidden="true" />{uploading ? "上传中…" : "上传题解"}
     </button>
-    <p className="training-upload-hint">支持 PDF、UTF-8 Markdown，单份最多 900 KiB。</p>
   </form>;
 }
 
@@ -59,8 +64,10 @@ export default function TeamTrainingManagement({ contestId, standingsUrl, result
   function sync() {
     return mutate("sync", () => syncTeamTrainingStandings(contestId), data => {
       if (!data) return "榜单已更新，请查看同步结果。";
-      if (!data.officialRows && !data.unofficialRows) return "已读取 CF 榜单，但未匹配到本站账号。";
-      return `同步完成 · 正式 ${data.officialRows} 条，虚拟或赛外 ${data.unofficialRows} 条。`;
+      if (!data.matchedRows) return "已读取 CF 榜单，但未匹配到本站账号。";
+      const practiceNote = data.practiceStatus === "UNAVAILABLE" ? "补题暂未取得。" :
+        data.practiceStatus === "PARTIAL" ? "补题只同步到部分提交。" : "";
+      return `同步完成 · 匹配 ${data.matchedRows} 条参赛记录。${practiceNote}`;
     });
   }
 

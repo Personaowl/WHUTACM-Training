@@ -71,6 +71,10 @@ public class CodeforcesRequestCoordinator {
     }
 
     public <T> T execute(Priority priority, Callable<T> action) throws IOException, InterruptedException {
+        return execute(priority, requestTimeoutMillis, action);
+    }
+
+    <T> T execute(Priority priority, long timeoutMillis, Callable<T> action) throws IOException, InterruptedException {
         CompletableFuture<T> result = new CompletableFuture<>();
         QueuedRequest<T> request = new QueuedRequest<>(priority, sequence.getAndIncrement(), action, result);
         synchronized (lifecycleLock) {
@@ -86,7 +90,7 @@ public class CodeforcesRequestCoordinator {
             }
         }
         try {
-            return result.get(requestTimeoutMillis, TimeUnit.MILLISECONDS);
+            return result.get(Math.max(1, Math.min(timeoutMillis, requestTimeoutMillis)), TimeUnit.MILLISECONDS);
         } catch (TimeoutException ex) {
             cancel(request);
             throw new IOException("Codeforces request timed out while queued or executing", ex);

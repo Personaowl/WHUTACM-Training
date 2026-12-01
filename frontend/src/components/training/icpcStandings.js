@@ -3,7 +3,7 @@ export function formatContestTime(seconds) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-export function icpcCellView(points, result) {
+export function icpcCellView(points, result, upsolvers = []) {
   if (points === 1) {
     const time = formatContestTime(result.bestSubmissionTimeSeconds);
     return {
@@ -11,6 +11,13 @@ export function icpcCellView(points, result) {
       mark: result.rejectedAttempts ? "+" + result.rejectedAttempts : "+",
       time,
       label: `已通过，用时 ${time}，错误提交 ${result.rejectedAttempts} 次`,
+    };
+  }
+  if (upsolvers.length > 0) {
+    return {
+      state: "upsolved",
+      mark: "✓",
+      label: `赛后补题通过：${upsolvers.join("、")}；赛时错误提交 ${result.rejectedAttempts} 次`,
     };
   }
   if (result.rejectedAttempts) {

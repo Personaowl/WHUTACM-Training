@@ -14,3 +14,11 @@ test("ICPC cells distinguish solved, failed attempts, and unattempted problems",
   assert.equal(icpcCellView(0, { rejectedAttempts: 3 }).mark, "−3");
   assert.equal(icpcCellView(0, { rejectedAttempts: 0 }).mark, "—");
 });
+
+test("upsolve is a separate mark and cannot replace an in-contest solve", () => {
+  assert.equal(icpcCellView(1, { rejectedAttempts: 0, bestSubmissionTimeSeconds: 60 }, ["Owl"]).state, "solved");
+  const cell = icpcCellView(0, { rejectedAttempts: 2 }, ["Owl"]);
+  assert.equal(cell.state, "upsolved");
+  assert.equal(cell.mark, "✓");
+  assert.match(cell.label, /Owl.*赛时错误提交 2 次/);
+});
