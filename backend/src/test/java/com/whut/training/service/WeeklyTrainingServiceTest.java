@@ -16,8 +16,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -38,7 +41,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"app.weekly-training.roster-initial-delay-ms=600000", "app.atcoder-tracking.initial-delay-ms=600000"})
+@SpringBootTest
 @AutoConfigureMockMvc
 class WeeklyTrainingServiceTest {
     @Autowired WeeklyTrainingService service;
@@ -48,16 +51,27 @@ class WeeklyTrainingServiceTest {
     @Autowired AuthTokenSessionRepository sessions;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
-    @MockBean TimeProvider time;
+    @Autowired TimeProvider time;
     private final LocalDate week = LocalDate.of(2026, 10, 5);
     private User member;
     private User admin;
 
+    @TestConfiguration(proxyBeanMethods = false)
+    static class FixedTimeConfiguration {
+        @Bean
+        @Primary
+        TimeProvider weeklyTestTime() {
+            ZonedDateTime fixed = ZonedDateTime.of(2026, 10, 15, 12, 0, 0, 0, ZoneId.of("Asia/Shanghai"));
+            return new TimeProvider() {
+                @Override public LocalDate today() { return fixed.toLocalDate(); }
+                @Override public LocalDateTime now() { return fixed.toLocalDateTime(); }
+                @Override public long nowEpochSecond() { return fixed.toEpochSecond(); }
+            };
+        }
+    }
+
     @BeforeEach
     void prepare() {
-        when(time.today()).thenReturn(LocalDate.of(2026, 10, 15));
-        when(time.now()).thenReturn(LocalDateTime.of(2026, 10, 15, 12, 0));
-        when(time.nowEpochSecond()).thenReturn(epoch(LocalDate.of(2026, 10, 15)) + 12 * 3600);
         member = createUser("member", UserRole.USER, MemberType.ACTIVE_TEAM);
         admin = createUser("admin", UserRole.ADMIN, MemberType.REGULAR);
     }
