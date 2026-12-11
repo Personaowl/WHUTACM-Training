@@ -75,11 +75,12 @@ HTTP/IP 模板设置 limit_req_status=429；当前 HTTPS 模板未显式设置�
 
 ### 静态资源压缩与访问慢排查
 
-仓库两份模板都已启用静态文本压缩；旧站点若只压缩 HTML，JS/CSS 仍可能原样传输。**现有服务器需核对后合并到实际站点 server {} 内**；不要覆盖证书、域名、代理和安全规则，已有同名指令就修改原指令，不要重复添加：
+仓库两份模板都在静态资源的 `location` 内启用文本压缩；旧站点若只压缩 HTML，JS/CSS 仍可能原样传输。**现有服务器需备份并核对实际启用的 Nginx 配置，把这几行合并到处理静态 JS/CSS 的 `location` 内**。不要放进 API 代理，也不要覆盖证书、域名和安全规则。已有同名指令则更新，不重复添加。
 
 ~~~nginx
 gzip on;
 gzip_vary on;
+gzip_proxied any;
 gzip_min_length 1024;
 gzip_comp_level 4;
 gzip_types text/css text/javascript application/javascript image/svg+xml;
@@ -94,10 +95,10 @@ nginx -t && systemctl reload nginx
 在浏览器 Network 中找到当前实际主 JS 路径（文件名每次构建会变化），然后检查：
 
 ~~~bash
-curl -I -H 'Accept-Encoding: gzip' https://你的域名/assets/实际文件名.js
+curl -fsS -D - -o /dev/null -H 'Accept-Encoding: gzip' https://你的域名/assets/实际文件名.js
 ~~~
 
-应出现 `Content-Encoding: gzip` 及 `Vary: Accept-Encoding`。不要用旧文件名或仅检查首页 HTML 判断 JS 已压缩。该配置不需要数据库迁移，代码发布脚本也不会自动覆盖现有 Nginx 站点。
+用 GET 检查当前 JS 和 CSS，确认有 `Content-Encoding: gzip` 及 `Vary: Accept-Encoding`。不要用旧文件名或仅检查首页 HTML 判断 JS 已压缩；经过代理时还应在公网域名复测。该配置不需要数据库迁移，代码发布脚本也不会自动覆盖现有 Nginx 站点。
 
 区分网络和后端耗时可以运行：
 

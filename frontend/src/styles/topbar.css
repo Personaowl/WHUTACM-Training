@@ -84,6 +84,11 @@
 .theme-picker-trigger:is(:hover, [data-state="open"]) { background: var(--accent-soft); border-color: var(--accent-line); }
 .theme-picker-trigger:active { background: var(--surface-active); }
 .theme-picker-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-picker-icon { animation: theme-picker-confirm var(--motion-feedback) var(--ease-ui); }
+@keyframes theme-picker-confirm {
+  from { opacity: .8; transform: scale(.88); }
+  to { opacity: 1; transform: scale(1); }
+}
 .theme-picker-chevron { color: var(--muted); }
 .theme-picker-trigger[data-state="open"] .theme-picker-chevron { transform: rotate(180deg); }
 .theme-picker-menu.dropdown-content {
@@ -139,6 +144,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .theme-picker-trigger { transition: none; }
+  .theme-picker-icon { animation: none; }
   .theme-picker-menu.dropdown-content { animation: none; }
 }
 

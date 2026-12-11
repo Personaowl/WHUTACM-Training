@@ -1,18 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronDown, Palette } from "lucide-react";
 import { normalizeTheme, THEME_PRESETS, THEME_STORAGE_KEY } from "../../utils/themePreference";
 
 export default function ThemePicker() {
   const [theme, setTheme] = useState(() => normalizeTheme(document.documentElement.dataset.theme));
-  const changeId = useRef(0);
   const active = THEME_PRESETS.find(({ id }) => id === theme);
 
   useEffect(() => {
     function syncPreference(event) {
       if (event.storageArea !== window.localStorage || (event.key !== THEME_STORAGE_KEY && event.key !== null)) return;
-      changeId.current++;
       const next = normalizeTheme(event.newValue);
       document.documentElement.dataset.theme = next;
       setTheme(next);
@@ -24,27 +21,20 @@ export default function ThemePicker() {
   function selectTheme(value) {
     const next = normalizeTheme(value);
     if (next === theme) return;
-    const selection = ++changeId.current;
-    const update = () => {
-      if (selection !== changeId.current) return;
-      document.documentElement.dataset.theme = next;
-      setTheme(next);
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, next);
-      } catch {
-        // Keep the active theme for this page even when storage is unavailable.
-      }
-    };
-    if (typeof document.startViewTransition === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      document.startViewTransition(() => flushSync(update));
-    } else update();
+    document.documentElement.dataset.theme = next;
+    setTheme(next);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Keep the active theme for this page even when storage is unavailable.
+    }
   }
 
   return (
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger asChild>
         <button type="button" className="theme-picker-trigger" aria-label={`配色主题：${active.name}`}>
-          <Palette size={18} aria-hidden="true" />
+          <Palette key={theme} className="theme-picker-icon" size={18} aria-hidden="true" />
           <span className="theme-picker-current">{active.name}</span>
           <ChevronDown className="theme-picker-chevron" size={14} aria-hidden="true" />
         </button>
