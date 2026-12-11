@@ -56,7 +56,7 @@
 }
 .directory-summary p { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0; }
 .directory-summary strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-.directory-roster { padding: 2px 9px; margin-left: 5px; border-radius: 999px; color: var(--blue-ink); background: var(--accent-soft); }
+.directory-roster { padding: 2px 9px; margin-left: 5px; border-radius: 999px; color: var(--accent-strong); background: var(--accent-soft); }
 .directory-scroll {
   overflow-x: auto;
   border-block: 1px solid var(--line);
@@ -64,6 +64,7 @@
   scrollbar-width: thin;
 }
 .directory-scroll:focus-visible { outline-offset: -2px; }
+.directory-scroll:last-child { border-block-end: 0; border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px); }
 .directory-table {
   width: 100%;
   min-width: 76rem;

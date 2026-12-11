@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import { normalizeTheme, THEME_PRESETS, THEME_STORAGE_KEY } from "../src/utils/themePreference.js";
 
 const init = await readFile(new URL("../public/theme-init.js", import.meta.url), "utf8");
 
@@ -11,13 +12,27 @@ function loadTheme(getItem) {
   return dataset.theme;
 }
 
-test("applies a saved night preference before the app renders", () => {
-  assert.equal(loadTheme(key => key === "whut-acm:theme" ? "dark" : null), "dark");
+test("every supported preset can be restored before the app renders", () => {
+  assert.equal(new Set(THEME_PRESETS.map(({ id }) => id)).size, THEME_PRESETS.length);
+  for (const { id } of THEME_PRESETS) {
+    const restored = loadTheme(key => key === THEME_STORAGE_KEY ? id : null);
+    assert.equal(restored, id === "light" ? undefined : id);
+    assert.equal(normalizeTheme(restored), id);
+  }
 });
 
 test("keeps the default light theme for absent, invalid, or blocked storage", () => {
   for (const value of [null, "light", "other"]) {
     assert.equal(loadTheme(() => value), undefined);
+    assert.equal(normalizeTheme(value), "light");
   }
   assert.equal(loadTheme(() => { throw new Error("storage unavailable"); }), undefined);
+});
+
+test("the stylesheet supplies every preset and preserves night color-scheme for both dark palettes", async () => {
+  const css = await readFile(new URL("../src/styles/theme.css", import.meta.url), "utf8");
+  for (const { id } of THEME_PRESETS.filter(({ id }) => id !== "light")) {
+    assert.ok(css.includes(`[data-theme="${id}"]`), `missing CSS for ${id}`);
+  }
+  assert.match(css, /:root:is\(\[data-theme="dark"\], \[data-theme="dusk"\]\) \{\s*color-scheme: dark;/);
 });

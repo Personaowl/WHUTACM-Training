@@ -135,7 +135,7 @@
 .icpc-cell small { font-size: 12px; }
 .icpc-cell[data-state="solved"], .icpc-legend b[data-state="solved"] { background: var(--teal-soft); color: var(--mint-ink); }
 .icpc-cell[data-state="attempted"], .icpc-legend b[data-state="attempted"] { background: var(--danger-soft); color: var(--danger-ink); }
-.icpc-cell[data-state="upsolved"], .icpc-legend b[data-state="upsolved"] { background: var(--accent-soft); color: var(--blue-ink); }
+.icpc-cell[data-state="upsolved"], .icpc-legend b[data-state="upsolved"] { background: var(--blue-soft); color: var(--blue-ink); }
 .icpc-source-note { margin: 0; color: var(--muted); font-size: var(--ui-small); }
 @media (min-width: 850px) {
   .icpc-standings tr > :first-child { position: sticky; z-index: 1; left: 0; }

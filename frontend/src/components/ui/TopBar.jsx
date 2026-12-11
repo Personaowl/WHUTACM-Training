@@ -3,7 +3,7 @@ import { ChevronDown, Link2, LogOut, Menu, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import UserAvatar from "./UserAvatar";
-import ThemeSwitch from "./ThemeSwitch";
+import ThemePicker from "./ThemePicker";
 
 const PAGE_NAMES = {
   "/": "首页",
@@ -53,17 +53,17 @@ export default function TopBar({ onMenuToggle, menuOpen }) {
             weekday: "short",
           }).format(new Date())}
         </span>
-        <ThemeSwitch />
+        <ThemePicker />
         {isAuthenticated && user ? (
           <Dropdown.Root>
             <Dropdown.Trigger asChild>
-              <button className="user-menu-trigger">
+              <button type="button" className="user-menu-trigger" aria-label={`账号菜单：${user.displayName || user.username || ""}`}>
                 <UserAvatar user={user} size={30} />
                 <span className="user-menu-copy">
                   <strong>{user.displayName || user.username || ""}</strong>
                   <small>@{user.username}</small>
                 </span>
-                <ChevronDown size={14} />
+                <ChevronDown size={14} aria-hidden="true" />
               </button>
             </Dropdown.Trigger>
             <Dropdown.Portal>

@@ -20,7 +20,7 @@ export default {
         'active': 'var(--surface-active)',
         'action': 'var(--action-fill)',
         'action-hover': 'var(--action-hover)',
-        'tone-blue': 'var(--accent-soft)',
+        'tone-blue': 'var(--blue-soft)',
         'tone-mint': 'var(--teal-soft)',
         'tone-amber': 'var(--amber-soft)',
         'tone-violet': 'var(--violet-soft)',

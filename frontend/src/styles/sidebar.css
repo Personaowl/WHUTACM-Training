@@ -10,8 +10,8 @@
   flex-direction: column;
   color: #f7f7f2;
   background:
-    radial-gradient(circle at 20% 8%, rgba(74, 109, 151, 0.18), transparent 26%),
-    linear-gradient(180deg, var(--ink-deep) 0%, #10223a 58%, #0d1c31 100%);
+    radial-gradient(circle at 20% 8%, var(--sidebar-glow), transparent 32%),
+    linear-gradient(180deg, var(--ink-deep) 0%, var(--sidebar-mid) 58%, var(--sidebar-end) 100%);
   border-right: 1px solid var(--ink-border);
   transition: width 240ms cubic-bezier(.2, .75, .25, 1),
     flex-basis 240ms cubic-bezier(.2, .75, .25, 1);
@@ -138,14 +138,14 @@
 
 .sidebar-link:hover {
   color: white;
-  background: rgba(78, 108, 145, 0.2);
-  border-color: rgba(130, 155, 186, 0.22);
+  background: var(--sidebar-glow);
+  border-color: var(--sidebar-glow);
 }
 
 .sidebar-link.is-active {
-  color: #153d62;
-  background: linear-gradient(115deg, #fff, #e9f3ff);
-  border-color: #d8e9fa;
+  color: var(--accent-strong);
+  background: linear-gradient(115deg, var(--paper), var(--panel-tint));
+  border-color: var(--accent-line);
   box-shadow: 0 3px 12px #050f1d16;
   font-weight: 650;
 }

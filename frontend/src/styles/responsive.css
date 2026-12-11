@@ -116,10 +116,12 @@
   }
 
   .user-menu-trigger {
-    min-height: 38px;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
     padding: 3px;
-    border: 0;
-    background: transparent;
+    border-color: var(--line);
+    background: var(--surface-subtle);
   }
 
   .app-content {
