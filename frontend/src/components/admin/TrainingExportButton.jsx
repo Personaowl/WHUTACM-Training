@@ -10,12 +10,12 @@ const EXPORT_RANGES = [
 ];
 
 const EXPORT_TYPES = [
-  { key: "includeDaily", label: "每日一题", description: "题目、日期、完成状态、得分与提交记录" },
+  { key: "includeDaily", label: "每日一题", description: "按天完成率、按时与补交天数、题位分、校验时间及提交记录" },
   { key: "includeCodeforcesContests", label: "CF Rating 比赛", description: "比赛名次、Rating 变化与比赛链接" },
   { key: "includeAtCoderContests", label: "AtCoder ABC", description: "参赛状态、赛时 AC、名次、Performance 与豁免情况" },
 ];
 
-export default function TrainingExportButton({ defaultType = "daily" }) {
+export default function TrainingExportButton({ defaultType = "daily", week }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -27,7 +27,7 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
   });
 
   async function handleExport() {
-    if (!Object.values(exportTypes).some(Boolean)) {
+    if (!week && !Object.values(exportTypes).some(Boolean)) {
       setExportError("请至少选择一种训练数据");
       return;
     }
@@ -37,7 +37,7 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
       const { blob, filename } = await exportTrainingDashboard({
         range: exportRange,
         ...exportTypes,
-      });
+      }, week);
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -63,6 +63,16 @@ export default function TrainingExportButton({ defaultType = "daily" }) {
       setExporting(false);
     }
   }
+
+  if (week) return (
+    <div className="flex flex-wrap items-center gap-2">
+      {exportError && <span role="alert" className="text-sm text-error">{exportError}</span>}
+      <button type="button" disabled={exporting} onClick={handleExport}
+        className="button-primary inline-flex min-h-11 items-center gap-2">
+        <Download size={16} aria-hidden="true" />{exporting ? "生成中…" : "导出所选周"}
+      </button>
+    </div>
+  );
 
   return (
       <Dialog.Root open={exportOpen} onOpenChange={(open) => {

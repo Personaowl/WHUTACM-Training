@@ -28,6 +28,8 @@ public record DailyProblemHistoryItem(
         boolean checkedIn,
         Long submissionId,
         String verdict,
-        Integer score
+        Integer score,
+        boolean makeup,
+        boolean dayCompleted
 ) {
 }

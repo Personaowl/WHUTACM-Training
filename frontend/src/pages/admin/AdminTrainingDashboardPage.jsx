@@ -134,7 +134,7 @@ export default function AdminTrainingDashboardPage() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="m-0 text-base font-bold text-text-primary">近 7 天每日完成趋势</h3>
-              <p className="m-0 mt-1 text-xs text-text-secondary">按当天至少完成一道每日题的人数统计</p>
+              <p className="m-0 mt-1 text-xs text-text-secondary">每天至少一题计为完成，补交归入原日期，不增加积分。按时与补交明细见周统计。</p>
             </div>
             <CalendarDays size={20} className="text-text-secondary" />
           </div>

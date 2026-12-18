@@ -9,6 +9,9 @@ import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.service.TrainingDashboardService;
 import com.whut.training.service.TrainingExcelExportService;
+import com.whut.training.service.WeeklyTrainingService;
+import java.time.LocalDate;
+import org.springframework.web.bind.annotation.RequestParam;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import org.springframework.http.HttpHeaders;
@@ -29,13 +32,16 @@ public class AdminTrainingDashboardController {
 
     private final TrainingDashboardService trainingDashboardService;
     private final TrainingExcelExportService trainingExcelExportService;
+    private final WeeklyTrainingService weeklyTrainingService;
 
     public AdminTrainingDashboardController(
             TrainingDashboardService trainingDashboardService,
-            TrainingExcelExportService trainingExcelExportService
+            TrainingExcelExportService trainingExcelExportService,
+            WeeklyTrainingService weeklyTrainingService
     ) {
         this.trainingDashboardService = trainingDashboardService;
         this.trainingExcelExportService = trainingExcelExportService;
+        this.weeklyTrainingService = weeklyTrainingService;
     }
 
     @GetMapping
@@ -47,7 +53,17 @@ public class AdminTrainingDashboardController {
     @PostMapping("/export")
     public ResponseEntity<byte[]> export(@RequestBody TrainingExportRequest request) {
         requireAdmin();
-        TrainingExcelExportService.ExportResult result = trainingExcelExportService.export(request);
+        return download(trainingExcelExportService.export(request));
+    }
+
+    @GetMapping("/weekly-export")
+    public ResponseEntity<byte[]> weeklyExport(@RequestParam LocalDate week) {
+        requireAdmin();
+        var report = weeklyTrainingService.dashboard(UserContext.getCurrentUser(), week);
+        return download(trainingExcelExportService.exportWeek(report));
+    }
+
+    private ResponseEntity<byte[]> download(TrainingExcelExportService.ExportResult result) {
         String encodedFilename = URLEncoder.encode(result.filename(), StandardCharsets.UTF_8).replace("+", "%20");
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(

@@ -3,6 +3,8 @@ package com.whut.training.service;
 import com.whut.training.common.TimeProvider;
 import com.whut.training.domain.dto.CheckInResultResponse;
 import com.whut.training.domain.dto.DailyCheckInJobResponse;
+import com.whut.training.domain.dto.DailyMakeupRequest;
+import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.entity.User;
 import com.whut.training.exception.BusinessException;
 import org.slf4j.Logger;
@@ -41,10 +43,18 @@ public class DailyCheckInJobService {
         this.executor = executor;
     }
 
-    public synchronized DailyCheckInJobResponse submit(User user, Long submissionId) {
+    public DailyCheckInJobResponse submit(User user, Long submissionId) {
+        return enqueue(user, submissionId, timeProvider.today(), null);
+    }
+
+    public DailyCheckInJobResponse submitMakeup(User user, DailyMakeupRequest request) {
+        if (user.getMemberType() != MemberType.ACTIVE_TEAM) throw new BusinessException(403, "仅现役队员可补交");
+        return enqueue(user, request.submissionId(), request.date(), request.problemKey());
+    }
+
+    private synchronized DailyCheckInJobResponse enqueue(User user, Long submissionId, LocalDate targetDate, String makeupKey) {
         long now = System.currentTimeMillis();
-        LocalDate targetDate = timeProvider.today();
-        JobKey key = new JobKey(user.getId(), submissionId, targetDate);
+        JobKey key = new JobKey(user.getId(), submissionId, targetDate, makeupKey);
         String existingId = jobIdsByRequest.get(key);
         Job existing = existingId == null ? null : jobs.get(existingId);
         if (existing != null && (existing.isActive()
@@ -59,7 +69,7 @@ public class DailyCheckInJobService {
             }
         }
 
-        Job job = new Job(UUID.randomUUID().toString(), user.getId(), submissionId, targetDate, now);
+        Job job = new Job(UUID.randomUUID().toString(), key, now);
         jobs.put(job.id, job);
         jobIdsByRequest.put(key, job.id);
         try {
@@ -73,18 +83,21 @@ public class DailyCheckInJobService {
     public DailyCheckInJobResponse get(String jobId, Long requesterId) {
         Job job = jobs.get(jobId);
         if (job == null) throw new BusinessException(404, "打卡校验任务不存在或已过期");
-        if (!job.userId.equals(requesterId)) throw new BusinessException(403, "forbidden");
+        if (!job.key.userId.equals(requesterId)) throw new BusinessException(403, "forbidden");
         return job.response();
     }
 
     private void run(Job job, User user) {
         job.running();
         try {
-            job.succeed(dailyProblemService.checkIn(user, job.submissionId, job.targetDate));
+            JobKey key = job.key;
+            job.succeed(key.makeupKey == null
+                    ? dailyProblemService.checkIn(user, key.submissionId, key.targetDate)
+                    : dailyProblemService.makeup(user, new DailyMakeupRequest(key.targetDate, key.makeupKey, key.submissionId)));
         } catch (BusinessException ex) {
             job.fail(ex.getCode(), ex.getMessage());
         } catch (Exception ex) {
-            log.error("Asynchronous daily check-in failed jobId={} userId={}", job.id, job.userId, ex);
+            log.error("Asynchronous daily check-in failed jobId={} userId={}", job.id, job.key.userId, ex);
             job.fail(500, "打卡校验失败，请稍后重试");
         }
     }
@@ -95,30 +108,26 @@ public class DailyCheckInJobService {
         jobs.entrySet().removeIf(entry -> {
             Job job = entry.getValue();
             if (job.isActive() || job.createdAtMillis >= cutoff) return false;
-            jobIdsByRequest.remove(new JobKey(job.userId, job.submissionId, job.targetDate), job.id);
+            jobIdsByRequest.remove(job.key, job.id);
             return true;
         });
     }
 
-    private record JobKey(Long userId, Long submissionId, LocalDate targetDate) {
+    private record JobKey(Long userId, Long submissionId, LocalDate targetDate, String makeupKey) {
     }
 
     private static final class Job {
         private final String id;
-        private final Long userId;
-        private final Long submissionId;
-        private final LocalDate targetDate;
+        private final JobKey key;
         private final long createdAtMillis;
         private volatile String status = "PENDING";
         private volatile String message = "校验任务已进入队列";
         private volatile Integer errorCode;
         private volatile CheckInResultResponse result;
 
-        private Job(String id, Long userId, Long submissionId, LocalDate targetDate, long createdAtMillis) {
+        private Job(String id, JobKey key, long createdAtMillis) {
             this.id = id;
-            this.userId = userId;
-            this.submissionId = submissionId;
-            this.targetDate = targetDate;
+            this.key = key;
             this.createdAtMillis = createdAtMillis;
         }
 

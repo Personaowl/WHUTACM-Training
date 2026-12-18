@@ -1,6 +1,7 @@
 package com.whut.training.service.exporting;
 
 import com.whut.training.domain.dto.TrainingExportRequest;
+import com.whut.training.domain.dto.WeeklyTrainingReport;
 import com.whut.training.repository.AtCoderTrackingRepository;
 import com.whut.training.repository.CodeforcesRatingHistoryRepository;
 import com.whut.training.repository.TrainingDashboardRepository;
@@ -44,6 +45,110 @@ public class TrainingWorkbookWriter {
         }
     }
 
+    /** Use the exact roster, day and review decisions displayed by the selected-week dashboard. */
+    public byte[] writeWeek(WeeklyTrainingReport report) {
+        try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            var styles = new TrainingWorkbookStyles(book);
+            Sheet summary = weekTable(book, styles, report, "周训练汇总", new String[]{
+                    "账号", "昵称", "姓名", "学院", "班级", "按时天数", "补交天数", "完成天数", "已过期未完成",
+                    "周积分", "ABC 状态", "自动判定", "人工调整", "最终状态", "说明审核", "补交题数"});
+            Sheet days = weekTable(book, styles, report, "逐日考勤", new String[]{
+                    "账号", "姓名", "日期", "状态", "Easy", "Mid", "Hard", "当日积分", "补交题数"});
+            Sheet races = weekTable(book, styles, report, "ABC 场次", new String[]{
+                    "账号", "姓名", "场次", "比赛名称", "开赛时间（北京）", "状态", "赛时 AC", "最近检查"});
+            int i = 4, d = 4, c = 4;
+            for (var member : report.members()) {
+                Row row = summary.createRow(i++);
+                var base = i % 2 == 0 ? styles.bodyAlternate : styles.body;
+                textCell(row, 0, member.username(), base);
+                textCell(row, 1, member.displayName(), base);
+                textCell(row, 2, member.realName(), base);
+                textCell(row, 3, member.college(), base);
+                textCell(row, 4, member.className(), base);
+                int makeup = 0, makeupProblems = 0, missing = 0, score = 0;
+                for (var day : member.days()) {
+                    makeupProblems += day.makeupCount();
+                    if ("MAKEUP".equals(day.status())) makeup++;
+                    if ("INCOMPLETE".equals(day.status())) missing++;
+                    score += day.score();
+                    Row daily = days.createRow(d++);
+                    textCell(daily, 0, member.username(), base);
+                    textCell(daily, 1, member.realName(), base);
+                    dateCell(daily, 2, LocalDate.parse(day.date()), styles.date);
+                    textCell(daily, 3, switch (day.status()) {
+                        case "MAKEUP" -> "已补交";
+                        case "COMPLETED" -> "按时完成";
+                        case "IN_PROGRESS" -> "今日待完成";
+                        case "UPCOMING" -> "待开始";
+                        default -> "未完成";
+                    }, day.completed() ? styles.completed : base);
+                    textCell(daily, 4, day.easyCompleted() ? "AC" : "", base);
+                    textCell(daily, 5, day.midCompleted() ? "AC" : "", base);
+                    textCell(daily, 6, day.hardCompleted() ? "AC" : "", base);
+                    nullableNumberCell(daily, 7, day.completed() ? day.score() : null, styles.integer);
+                    numberCell(daily, 8, day.makeupCount(), styles.integer);
+                }
+                numberCell(row, 5, member.dailyCompletedDays() - makeup, styles.integer);
+                numberCell(row, 6, makeup, styles.integer);
+                numberCell(row, 7, member.dailyCompletedDays(), styles.integer);
+                numberCell(row, 8, missing, styles.integer);
+                numberCell(row, 9, score, styles.integer);
+                textCell(row, 10, atCoderStatusLabel(member.contestStatus()), base);
+                textCell(row, 11, weekLabel(member.automaticStatus()), base);
+                textCell(row, 12, weekLabel(member.manualStatus()), base);
+                textCell(row, 13, weekLabel(member.effectiveStatus()), base);
+                textCell(row, 14, switch (member.explanation().reviewStatus()) {
+                    case "PENDING" -> "待审核";
+                    case "APPROVED" -> "已同意";
+                    case "REJECTED" -> "已拒绝";
+                    default -> "未提交";
+                }, base);
+                numberCell(row, 15, makeupProblems, styles.integer);
+                for (var race : member.contests()) {
+                    Row contest = races.createRow(c++);
+                    textCell(contest, 0, member.username(), base);
+                    textCell(contest, 1, member.realName(), base);
+                    textCell(contest, 2, race.contestId(), base);
+                    textCell(contest, 3, race.name(), base);
+                    contest.createCell(4).setCellValue(java.time.LocalDateTime.ofInstant(
+                            java.time.Instant.ofEpochSecond(race.startTimeSeconds()), java.time.ZoneId.of("Asia/Shanghai")));
+                    contest.getCell(4).setCellStyle(styles.dateTime);
+                    textCell(contest, 5, atCoderStatusLabel(race.status()), base);
+                    nullableNumberCell(contest, 6, race.acCount(), styles.integer);
+                    textCell(contest, 7, race.checkedAt(), base);
+                }
+            }
+            finishTable(summary, 3, i - 1, 16, new int[]{28,20,14,22,18,13,13,13,18,12,18,14,14,14,14,14});
+            finishTable(days, 3, d - 1, 9, new int[]{28,14,16,18,12,12,12,14,14});
+            finishTable(races, 3, c - 1, 8, new int[]{28,14,16,40,24,18,12,30});
+            book.write(out);
+            return out.toByteArray();
+        } catch (IOException ex) {
+            throw new IllegalStateException("failed to generate weekly training workbook", ex);
+        }
+    }
+
+    private Sheet weekTable(XSSFWorkbook book, TrainingWorkbookStyles styles, WeeklyTrainingReport report,
+                            String name, String[] headers) {
+        Sheet sheet = book.createSheet(name);
+        sheet.setDisplayGridlines(false);
+        createTitle(sheet, styles, headers.length, "WHUT-ACM · " + name);
+        createRangeMeta(sheet, styles, headers.length, LocalDate.parse(report.weekStart()), LocalDate.parse(report.weekEnd()));
+        createHeader(sheet, 3, headers, styles);
+        return sheet;
+    }
+
+    private String weekLabel(String status) {
+        return switch (status) {
+            case "AUTO" -> "无调整";
+            case "COMPLETED" -> "已达标";
+            case "EXEMPT" -> "已豁免";
+            case "INCOMPLETE" -> "未达标";
+            case "IN_PROGRESS" -> "进行中";
+            default -> "待确认";
+        };
+    }
+
     private void writeSummarySheet(
             XSSFWorkbook workbook,
             TrainingWorkbookStyles styles,
@@ -58,8 +163,8 @@ public class TrainingWorkbookWriter {
         sheet.setDisplayGridlines(false);
         String[] headers = {
                 "站内账号", "成员姓名", "Codeforces账号", "每日题题目数", "每日题完成数",
-                "每日题完成率", "每日题活跃天数", "CF Rated比赛数", "Rating总变化",
-                "当前Rating", "数据说明"
+                "逐题完成率", "每日题完成天数", "CF Rated比赛数", "Rating总变化",
+                "当前Rating", "数据说明", "出题天数", "按时天数", "补交天数", "未完成天数", "按天完成率", "补交题数"
         };
         createTitle(sheet, styles, headers.length, "WHUT-ACM 现役队员训练数据汇总");
         Row meta = sheet.createRow(1);
@@ -98,9 +203,19 @@ public class TrainingWorkbookWriter {
                     ? (contests.latestRating == null ? member.codeforcesRating() : contests.latestRating)
                     : null, styles.integer);
             textCell(row, 10, buildMemberNote(request, member, contests), base);
+            if (request.includeDaily()) {
+                int days = daily.assignedDates.size();
+                int done = daily.activeDates.size();
+                numberCell(row, 11, days, styles.integer);
+                numberCell(row, 12, daily.onTimeDates.size(), styles.integer);
+                numberCell(row, 13, done - daily.onTimeDates.size(), styles.integer);
+                numberCell(row, 14, days - done, styles.integer);
+                nullableNumberCell(row, 15, days == 0 ? null : (double) done / days, styles.percent);
+                numberCell(row, 16, daily.makeupProblems, styles.integer);
+            }
         }
         finishTable(sheet, headerRowIndex, rowIndex - 1, headers.length,
-                new int[]{16, 18, 20, 15, 15, 16, 16, 18, 16, 15, 32});
+                new int[]{16, 18, 20, 15, 15, 16, 18, 18, 16, 15, 32, 14, 14, 14, 16, 16, 14});
     }
 
     private void writeDailySheet(
@@ -114,7 +229,7 @@ public class TrainingWorkbookWriter {
         sheet.setDisplayGridlines(false);
         String[] headers = {
                 "日期", "站内账号", "成员姓名", "题目类型", "题目编号", "题目名称",
-                "Rating", "标签", "完成状态", "提交ID", "判题结果", "获得积分", "题目链接"
+                "Rating", "标签", "完成状态", "提交ID", "判题结果", "题位分（当日取最高）", "题目链接", "校验时间"
         };
         createTitle(sheet, styles, headers.length, "每日一题完成明细");
         createRangeMeta(sheet, styles, headers.length, startDate, endDate);
@@ -132,15 +247,16 @@ public class TrainingWorkbookWriter {
             textCell(row, 5, item.problemName(), base);
             nullableNumberCell(row, 6, item.rating(), styles.integer);
             textCell(row, 7, item.tags(), base);
-            textCell(row, 8, item.completed() ? "已完成" : "未完成",
+            textCell(row, 8, item.makeup() ? "已补交" : item.completed() ? "已完成" : "未完成",
                     item.completed() ? styles.completed : styles.pending);
             textCell(row, 9, item.submissionId() == null ? null : String.valueOf(item.submissionId()), base);
             textCell(row, 10, item.verdict(), base);
             nullableNumberCell(row, 11, item.score(), styles.integer);
             hyperlinkCell(workbook, row, 12, item.sourceUrl(), styles.hyperlink);
+            textCell(row, 13, item.checkedAt(), base);
         }
         finishTable(sheet, headerRowIndex, rowIndex - 1, headers.length,
-                new int[]{13, 16, 18, 13, 15, 32, 11, 30, 13, 16, 14, 13, 38});
+                new int[]{13, 16, 18, 13, 15, 32, 11, 30, 13, 16, 14, 24, 38, 38});
     }
 
     private void writeContestSheet(
@@ -234,9 +350,12 @@ public class TrainingWorkbookWriter {
         for (TrainingDashboardRepository.DailyExportRow row : rows) {
             DailyStats stats = result.computeIfAbsent(row.userId(), ignored -> new DailyStats());
             stats.assigned += 1;
+            stats.assignedDates.add(row.date());
             if (row.completed()) {
                 stats.completed += 1;
                 stats.activeDates.add(row.date());
+                if (row.makeup()) stats.makeupProblems++;
+                else stats.onTimeDates.add(row.date());
             }
         }
         return result;
@@ -347,6 +466,7 @@ public class TrainingWorkbookWriter {
             case "ABSENT" -> "缺席";
             case "UNBOUND" -> "未绑定";
             case "EXEMPT" -> "已豁免";
+            case "NOT_REQUIRED" -> "无需参加";
             case "DATA_ERROR" -> "数据异常";
             case "UPCOMING" -> "待比赛";
             default -> "等待同步";
@@ -384,7 +504,10 @@ public class TrainingWorkbookWriter {
     private static final class DailyStats {
         private int assigned;
         private int completed;
+        private int makeupProblems;
         private final Set<LocalDate> activeDates = new HashSet<>();
+        private final Set<LocalDate> assignedDates = new HashSet<>();
+        private final Set<LocalDate> onTimeDates = new HashSet<>();
     }
 
     private static final class ContestStats {

@@ -21,7 +21,8 @@ class TrainingExportControllerTest {
     private MockMvc mvc;
     @BeforeEach void setup() {
         UserContext.clear();
-        mvc = MockMvcBuilders.standaloneSetup(new AdminTrainingDashboardController(mock(TrainingDashboardService.class), service))
+        mvc = MockMvcBuilders.standaloneSetup(new AdminTrainingDashboardController(mock(TrainingDashboardService.class), service,
+                mock(com.whut.training.service.WeeklyTrainingService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
     @AfterEach void cleanup() { UserContext.clear(); }

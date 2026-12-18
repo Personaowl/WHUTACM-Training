@@ -7,10 +7,10 @@ export async function getTodayProblem() {
   return res.data;
 }
 
-export async function checkInToday(submissionId, { signal } = {}) {
+export async function checkInToday(submissionId, { signal, makeup } = {}) {
   const res = await http.post(
-    "/api/daily-problem/check-in",
-    { submissionId },
+    makeup ? "/api/daily-problem/makeup" : "/api/daily-problem/check-in",
+    makeup ? { submissionId, date: makeup.date, problemKey: makeup.problemKey } : { submissionId },
     { headers: authHeaders(), signal }
   );
   if (res.data?.code !== 200 || !res.data?.data?.jobId) return res.data;
@@ -36,7 +36,7 @@ export async function checkInToday(submissionId, { signal } = {}) {
     if (statusResponse.data?.code !== 200) return statusResponse.data;
     job = statusResponse.data.data;
   }
-  return { code: 503, message: "校验排队时间较长，请稍后再次查看今日状态", data: null };
+  return { code: 503, message: "校验排队时间较长，请稍后刷新打卡记录", data: null };
 }
 
 export async function getDailyHistory(days = 30) {

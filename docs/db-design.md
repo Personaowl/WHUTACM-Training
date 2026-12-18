@@ -63,7 +63,7 @@
 | daily_problem | id、date、problem_key、contest_id、problem_index、name、rating、tags、source_url、generated_at、generated_by | date 唯一；兼容旧单题快照和 regenerate 接口，仍被代码使用，不能当废表删除 |
 | daily_problem_slot | id、date、slot、problem_key、contest_id、problem_index、name、rating、tags、source_url、generated_at、generated_by、is_redrawn | date 索引；支持 Easy/Mid/Hard，新增 mid 复用原字符串列；重抽将旧行 is_redrawn=1；没有 (date,slot) 唯一键，因为保留历次题目 |
 | user_daily_status | id、user_id、date、submission_id、verdict、checked_at、score | (user_id,date) 唯一；每日汇总最高分，不是每题一行；有 user_id、(date,user_id)、(user_id,checked_at) 索引，最后一项支持排行时间查询 |
-| user_daily_slot_status | id、user_id、date、slot、problem_key、submission_id、verdict、checked_at、score | (user_id,date,problem_key) 唯一；保留题级完成；有 (user_id,date)、problem_key、(date,user_id) 索引 |
+| user_daily_slot_status | id、user_id、date、slot、problem_key、submission_id、verdict、checked_at、score、is_makeup | (user_id,date,problem_key) 唯一；is_makeup 默认 0，补交为 1、score 为 0，不写 user_daily_status；有 (user_id,date)、problem_key、(date,user_id) 索引 |
 | user_practice_draw | id、user_id、draw_date、problem_key、contest_id、problem_index、name、rating、tags、source_url、drawn_at、submission_id、verdict、checked_at | (user_id,draw_date) 索引；仅个人抽题历史，后三个校验字段为旧兼容字段，不代表仍提供练习校验 |
 
 cf_problem 另有 idx_cf_practice_filter (is_interactive,source_contest_id,rating,id) 复合索引，用于练习筛选与有序随机偏移读取。抽题仍需候选计数，完整标签 AND 谓词不是独立索引；真实 MySQL 是否使用该索引应查看执行计划。升级会补建索引，应先备份并选择低峰，避免建索引时的锁与 I/O 开销影响使用。

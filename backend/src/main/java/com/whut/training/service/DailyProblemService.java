@@ -34,6 +34,8 @@ public interface DailyProblemService {
      */
     CheckInResultResponse checkIn(User user, Long submissionId, LocalDate targetDate);
 
+    CheckInResultResponse makeup(User user, DailyMakeupRequest request);
+
     /**
      * 获取每日题历史。
      *

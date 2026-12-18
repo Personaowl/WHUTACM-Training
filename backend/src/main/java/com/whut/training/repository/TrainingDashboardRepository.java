@@ -28,11 +28,11 @@ public class TrainingDashboardRepository {
                 FROM (
                     SELECT user_id, date, score
                     FROM user_daily_status
-                    WHERE date BETWEEN ? AND ?
+                    WHERE date BETWEEN ? AND ? AND UPPER(verdict) = 'OK'
                     UNION ALL
                     SELECT user_id, date, score
                     FROM user_daily_slot_status
-                    WHERE date BETWEEN ? AND ?
+                    WHERE date BETWEEN ? AND ? AND UPPER(verdict) = 'OK'
                 ) activity
                 INNER JOIN users u ON u.id = activity.user_id
                 WHERE u.member_type = 'ACTIVE_TEAM'
@@ -89,6 +89,9 @@ public class TrainingDashboardRepository {
                        problems.rating,
                        problems.tags,
                        problems.source_url,
+                       slot_status.is_makeup,
+                       COALESCE(slot_status.checked_at,
+                                CASE WHEN problems.slot = 'daily' THEN daily_status.checked_at END) AS checked_at,
                        COALESCE(slot_status.submission_id,
                                 CASE WHEN problems.slot = 'daily' THEN daily_status.submission_id END) AS submission_id,
                        COALESCE(slot_status.verdict,
@@ -97,7 +100,7 @@ public class TrainingDashboardRepository {
                                 CASE WHEN problems.slot = 'daily' THEN daily_status.score END) AS score
                 FROM users u
                 CROSS JOIN (
-                    SELECT date, slot, problem_key, name, rating, tags, source_url
+                    SELECT date, slot, problem_key, name, rating, tags, source_url, is_redrawn
                     FROM daily_problem_slot
                     UNION ALL
                     SELECT d.date,
@@ -106,7 +109,7 @@ public class TrainingDashboardRepository {
                            d.name,
                            d.rating,
                            d.tags,
-                           d.source_url
+                           d.source_url, 0 AS is_redrawn
                     FROM daily_problem d
                     WHERE NOT EXISTS (
                         SELECT 1 FROM daily_problem_slot s WHERE s.date = d.date
@@ -120,7 +123,8 @@ public class TrainingDashboardRepository {
                     ON daily_status.user_id = u.id
                    AND daily_status.date = problems.date
                 WHERE u.member_type = 'ACTIVE_TEAM'
-                """ + dateFilter + """
+                  AND (problems.is_redrawn = 0 OR UPPER(slot_status.verdict) = 'OK')
+                """ + dateFilter + "\n" + """
                 ORDER BY problems.date DESC,
                          CASE problems.slot WHEN 'easy' THEN 1 WHEN 'mid' THEN 2 WHEN 'hard' THEN 3 ELSE 4 END,
                          u.username ASC
@@ -139,10 +143,12 @@ public class TrainingDashboardRepository {
                         rs.getObject("rating", Integer.class),
                         rs.getString("tags"),
                         rs.getString("source_url"),
-                        rs.getObject("submission_id") != null,
+                        "OK".equalsIgnoreCase(rs.getString("verdict")),
                         rs.getObject("submission_id", Long.class),
                         rs.getString("verdict"),
-                        rs.getObject("score", Integer.class)
+                        rs.getObject("score", Integer.class),
+                        rs.getBoolean("is_makeup"),
+                        rs.getString("checked_at")
                 ),
                 arguments
         );
@@ -168,7 +174,9 @@ public class TrainingDashboardRepository {
             boolean completed,
             Long submissionId,
             String verdict,
-            Integer score
+            Integer score,
+            boolean makeup,
+            String checkedAt
     ) {
     }
 

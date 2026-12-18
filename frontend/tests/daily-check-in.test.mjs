@@ -62,6 +62,21 @@ test("check-in returns the server result and stops polling after success", async
   assert.deepEqual(delays, [250, 500, 500]);
 });
 
+test("makeup selects a historical problem and only polls the existing check-in job", async (t) => {
+  immediateTimers(t);
+  http.defaults.adapter = async config => {
+    if (config.method === "post") {
+      assert.equal(config.url, "/api/daily-problem/makeup");
+      assert.deepEqual(JSON.parse(config.data), { submissionId: 123, date: "2026-12-09", problemKey: "1-A" });
+      return response(config, { jobId: "late", status: "PENDING" });
+    }
+    assert.equal(config.url, "/api/daily-problem/check-in/late");
+    return response(config, { status: "SUCCEEDED", result: { accepted: true, score: 0 } });
+  };
+  const result = await checkInToday(123, { makeup: { date: "2026-12-09", problemKey: "1-A", rating: 1200 } });
+  assert.equal(result.data.score, 0);
+});
+
 test("cancelling a check-in stops subsequent status requests", async (t) => {
   immediateTimers(t);
   const controller = new AbortController();

@@ -69,7 +69,8 @@ public class TrainingExportDataLoader {
                     .forEach(member -> codeforcesProfileService.ensureRatingHistory(member.getId()));
         }
         List<TrainingDashboardRepository.DailyExportRow> dailyRows = request.includeDaily()
-                ? trainingDashboardRepository.findActiveTeamDailyExport(startDate)
+                ? trainingDashboardRepository.findActiveTeamDailyExport(startDate).stream()
+                        .filter(row -> !row.date().isAfter(today)).toList()
                 : List.of();
         List<CodeforcesRatingHistoryRepository.RatingContestExportRow> contestRows =
                 request.includeCodeforcesContests()

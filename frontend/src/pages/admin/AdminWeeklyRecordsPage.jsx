@@ -10,6 +10,8 @@ import WeeklyReviewForm from "../../components/training/WeeklyReviewForm";
 import UserAvatar from "../../components/ui/UserAvatar";
 import EmptyState from "../../components/ui/EmptyState";
 import { REVIEW_LABELS } from "../../utils/trainingWeek";
+import WeeklyStatistics from "../../components/admin/WeeklyStatistics";
+import TrainingExportButton from "../../components/admin/TrainingExportButton";
 
 export default function AdminWeeklyRecordsPage() {
   const { report, loading, error, setWeek, reload, updateReport } =
@@ -27,25 +29,6 @@ export default function AdminWeeklyRecordsPage() {
         ? member.explanation.reviewStatus === "PENDING"
         : member.effectiveStatus === filter),
   );
-  const statistics = [
-    ["训练成员", members.length],
-    [
-      "已达标 / 豁免",
-      members.filter((member) =>
-        ["COMPLETED", "EXEMPT"].includes(member.effectiveStatus),
-      ).length,
-    ],
-    [
-      "待审核说明",
-      members.filter((member) => member.explanation.reviewStatus === "PENDING")
-        .length,
-    ],
-    [
-      "未达标",
-      members.filter((member) => member.effectiveStatus === "INCOMPLETE")
-        .length,
-    ],
-  ];
 
   function changeWeek(week) {
     if (saving) return;
@@ -60,10 +43,11 @@ export default function AdminWeeklyRecordsPage() {
 
   return (
     <div className="stack-y-5">
-      <header>
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="m-0 text-xl font-bold text-text-primary">
-          周训练记录与情况说明
+          周训练统计
         </h2>
+        {report && !loading && !error && <TrainingExportButton week={report.weekStart} />}
       </header>
       <WeekPicker
         report={report}
@@ -100,23 +84,11 @@ export default function AdminWeeklyRecordsPage() {
       ) : (
         !error && (
           <>
-            <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-              {statistics.map(([label, count]) => (
-                <div
-                  key={label}
-                  className="rounded-2xl border border-border bg-bg-primary p-4"
-                >
-                  <span className="text-xs text-text-secondary">{label}</span>
-                  <strong className="mt-3 block text-2xl font-bold text-text-primary">
-                    {count}
-                  </strong>
-                </div>
-              ))}
-            </section>
+            <WeeklyStatistics report={report} />
             <section className="overflow-hidden rounded-2xl border border-border bg-bg-primary shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
                 <h3 className="m-0 text-base font-bold text-text-primary">
-                  成员周训练明细
+                  成员周训练明细 · {visible.length} / {members.length}
                 </h3>
                 <select
                   aria-label="筛选周训练状态"
@@ -191,6 +163,9 @@ export default function AdminWeeklyRecordsPage() {
                           </td>
                           <td className="px-4 py-4 font-bold text-text-primary">
                             {member.dailyCompletedDays} / 7 天
+                            {member.days.some(day => day.makeupCount > 0) && (
+                              <small className="block text-ink-blue">含补交 {member.days.reduce((sum, day) => sum + day.makeupCount, 0)} 题</small>
+                            )}
                           </td>
                           <td className="px-4 py-4">
                             <TrainingStatus status={member.contestStatus} />

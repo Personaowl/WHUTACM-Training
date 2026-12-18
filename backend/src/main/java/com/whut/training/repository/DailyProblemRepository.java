@@ -296,6 +296,7 @@ public class DailyProblemRepository {
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                         ON DUPLICATE KEY UPDATE
                             slot = VALUES(slot),
+                            is_makeup = 0,
                             submission_id = VALUES(submission_id),
                             verdict = VALUES(verdict),
                             checked_at = VALUES(checked_at),
@@ -310,6 +311,21 @@ public class DailyProblemRepository {
                 OffsetDateTime.now().toString(),
                 score
         );
+    }
+
+    public void insertMakeup(Long userId, LocalDate date, String slot, String problemKey, Long submissionId) {
+        jdbcTemplate.update("""
+                INSERT INTO user_daily_slot_status
+                    (user_id, date, slot, problem_key, submission_id, verdict, checked_at, score, is_makeup)
+                VALUES (?, ?, ?, ?, ?, 'OK', ?, 0, 1)
+                """, userId, date.toString(), slot, problemKey, submissionId, OffsetDateTime.now().toString());
+    }
+
+    public boolean usedSubmission(Long userId, Long submissionId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM user_daily_status WHERE user_id = ? AND submission_id = ?)
+                    OR EXISTS(SELECT 1 FROM user_daily_slot_status WHERE user_id = ? AND submission_id = ?)
+                """, Boolean.class, userId, submissionId, userId, submissionId));
     }
 
     public int maxUserDailySlotScore(Long userId, LocalDate date) {
@@ -404,6 +420,11 @@ public class DailyProblemRepository {
                                p.tags,
                                p.source_url,
                                p.is_redrawn,
+                               us.is_makeup,
+                               CASE WHEN UPPER(ud.verdict) = 'OK' OR EXISTS (
+                                   SELECT 1 FROM user_daily_slot_status done
+                                   WHERE done.user_id = ? AND done.date = p.date AND UPPER(done.verdict) = 'OK'
+                               ) THEN 1 ELSE 0 END AS day_completed,
                                CASE
                                    WHEN us.submission_id IS NOT NULL THEN us.submission_id
                                    WHEN p.slot = 'daily' OR legacy_status.submission_id IS NOT NULL THEN ud.submission_id
@@ -446,7 +467,8 @@ public class DailyProblemRepository {
                         LEFT JOIN user_daily_status legacy_status
                             ON legacy_status.id = ud.id AND p.slot IN ('easy', 'hard') AND ud.score = p.rating
                             AND NOT EXISTS (SELECT 1 FROM user_daily_slot_status recorded
-                                            WHERE recorded.user_id = ud.user_id AND recorded.date = ud.date)
+                                            WHERE recorded.user_id = ud.user_id AND recorded.date = ud.date
+                                              AND recorded.is_makeup = 0)
                         ORDER BY p.date DESC, CASE p.slot WHEN 'easy' THEN 1 WHEN 'mid' THEN 2 WHEN 'hard' THEN 3 ELSE 4 END
                         """,
                 (rs, rowNum) -> new DailyProblemHistoryItem(
@@ -461,8 +483,11 @@ public class DailyProblemRepository {
                         rs.getObject("submission_id") != null,
                         rs.getObject("submission_id", Long.class),
                         rs.getString("verdict"),
-                        rs.getObject("score", Integer.class)
+                        rs.getObject("score", Integer.class),
+                        rs.getBoolean("is_makeup"),
+                        rs.getBoolean("day_completed")
                 ),
+                userId,
                 startDate.toString(),
                 endDate.toString(),
                 startDate.toString(),

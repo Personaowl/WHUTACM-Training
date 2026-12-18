@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mondayOf, shiftWeek } from "../src/utils/trainingWeek.js";
+import { trainingSummary } from "../src/utils/trainingSummary.js";
+
+test("weekly breakdown separates missed, upcoming, makeup, exempt and pending review", () => {
+  const stats = trainingSummary([{
+    days: ["COMPLETED", "MAKEUP", "INCOMPLETE", "IN_PROGRESS", "UPCOMING"].map((status, i) => ({
+      status, date: "2026-12-0" + (i + 1), score: i === 0 ? 1200 : 0,
+      makeupCount: i === 0 ? 2 : i === 1 ? 3 : 0,
+    })),
+    contestStatus: "EXEMPT", effectiveStatus: "IN_PROGRESS", explanation: { reviewStatus: "PENDING" },
+  }]);
+  assert.deepEqual([stats.onTime, stats.makeup, stats.missing, stats.pending], [1, 1, 1, 1]);
+  assert.deepEqual(stats.rows[0].missing, ["12-03"]);
+  assert.equal(stats.rows[0].points, 1200);
+  assert.equal(stats.rows[0].makeupCount, 5);
+  assert.deepEqual([stats.abc, stats.exemptABC, stats.complete, stats.review], [0, 1, 0, 1]);
+  assert.equal(trainingSummary([]).missing, 0);
+});
 
 test("weeks run Monday to Sunday including the Sunday year boundary", () => {
   assert.equal(mondayOf("2027-01-03"), "2026-12-28");

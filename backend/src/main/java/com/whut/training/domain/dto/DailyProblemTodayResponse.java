@@ -12,6 +12,8 @@ import java.util.List;
 public record DailyProblemTodayResponse(
         List<ProblemView> problems,
         boolean checkedIn,
-        Integer score
+        Integer score,
+        String today,
+        boolean makeupEnabled
 ) {
 }

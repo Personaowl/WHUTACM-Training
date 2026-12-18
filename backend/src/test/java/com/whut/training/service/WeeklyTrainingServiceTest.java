@@ -52,6 +52,10 @@ class WeeklyTrainingServiceTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired TimeProvider time;
+    @Autowired DailyProblemService dailyService;
+    @Autowired com.whut.training.repository.DailyProblemRepository dailyProblems;
+    @Autowired com.whut.training.repository.TrainingDashboardRepository dashboard;
+    @org.springframework.boot.test.mock.mockito.MockBean CodeforcesApiService cf;
     private final LocalDate week = LocalDate.of(2026, 10, 5);
     private User member;
     private User admin;
@@ -120,6 +124,116 @@ class WeeklyTrainingServiceTest {
         abc.upsertParticipation(id, member.getId(), "COMPLETED".equals(status), 1, 1000, true,
                 800, 900, "COMPLETED".equals(status) ? 2 : 0, "", status, null);
         return id;
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void makeupRestoresAttendanceNotPointsAndExportsTheSameWeek() throws Exception {
+        member.setCodeforcesHandle("makeup");
+        users.save(member);
+        for (int day = 1; day < 7; day++) daily(week.plusDays(day), "easy", day);
+        contest("makeup", "COMPLETED");
+        var problem = new com.whut.training.domain.entity.CfProblem("123-A", 123, "A", "Test", 1200,
+                "math", false, null, 1, "https://codeforces.com/problemset/problem/123/A");
+        dailyProblems.insertDailySlot(week, "easy", problem, "test");
+        var request = new com.whut.training.domain.dto.DailyMakeupRequest(week, "123-A", 101L);
+        when(cf.getMakeupSubmission("makeup", 101L)).thenReturn(java.util.Optional.of(
+                new CodeforcesApiService.SubmissionStatus(101L, 123, "A", "OK", java.time.Instant.ofEpochSecond(epoch(week.plusDays(8))))));
+        assertThat(personal().automaticStatus()).isEqualTo("INCOMPLETE");
+        var points = users.findById(member.getId()).orElseThrow().getTotalPoints();
+        assertThat(dailyService.makeup(member, request).score()).isZero();
+        assertThat(users.findById(member.getId()).orElseThrow().getTotalPoints()).isEqualTo(points);
+        assertThat(dailyProblems.findUserDailyStatus(member.getId(), week)).isEmpty();
+        assertThat(dailyProblems.findDailyHistoryForUser(member.getId(), week, week).get(0).makeup()).isTrue();
+        assertThat(dashboard.findActiveTeamDailyExport(week)).filteredOn(r -> r.userId().equals(member.getId()))
+                .singleElement().satisfies(r -> assertThat(r.makeup()).isTrue());
+        assertThat(personal().dailyCompletedDays()).isEqualTo(7);
+        assertThat(personal().days().get(0).status()).isEqualTo("MAKEUP");
+        assertThat(personal().automaticStatus()).isEqualTo("COMPLETED");
+        assertThatThrownBy(() -> dailyService.makeup(member, request)).isInstanceOf(BusinessException.class);
+        addMakeup(week, "mid", "B", 102L);
+        addMakeup(week, "hard", "C", 103L);
+        assertThat(personal().dailyCompletedDays()).isEqualTo(7);
+        assertThat(personal().days().get(0).makeupCount()).isEqualTo(3);
+        assertThat(personal().days().get(0).score()).isZero();
+        String path = "/api/admin/training-dashboard/weekly-export";
+        mvc.perform(get(path).param("week", week.toString()).header("Authorization", token(member)))
+                .andExpect(status().isForbidden());
+        byte[] data = mvc.perform(get(path).param("week", week.toString()).header("Authorization", token(admin)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(data))) {
+            var summary = workbook.getSheet("周训练汇总").getRow(4);
+            assertThat(summary.getCell(5).getNumericCellValue()).isEqualTo(6);
+            assertThat(summary.getCell(6).getNumericCellValue()).isEqualTo(1);
+            assertThat(summary.getCell(9).getNumericCellValue()).isEqualTo(7200);
+            assertThat(summary.getCell(13).getStringCellValue()).isEqualTo("已达标");
+            assertThat(summary.getCell(15).getNumericCellValue()).isEqualTo(3);
+            assertThat(workbook.getSheet("逐日考勤").getRow(4).getCell(8).getNumericCellValue()).isEqualTo(3);
+            assertThat(workbook.getSheet("逐日考勤").getRow(4).getCell(3).getStringCellValue()).isEqualTo("已补交");
+            assertThat(workbook.getSheet("ABC 场次").getRow(4).getCell(6).getNumericCellValue()).isEqualTo(2);
+        }
+    }
+
+    private void addMakeup(LocalDate date, String slot, String index, long id) {
+        String key = "123-" + index;
+        dailyProblems.insertDailySlot(date, slot, new com.whut.training.domain.entity.CfProblem(key, 123, index,
+                "Test", slot.equals("mid") ? 1700 : 2100, "math", false, null, 1,
+                "https://codeforces.com/problemset/problem/123/" + index), "test");
+        when(cf.getMakeupSubmission("makeup", id)).thenReturn(java.util.Optional.of(
+                new CodeforcesApiService.SubmissionStatus(id, 123, index, "OK", java.time.Instant.ofEpochSecond(epoch(date.plusDays(1))))));
+        assertThat(dailyService.makeup(member, new com.whut.training.domain.dto.DailyMakeupRequest(date, key, id)).score()).isZero();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void extraMakeupsDoNotChangeOnTimeDayOrPoints() {
+        member.setCodeforcesHandle("makeup");
+        users.save(member);
+        var id = member.getId();
+        dailyProblems.insertDailySlot(week, "easy", new com.whut.training.domain.entity.CfProblem("123-A", 123, "A",
+                "Test", 1200, "math", false, null, 1, "https://codeforces.com/problemset/problem/123/A"), "test");
+        dailyProblems.saveUserDailySlotStatus(id, week, "easy", "123-A", 100L, "OK", 1200);
+        dailyProblems.saveUserDailyStatus(id, week, 100L, "OK", 1200);
+        users.incrementTotalPoints(id, 1200);
+        addMakeup(week, "mid", "B", 101L);
+        addMakeup(week, "hard", "C", 102L);
+        var result = personal();
+        var day = result.days().get(0);
+        assertThat(result.dailyCompletedDays()).isOne();
+        assertThat(day.status()).isEqualTo("COMPLETED");
+        assertThat(day.makeupCount()).isEqualTo(2);
+        assertThat(day.easyCompleted() && day.midCompleted() && day.hardCompleted()).isTrue();
+        assertThat(day.score()).isEqualTo(1200);
+        assertThat(users.findById(id).orElseThrow().getTotalPoints()).isEqualTo(1200);
+        assertThat(dailyProblems.findDailyHistoryForUser(id, week, week)).extracting(r -> r.makeup())
+                .containsExactly(false, true, true);
+        assertThatThrownBy(() -> dailyService.makeup(member,
+                new com.whut.training.domain.dto.DailyMakeupRequest(week, "123-A", 104L)))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getCode()).isEqualTo(409));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void rejectsNonMembersOutOfWindowUnpublishedWrongAndOldSubmissions() {
+        member.setCodeforcesHandle("makeup");
+        var request = new com.whut.training.domain.dto.DailyMakeupRequest(week, "123-A", 101L);
+        assertThatThrownBy(() -> dailyService.makeup(admin, request)).isInstanceOfSatisfying(BusinessException.class,
+                error -> assertThat(error.getCode()).isEqualTo(403));
+        for (var date : List.of(time.today(), time.today().plusDays(1), time.today().minusDays(30), week)) {
+            assertThatThrownBy(() -> dailyService.makeup(member,
+                    new com.whut.training.domain.dto.DailyMakeupRequest(date, "123-A", 101L))).isInstanceOf(BusinessException.class);
+        }
+        verifyNoInteractions(cf);
+        dailyProblems.insertDailySlot(week, "easy", new com.whut.training.domain.entity.CfProblem("123-A", 123, "A",
+                "Test", 1200, "math", false, null, 1, "https://codeforces.com/problemset/problem/123/A"), "test");
+        var start = java.time.Instant.ofEpochSecond(epoch(week));
+        for (var bad : List.of(new CodeforcesApiService.SubmissionStatus(101L, 123, "A", "OK", start.minusSeconds(1)),
+                new CodeforcesApiService.SubmissionStatus(101L, 123, "B", "OK", start),
+                new CodeforcesApiService.SubmissionStatus(101L, 123, "A", "WRONG_ANSWER", start))) {
+            when(cf.getMakeupSubmission("makeup", 101L)).thenReturn(java.util.Optional.of(bad));
+            assertThatThrownBy(() -> dailyService.makeup(member, request)).isInstanceOf(BusinessException.class);
+        }
+        assertThat(dailyProblems.findUserDailySlotStatus(member.getId(), week, "123-A")).isEmpty();
     }
 
     @Test

@@ -73,12 +73,18 @@ export async function getTrainingDashboard() {
   return res.data;
 }
 
-export async function exportTrainingDashboard(payload) {
-  const res = await http.post("/api/admin/training-dashboard/export", payload, {
+export async function exportTrainingDashboard(payload, week) {
+  const options = {
     headers: authHeaders(),
     responseType: "blob",
     timeout: 120000,
-  });
+  };
+  const res = week
+    ? await http.get("/api/admin/training-dashboard/weekly-export", { ...options, params: { week } })
+    : await http.post("/api/admin/training-dashboard/export", payload, options);
+  if (res.status !== 200 || res.data?.type?.includes("json")) {
+    throw Object.assign(new Error("导出失败"), { response: res });
+  }
   const disposition = res.headers?.["content-disposition"] || "";
   const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
   let filename = "WHUT-ACM_现役队员训练数据.xlsx";

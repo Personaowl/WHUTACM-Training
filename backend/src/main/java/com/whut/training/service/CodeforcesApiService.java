@@ -195,17 +195,20 @@ public class CodeforcesApiService {
      * @return 提交状态。
      */
     public Optional<SubmissionStatus> getSubmissionStatus(String handle, Long submissionId) {
+        return getSubmissionStatus(handle, submissionId, CHECK_IN_RECENT_SUBMISSION_COUNT);
+    }
+
+    public Optional<SubmissionStatus> getMakeupSubmission(String handle, Long submissionId) {
+        return getSubmissionStatus(handle, submissionId, 500);
+    }
+
+    private Optional<SubmissionStatus> getSubmissionStatus(String handle, Long submissionId, int count) {
         if (handle == null || handle.isBlank() || submissionId == null) {
             return Optional.empty();
         }
 
         String encodedHandle = URLEncoder.encode(handle.trim(), StandardCharsets.UTF_8);
-        // Check-in is intended for a freshly submitted solution. Limiting the lookup
-        // to the latest 30 submissions keeps the Codeforces response compact and avoids
-        // a second, expensive fallback request for old submission IDs.
-        SubmissionLookup lookup = findSubmission(
-                encodedHandle, submissionId, CHECK_IN_RECENT_SUBMISSION_COUNT
-        );
+        SubmissionLookup lookup = findSubmission(encodedHandle, submissionId, count);
         if (!lookup.successful()) {
             throw new com.whut.training.exception.BusinessException(503, "Codeforces 暂时不可用或校验排队超时，请稍后重试");
         }

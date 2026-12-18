@@ -126,11 +126,11 @@ public class WeeklyTrainingService {
                 LocalDate date = week.plusDays(offset);
                 var row = activity.get(date);
                 boolean completed = row != null && !date.isAfter(time.today());
-                String status = completed ? "COMPLETED" : date.isAfter(time.today()) ? "UPCOMING"
+                String status = completed ? (row.makeup() ? "MAKEUP" : "COMPLETED") : date.isAfter(time.today()) ? "UPCOMING"
                         : date.equals(time.today()) ? "IN_PROGRESS" : "INCOMPLETE";
                 days.add(new WeeklyTrainingReport.Day(date.toString(), completed,
                         completed && row.easy(), completed && row.mid(), completed && row.hard(),
-                        completed ? row.score() : 0, status));
+                        completed ? row.score() : 0, status, completed ? row.makeupCount() : 0));
             }
             var results = participation.getOrDefault(member.userId(), Map.of());
             List<WeeklyTrainingReport.Contest> races = new ArrayList<>();

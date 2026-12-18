@@ -53,7 +53,7 @@ export default function WeeklyTrainingDetails({ member }) {
           {member.days.map((day, index) => (
             <div
               key={day.date}
-              className={`min-w-0 rounded-xl border p-3 text-center ${day.completed ? "border-border bg-tone-mint" : "border-border bg-bg-secondary"}`}
+              className={`min-w-0 rounded-xl border border-border p-3 text-center ${day.status === "MAKEUP" ? "bg-tone-blue" : day.completed ? "bg-tone-mint" : "bg-bg-secondary"}`}
             >
               <div className="text-xs text-text-secondary">
                 {WEEKDAYS[index]}
@@ -64,14 +64,14 @@ export default function WeeklyTrainingDetails({ member }) {
               {day.completed ? (
                 <CheckCircle2
                   size={22}
-                  className="mx-auto my-3 text-success"
+                  className={`mx-auto my-3 ${day.status === "MAKEUP" ? "text-ink-blue" : "text-success"}`}
                 />
               ) : (
                 <Circle size={22} className="mx-auto my-3 text-text-secondary" />
               )}
               <div className="text-xs font-semibold text-text-primary">
                 {day.completed
-                  ? "已完成"
+                  ? day.status === "MAKEUP" ? "已补交" : "已完成"
                   : day.status === "UPCOMING"
                     ? "待开始"
                     : day.status === "IN_PROGRESS"
@@ -85,11 +85,12 @@ export default function WeeklyTrainingDetails({ member }) {
                       .join(" · ") || "已校验"
                   : "—"}
               </div>
+              {day.makeupCount > 0 && <div className="mt-1 text-xs text-ink-blue">补交 {day.makeupCount} 题</div>}
             </div>
           ))}
         </div>
         <p className="m-0 mt-2 text-xs text-text-secondary">
-          每天至少完成一道每日题即计为完成一天。
+          每天至少完成一道即计一天。补交累计补齐 {member.days.filter(day => day.status === "MAKEUP").length} 天考勤，不加积分。
         </p>
       </section>
 

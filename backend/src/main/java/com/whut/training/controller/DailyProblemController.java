@@ -57,6 +57,11 @@ public class DailyProblemController {
         return ApiResponse.ok(dailyCheckInJobService.submit(requireCurrentUser(), request.submissionId()));
     }
 
+    @PostMapping("/daily-problem/makeup")
+    public ApiResponse<DailyCheckInJobResponse> makeup(@Valid @RequestBody DailyMakeupRequest request) {
+        return ApiResponse.ok(dailyCheckInJobService.submitMakeup(requireCurrentUser(), request));
+    }
+
     /** Reads an asynchronous check-in without holding a servlet thread during the CF rate-limit wait. */
     @GetMapping("/daily-problem/check-in/{jobId}")
     public ApiResponse<DailyCheckInJobResponse> checkInStatus(@PathVariable String jobId) {

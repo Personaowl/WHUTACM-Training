@@ -1,6 +1,7 @@
 package com.whut.training.service;
 
 import com.whut.training.domain.dto.TrainingExportRequest;
+import com.whut.training.domain.dto.WeeklyTrainingReport;
 import com.whut.training.service.exporting.TrainingExportDataLoader;
 import com.whut.training.service.exporting.TrainingWorkbookWriter;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,10 @@ public class TrainingExcelExportService {
     public ExportResult export(TrainingExportRequest request) {
         var data = dataLoader.load(request);
         return new ExportResult(data.filename(), workbookWriter.write(data));
+    }
+
+    public ExportResult exportWeek(WeeklyTrainingReport report) {
+        return new ExportResult("WHUT-ACM_周训练_" + report.weekStart() + ".xlsx", workbookWriter.writeWeek(report));
     }
 
     public record ExportResult(String filename, byte[] content) { }

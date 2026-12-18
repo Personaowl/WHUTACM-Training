@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 
-export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, result, title }) {
+export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, result, title, makeup = false }) {
   const [submissionId, setSubmissionId] = useState("");
   const earnedScore = result?.earnedScore ?? result?.score ?? 0;
 
@@ -30,10 +30,15 @@ export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, r
               <h3 className="text-base font-semibold text-text-primary m-0 mb-4">
                 {title || "提交打卡"}
               </h3>
-              <label className="block text-sm text-text-secondary mb-1.5">
+              <Dialog.Description className="mb-3 text-sm leading-6 text-text-secondary">
+                {makeup ? "填写本人最近 500 条 CF 提交中，该题出题当日零点至今的 AC 编号。其他档位可另行补交，每天只计一次考勤，不加积分。" : "请填写本人最近 30 条 CF 提交中的 AC 编号。"}
+              </Dialog.Description>
+              <label htmlFor="daily-submission-id" className="block text-sm text-text-secondary mb-1.5">
                 Codeforces 提交 ID
               </label>
               <input
+                id="daily-submission-id"
+                inputMode="numeric"
                 className="w-full px-3 py-2 text-sm border border-border rounded-ui bg-bg-primary text-text-primary outline-hidden focus:border-ink-blue"
                 value={submissionId}
                 onChange={(e) => setSubmissionId(e.target.value)}
@@ -50,7 +55,7 @@ export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, r
                 <button
                   className="px-3 py-1.5 text-nav rounded-ui bg-action text-white hover:bg-action-hover disabled:opacity-50"
                   onClick={handleSubmit}
-                  disabled={loading || !submissionId.trim()}
+                  disabled={loading || !/^[1-9]\d*$/.test(submissionId.trim()) || !Number.isSafeInteger(Number(submissionId))}
                 >
                   {loading ? "排队校验中..." : "提交校验"}
                 </button>
@@ -68,11 +73,11 @@ export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, r
                   result.accepted ? "text-success" : "text-error"
                 }`}
               >
-                {result.accepted ? "校验通过" : "校验未通过"}
+                {result.accepted ? makeup ? "补交成功 · 不加积分" : "校验通过" : "校验未通过"}
               </div>
-              <p className="text-sm text-text-secondary m-0">
+              <Dialog.Description className="text-sm text-text-secondary m-0">
                 Submission ID: {result.submissionId ?? "-"}
-              </p>
+              </Dialog.Description>
               <p className="text-sm text-text-secondary m-0">
                 Verdict: {result.verdict ?? "-"}
               </p>

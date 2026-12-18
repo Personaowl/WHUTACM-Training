@@ -88,7 +88,7 @@ export default function App() {
 
         {/* Admin routes */}
         <Route path="/admin/training" element={<AdminGuard><TrainingDashboardLayout /></AdminGuard>}>
-          <Route index element={<Navigate to="daily" replace />} />
+          <Route index element={<Navigate to="records" replace />} />
           <Route path="daily" element={<AdminTrainingDashboardPage />} />
           <Route path="weekly" element={<AdminWeeklyTrainingPage />} />
           <Route path="records" element={<AdminWeeklyRecordsPage />} />

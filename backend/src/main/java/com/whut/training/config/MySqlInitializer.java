@@ -238,6 +238,7 @@ public class MySqlInitializer implements DatabaseInitializer {
                     verdict VARCHAR(64) NOT NULL,
                     checked_at VARCHAR(64) NOT NULL,
                     score INT NOT NULL DEFAULT 0,
+                    is_makeup TINYINT NOT NULL DEFAULT 0,
                     UNIQUE KEY uk_user_daily_slot_status (user_id, date, problem_key),
                     KEY idx_user_daily_slot_status_user_date (user_id, date),
                     KEY idx_user_daily_slot_status_problem (problem_key)
@@ -449,6 +450,8 @@ public class MySqlInitializer implements DatabaseInitializer {
                 SELECT 1, 1, 24, ? WHERE NOT EXISTS (SELECT 1 FROM atcoder_tracking_setting WHERE id = 1)
                 """, java.time.OffsetDateTime.now().toString());
 
+        ensureColumn("user_daily_slot_status", "is_makeup",
+                "ALTER TABLE user_daily_slot_status ADD COLUMN is_makeup TINYINT NOT NULL DEFAULT 0");
         ensureColumn("platform_statistics_snapshot", "display_name",
                 "ALTER TABLE platform_statistics_snapshot ADD COLUMN display_name VARCHAR(128)");
         ensureColumn("platform_statistics_snapshot", "profile_info_json",

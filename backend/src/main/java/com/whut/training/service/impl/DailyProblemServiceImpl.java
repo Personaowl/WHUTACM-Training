@@ -7,6 +7,7 @@ import com.whut.training.domain.entity.CfProblem;
 import com.whut.training.domain.entity.DailyProblem;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
+import com.whut.training.domain.enums.MemberType;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.DailyProblemRepository;
 import com.whut.training.repository.ProblemCatalogRepository;
@@ -154,7 +155,8 @@ public class DailyProblemServiceImpl implements DailyProblemService {
         return new DailyProblemTodayResponse(
                 problems,
                 statusOptional.isPresent(),
-                statusOptional.map(com.whut.training.domain.entity.UserDailyStatus::score).orElse(0)
+                statusOptional.map(com.whut.training.domain.entity.UserDailyStatus::score).orElse(0),
+                today.toString(), user.getMemberType() == MemberType.ACTIVE_TEAM
         );
     }
 
@@ -226,6 +228,39 @@ public class DailyProblemServiceImpl implements DailyProblemService {
         String problemKey = matchedSlot == null ? single.problemKey() : matchedSlot.problemKey();
         return checkInRecorder.record(user.getId(), today, slot, problemKey, submissionId,
                 submissionStatus.verdict(), newScore);
+    }
+
+    @Override
+    public CheckInResultResponse makeup(User user, DailyMakeupRequest request) {
+        if (user.getMemberType() != MemberType.ACTIVE_TEAM) throw new BusinessException(403, "仅现役队员可补交");
+        String handle = requireCodeforcesHandle(user);
+        LocalDate date = request.date();
+        LocalDate today = timeProvider.today();
+        if (!date.isBefore(today) || date.isBefore(today.minusDays(29))) {
+            throw new BusinessException(400, "只能补交近 30 天历史中的过往日期");
+        }
+        if (dailyProblemRepository.findUserDailySlotStatus(user.getId(), date, request.problemKey()).isPresent()) {
+            throw new BusinessException(409, "该题已完成，无需重复补交");
+        }
+        // Only published problems are eligible. Never generate missing slots for a past day.
+        var slots = dailyProblemRepository.findCurrentDailySlotsByDate(date);
+        var slot = slots.stream().filter(s -> request.problemKey().equals(s.problemKey())).findFirst().orElse(null);
+        var legacy = slots.isEmpty() ? dailyProblemRepository.findDailyByDate(date)
+                .filter(p -> request.problemKey().equals(p.problemKey())).orElse(null) : null;
+        if (slot == null && legacy == null) throw new BusinessException(400, "该日无此有效题目");
+        var submission = codeforcesApiService.getMakeupSubmission(handle, request.submissionId())
+                .orElseThrow(() -> new BusinessException(400, "本人最近 500 条 CF 提交中没有此 ID，请核对或重新提交"));
+        if (!"OK".equalsIgnoreCase(submission.verdict()) || !sameProblem(submission,
+                slot == null ? legacy.contestId() : slot.contestId(),
+                slot == null ? legacy.problemIndex() : slot.problemIndex())) {
+            throw new BusinessException(400, "请填写所选题目在本人 CF 账号上的 AC 提交 ID");
+        }
+        if (submission.creationTime() == null || submission.creationTime().isBefore(
+                date.atStartOfDay(java.time.ZoneId.of("Asia/Shanghai")).toInstant())
+                || submission.creationTime().getEpochSecond() > timeProvider.nowEpochSecond()) {
+            throw new BusinessException(400, "仅接受题目当日零点（北京时间）至今的提交");
+        }
+        return checkInRecorder.recordMakeup(user.getId(), handle, request);
     }
 
     /**

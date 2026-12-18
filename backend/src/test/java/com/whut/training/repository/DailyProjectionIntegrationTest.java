@@ -72,6 +72,23 @@ class DailyProjectionIntegrationTest {
                 });
     }
 
+    @Test void redrawPreservesAttendanceButDoesNotAssignTheOldProblemToOthers() {
+        var done = member("projection-redraw-complete");
+        var other = member("projection-redraw-missing");
+        LocalDate date = LocalDate.of(2031, 2, 4);
+        daily.insertDailySlot(date, "easy", problem, "test");
+        daily.insertMakeup(done.getId(), date, "easy", problem.problemKey(), 101L);
+        daily.replaceDailySlot(date, "easy", new CfProblem("123-C", 123, "C", "Replacement", 1200, "dp",
+                false, null, 1, "https://codeforces.com/problemset/problem/123/C"), "admin-redraw");
+        assertThat(daily.findDailyHistoryForUser(done.getId(), date, date)).singleElement().satisfies(row -> {
+            assertThat(row.dayCompleted()).isTrue();
+            assertThat(row.checkedIn()).isFalse();
+        });
+        var export = dashboard.findActiveTeamDailyExport(date);
+        assertThat(export).filteredOn(r -> r.userId().equals(done.getId()) && r.makeup()).hasSize(1);
+        assertThat(export).filteredOn(r -> r.userId().equals(other.getId())).hasSize(1);
+    }
+
     @Test void midDoesNotReuseActiveLegacyHardOrInheritItsCompletion() {
         User user = member("projection-mid");
         LocalDate date = LocalDate.of(2031, 2, 3);

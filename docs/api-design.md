@@ -96,7 +96,8 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 | 方法与路径 | 参数 / 返回 |
 | --- | --- |
-| GET /api/daily-problem/today | data 为 problems、checkedIn、score；problems 为当前有效题位，checkedIn 表示任意题位完成，score 为当天最高分 |
+| GET /api/daily-problem/today | data 为 problems、checkedIn、score、today、makeupEnabled；today 是服务端日期，makeupEnabled 表示现役队员可补交历史漏打卡 |
+| POST /api/daily-problem/makeup | 现役队员；JSON：date（YYYY-MM-DD）、problemKey、submissionId；返回异步任务，复用下方轮询接口 |
 | POST /api/daily-problem/check-in | JSON：正整数 submissionId；**返回异步任务**而非直接返回最终校验结果 |
 | GET /api/daily-problem/check-in/{jobId} | 查询自己的任务；别人任务 403，不存在/已清理任务 404 |
 | GET /api/daily-problem/history | days 默认且最多 30，非正数也取 30；包含今天的近 30 天，不展开重抽旧题为额外题位；仅限制查询，不删除旧记录 |
@@ -107,7 +108,7 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 任务字段为 `jobId, status, message, errorCode, result`。状态为 `PENDING / RUNNING / SUCCEEDED / FAILED`；失败任务通常仍由任务查询接口成功返回，必须检查 status/errorCode。成功 result 为 `type, accepted, submissionId, verdict, score`，其中 score 是**当前当天总分**，不是此次新增积分。
 
-校验要求绑定账号最近 30 条提交中存在该 ID、匹配目标日期当前有效题、verdict 为 OK；不扩大查询或回退全量。当前实现**没有额外比较提交创建时间与当天零点/题目生成时间**，也没有历史补卡日期请求参数；异步任务在创建时固定目标日期。计分和重抽规则见 [功能说明](features.md)。
+正常打卡固定入队日期，校验绑定账号最近 30 条提交中的有效题目与 OK 判定，不额外比较提交创建时间。补交仅限今天前 29 天内尚未完成的有效题目，核对本人的最近 500 条提交、所选题目、OK 判定和北京时间出题当日零点至今的提交时间。补交成功 score 为 0，历史行 makeup 标明补交，checkedIn 表示该题是否完成；dayCompleted 表示当日已有完成记录（含重抽前的题），不限制其他题补交。周记录每天的 makeupCount 为补交题数；只有补交时 status=MAKEUP，有按时完成记录则为 COMPLETED，两者均只计一天。计分和重抽规则见 [功能说明](features.md)。
 
 任务存在于单进程内存中；进行中同一用户/日期/提交请求合并，成功结果 10 分钟内复用，失败可重试。已结束任务保留约 1 小时，定时清理；重启后任务 ID 失效，数据库已完成的计分不受影响。
 
@@ -186,6 +187,7 @@ ICPC 榜单使用原始 rank、points（通过数）、penalty、problemPoints �
 | POST /api/admin/daily-problem/regenerate | 管理员；兼容旧单题 daily_problem 的重新生成，返回单个 ProblemView，**不改变当前三档题位** |
 | GET /api/admin/training-dashboard | 管理员；现役成员每日题等训练统计 |
 | POST /api/admin/training-dashboard/export | 管理员；返回 .xlsx 文件，见下方选项 |
+| GET /api/admin/training-dashboard/weekly-export?week=YYYY-MM-DD | 管理员；按周训练名册与判定导出自然周汇总、逐日考勤、ABC 场次，不含私人说明正文 |
 | GET /api/admin/atcoder-abc | 管理员；可选 contestId |
 | POST /api/admin/atcoder-abc/refresh | 管理员；可选 contestId，刷新跟踪数据 |
 | PATCH /api/admin/atcoder-abc/setting | 管理员；JSON：minimumAcCount（0～8）、graceHours（1～168），可选 query contestId |

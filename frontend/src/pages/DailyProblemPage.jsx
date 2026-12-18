@@ -48,6 +48,7 @@ export default function DailyProblemPage() {
   const [checkInLoading, setCheckInLoading] = useState(false);
   const [checkInResult, setCheckInResult] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
+  const [makeup, setMakeup] = useState(null);
   const [showTags, setShowTags] = useState(user?.showProblemTags !== false);
   const [settingSaving, setSettingSaving] = useState(false);
   const [settingMessage, setSettingMessage] = useState("");
@@ -113,7 +114,7 @@ export default function DailyProblemPage() {
     const previousDayScore = Number(todayData?.score) || 0;
     setCheckInLoading(true);
     try {
-      const resp = await checkInToday(submissionId, { signal: controller.signal });
+      const resp = await checkInToday(submissionId, { signal: controller.signal, makeup });
       if (controller.signal.aborted || activeCheck.current !== controller) return;
       if (resp.code === 200) {
         const currentDayScore = Number(resp.data?.score) || 0;
@@ -130,12 +131,12 @@ export default function DailyProblemPage() {
           score: 0,
         });
       }
-    } catch {
+    } catch (failure) {
       if (controller.signal.aborted || activeCheck.current !== controller) return;
       setCheckInResult({
         accepted: false,
         submissionId,
-        verdict: TEXT.requestFailed,
+        verdict: failure.response?.data?.message || TEXT.requestFailed,
         score: 0,
       });
     } finally {
@@ -146,7 +147,8 @@ export default function DailyProblemPage() {
     }
   }
 
-  function openCheckIn(slot) {
+  function openCheckIn(slot, late = false) {
+    setMakeup(late ? slot : null);
     setSelectedSlot(slot);
     setCheckInResult(null);
     setModalOpen(true);
@@ -154,6 +156,8 @@ export default function DailyProblemPage() {
 
   function handleModalClose(open) {
     if (!open) {
+      activeCheck.current?.abort();
+      setCheckInLoading(false);
       setModalOpen(false);
       setCheckInResult(null);
       setSelectedSlot(null);
@@ -274,6 +278,7 @@ export default function DailyProblemPage() {
           <h2 className="text-base font-semibold text-text-primary m-0">{TEXT.history}</h2>
           <p className="text-xs text-text-secondary mt-1 mb-0">
             仅显示近 30 天，按日期展开查看。
+            {todayData?.makeupEnabled && "往日未完成的题目均可逐题补交。每天只计一次考勤，补交不加积分。"}
           </p>
         </div>
         {historyDates.length === 0 ? (
@@ -282,18 +287,25 @@ export default function DailyProblemPage() {
           <div className="stack-y-1">
             {pagedDates.map((date) => {
               const items = groupedHistory[date];
+              const finished = items.filter(item => item.checkedIn).length;
+              const madeUp = items.filter(item => item.makeup).length;
+              const allowMakeup = todayData?.makeupEnabled && date < todayData.today;
               return (
                 <details key={date} className="bg-bg-primary border border-border rounded-ui group">
-                  <summary className="flex items-center justify-between px-4 py-2.5 cursor-pointer hover:bg-bg-secondary list-none">
+                  <summary className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 cursor-pointer hover:bg-bg-secondary list-none">
                     <span className="text-sm font-medium text-text-primary">{date}</span>
-                    <span className="text-xs text-text-secondary">
-                      {items.filter((item) => item.checkedIn).length}/{items.length} {TEXT.checkedCount}
+                    <span className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
+                      {allowMakeup && finished < items.length && <span className="rounded-lg bg-tone-amber px-2 py-1 text-warning">可补交 {items.length - finished} 题</span>}
+                      {madeUp > 0 && <span className="rounded-lg bg-tone-blue px-2 py-1 text-ink-blue">已补交 {madeUp} 题</span>}
+                      {finished === 0 && items.some(item => item.dayCompleted)
+                        ? "原题已完成"
+                        : `${finished}/${items.length} ${TEXT.checkedCount}`}
                     </span>
                   </summary>
                   <div className="border-t border-border">
-                    {items.map((item, index) => (
+                    {items.map(item => (
                       <div
-                        key={`${item.problemKey}-${index}`}
+                        key={item.problemKey}
                         className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm"
                       >
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -328,7 +340,12 @@ export default function DailyProblemPage() {
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
                           <AddToProblemListButton problem={item} compact />
-                          {item.checkedIn ? (
+                          {allowMakeup && !item.checkedIn ? (
+                            <button type="button" className="min-h-11 rounded-lg border border-border bg-tone-blue px-3 font-bold text-ink-blue hover:underline"
+                              aria-label={`补交 ${date} ${item.name}`} onClick={() => openCheckIn(item, true)}>补交</button>
+                          ) : item.makeup ? (
+                            <span className="text-ink-blue font-medium">已补交 · 0 分</span>
+                          ) : item.checkedIn ? (
                             <span className="text-success font-medium">
                               +{item.score ?? 0}
                             </span>
@@ -357,7 +374,8 @@ export default function DailyProblemPage() {
         onCheckIn={handleCheckIn}
         loading={checkInLoading}
         result={checkInResult}
-        title={selectedSlot ? `${TEXT.checkIn} ${selectedSlot.name}` : TEXT.submitCheckIn}
+        makeup={!!makeup}
+        title={makeup ? `补交 ${makeup.date} · ${makeup.name}` : selectedSlot ? `${TEXT.checkIn} ${selectedSlot.name}` : TEXT.submitCheckIn}
       />
     </div>
   );

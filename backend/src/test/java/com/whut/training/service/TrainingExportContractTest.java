@@ -59,7 +59,7 @@ class TrainingExportContractTest {
     private TrainingDashboardRepository.DailyExportRow row(LocalDate date, String slot, boolean done, int score) {
         return new TrainingDashboardRepository.DailyExportRow(7L, "member-7", "Name", date, slot,
                 "123-A", "Example", 1200, "math", "https://codeforces.com/problemset/problem/123/A",
-                done, done ? 9007199254740993L : null, done ? "OK" : null, score);
+                done, done ? 9007199254740993L : null, done ? "OK" : null, score, false, null);
     }
     private XSSFWorkbook workbook(TrainingExportRequest request) throws Exception {
         return new XSSFWorkbook(new ByteArrayInputStream(service.export(request).content()));

@@ -51,7 +51,7 @@ class TrainingExcelExportServiceTest {
                 new TrainingDashboardRepository.DailyExportRow(
                         7L, "owl", "猫头鹰", today, "easy", "100-A", "Example",
                         1200, "math,greedy", "https://codeforces.com/problemset/problem/100/A",
-                        true, 9_007_199_254_740_993L, "OK", 1200
+                        true, 9_007_199_254_740_993L, "OK", 1200, false, null
                 )
         ));
         when(ratingRepository.findActiveTeamHistory(startDate.atStartOfDay(

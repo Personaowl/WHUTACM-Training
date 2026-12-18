@@ -4,9 +4,9 @@ import { CalendarCheck2, ClipboardCheck, Trophy, ChartNoAxesCombined } from "luc
 import PageHeading from "../../components/ui/PageHeading";
 
 const SECTIONS = [
-  { to: "daily", label: "每日一题", icon: CalendarCheck2 },
-  { to: "weekly", label: "每周一赛", icon: Trophy },
-  { to: "records", label: "周训练记录", icon: ClipboardCheck },
+  { to: "records", label: "周统计与审核", icon: ClipboardCheck },
+  { to: "daily", label: "每日趋势", icon: CalendarCheck2 },
+  { to: "weekly", label: "ABC 管理", icon: Trophy },
 ];
 
 export default function TrainingDashboardLayout() {

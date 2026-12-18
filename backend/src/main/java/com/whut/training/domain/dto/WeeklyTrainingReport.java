@@ -17,7 +17,7 @@ public record WeeklyTrainingReport(String weekStart, String weekEnd, String toda
                          boolean canExplain, List<Audit> history) {}
 
     public record Day(String date, boolean completed, boolean easyCompleted, boolean midCompleted, boolean hardCompleted,
-                      int score, String status) {}
+                      int score, String status, int makeupCount) {}
     public record Contest(String contestId, String name, String url, long startTimeSeconds,
                           String status, Integer acCount, String checkedAt) {}
     public record Explanation(String content, String submittedAt, String reviewStatus,
