@@ -165,3 +165,15 @@ export function useAuth() {
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }
+
+// Reconcile existing sessions only when fresh account data arrives, not on storage events.
+export function useSyncMembership(userId, memberType) {
+  const { updateUser } = useAuth();
+  useEffect(() => {
+    if (userId == null || !memberType) return;
+    const current = getStoredAuth()?.user;
+    if (current?.id != null && String(current.id) === String(userId) && current.memberType !== memberType) {
+      updateUser({ memberType });
+    }
+  }, [userId, memberType, updateUser]);
+}

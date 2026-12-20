@@ -316,6 +316,7 @@ public class UserRepository {
             it.setUserId(rs.getLong("id"));
             it.setUsername(rs.getString("username"));
             it.setDisplayName(rs.getString("display_name"));
+            it.setMemberType(parseMemberType(rs.getString("member_type")));
             it.setAvatarUrl(rs.getString("avatar_url"));
             it.setTotalPoints(rs.getInt("total_points"));
             // checked_at 使用 ISO 字符串存储，按字符串读取后统一解析。
@@ -337,7 +338,7 @@ public class UserRepository {
         // Materialize the small ranking page before loading potentially large uploaded avatars.
         // LIMIT keeps MySQL from merging this derived table back into the outer query.
         String sql = """
-                SELECT u.id, u.username, u.display_name, u.avatar_url, ranked.total_points,
+                SELECT u.id, u.username, u.display_name, u.member_type, u.avatar_url, ranked.total_points,
                        ranked.last_checkin_at
                 FROM (
                     SELECT u.id, u.total_points,
@@ -386,6 +387,7 @@ public class UserRepository {
 
     public void updateMemberType(Long userId, MemberType memberType) {
         jdbcTemplate.update("UPDATE users SET member_type = ? WHERE id = ?", memberType.name(), userId);
+        invalidateRanking();
     }
 
     public void insertRoleChangeLog(Long targetUserId, Long changedBy, String fromRole, String toRole) {

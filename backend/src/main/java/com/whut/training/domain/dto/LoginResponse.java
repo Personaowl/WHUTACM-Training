@@ -1,5 +1,6 @@
 package com.whut.training.domain.dto;
 
+import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.enums.UserRole;
 
 /**
@@ -9,6 +10,7 @@ import com.whut.training.domain.enums.UserRole;
  * @param username              用户名。
  * @param email                 邮箱。
  * @param role                  用户角色。
+ * @param memberType            成员身份。
  * @param uid                   Codeforces UID。
  * @param codeforcesRating      当前 rating。
  * @param maxRating             历史最高 rating。
@@ -22,7 +24,8 @@ import com.whut.training.domain.enums.UserRole;
  * @param accessToken           访问令牌。
  * @param refreshToken          刷新令牌。
  */
-public record LoginResponse(Long id, String username, String email, UserRole role, Long uid, Integer codeforcesRating,
+public record LoginResponse(Long id, String username, String email, UserRole role, MemberType memberType,
+                            Long uid, Integer codeforcesRating,
                             Integer maxRating, Boolean online, Long lastOnlineTimeSeconds, String avatarUrl,
                             String codeforcesHandle, String pendingCodeforcesHandle,
                             Long codeforcesBindingStartedAtSeconds,

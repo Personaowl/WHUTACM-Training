@@ -3,6 +3,7 @@ package com.whut.training.service.impl;
 import com.whut.training.common.TimeProvider;
 import com.whut.training.domain.dto.LoginRequest;
 import com.whut.training.domain.entity.User;
+import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.AuthTokenSessionRepository;
@@ -53,11 +54,13 @@ class AuthServiceImplTest {
     @Test
     void authenticatesBcryptPasswordWithoutRewritingIt() {
         User user = new User(1L, "owl", null, "$2a$12$encoded", UserRole.USER);
+        user.setMemberType(MemberType.ACTIVE_TEAM);
         when(userService.getByUsername("owl")).thenReturn(user);
         when(passwordEncoder.matches("secret12", user.getPassword())).thenReturn(true);
 
         var response = authService.login(login("owl", "secret12"));
 
+        assertThat(response.memberType()).isEqualTo(MemberType.ACTIVE_TEAM);
         assertThat(response.accessToken()).isNotBlank();
         verify(passwordEncoder).matches("secret12", "$2a$12$encoded");
         verify(passwordEncoder, never()).encode(any());

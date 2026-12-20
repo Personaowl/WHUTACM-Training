@@ -1,6 +1,6 @@
 import {test, beforeEach, afterEach} from "node:test";
 import assert from "node:assert/strict";
-import {getStoredAuth,clearStoredAuth,setStoredAuth} from "../src/auth.js";
+import {buildAuthFromLogin,getStoredAuth,clearStoredAuth,setStoredAuth} from "../src/auth.js";
 
 const originalWindow=globalThis.window;
 let storage;
@@ -10,6 +10,15 @@ beforeEach(()=>{
 });
 afterEach(()=>{clearStoredAuth();globalThis.window=originalWindow;});
 const auth=()=>({user:{id:7,avatarUrl:"data:image/webp;base64,"+"x".repeat(200_000)},tokens:{accessToken:"old",refreshToken:"refresh"}});
+test("login preserves roster membership independently of admin roles", () => {
+  const tokens = {accessToken: "access", refreshToken: "refresh"};
+  for (const memberType of ["ACTIVE_TEAM", "REGULAR"]) {
+    setStoredAuth(buildAuthFromLogin({...tokens, memberType, role: "USER"}));
+    assert.equal(getStoredAuth().user.memberType, memberType);
+  }
+  assert.equal(buildAuthFromLogin({...tokens, role: "ADMIN"}).user.memberType, null);
+});
+
 test("one hundred auth reads parse the avatar-bearing payload only once",()=>{
   setStoredAuth(auth());
   const originalParse=JSON.parse;let parses=0;

@@ -96,6 +96,7 @@ public class LeaderboardServiceImpl implements LeaderboardService {
             var result = new LeaderboardItem();
             result.setUserId(item.getUserId()); result.setUsername(item.getUsername());
             result.setDisplayName(item.getDisplayName()); result.setAvatarUrl(item.getAvatarUrl());
+            result.setMemberType(item.getMemberType());
             result.setTotalPoints(item.getTotalPoints()); result.setLastCheckinAt(item.getLastCheckinAt());
             return result;
         }).toList();

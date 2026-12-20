@@ -3,6 +3,7 @@ package com.whut.training.controller;
 import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.HomeOverview;
 import com.whut.training.domain.entity.User;
+import com.whut.training.domain.enums.MemberType;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.service.HomeService;
 import org.junit.jupiter.api.AfterEach;
@@ -50,8 +51,10 @@ class HomeControllerTest {
     }
 
     @Test
-    void sharedOverviewCannotLeakAnotherUsersPoints() {
-        UserContext.setCurrentUser(user(7L, 12400));
+    void sharedOverviewCannotLeakAnotherUsersPointsOrMembership() {
+        var active = user(7L, 12400);
+        active.setMemberType(MemberType.ACTIVE_TEAM);
+        UserContext.setCurrentUser(active);
         var first = controller.overview(10);
         UserContext.setCurrentUser(user(8L, 700));
         var second = controller.overview(10);
@@ -59,6 +62,8 @@ class HomeControllerTest {
         assertThat(first.currentUserPoints()).isEqualTo(12400);
         assertThat(second.currentUserId()).isEqualTo(8L);
         assertThat(second.currentUserPoints()).isEqualTo(700);
+        assertThat(first.currentUserMemberType()).isEqualTo(MemberType.ACTIVE_TEAM);
+        assertThat(second.currentUserMemberType()).isEqualTo(MemberType.REGULAR);
         assertThat(first).isNotSameAs(second);
         assertThat(first.topUsers()).isSameAs(second.topUsers());
     }

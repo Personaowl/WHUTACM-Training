@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { getPublicProfile } from "../api/user";
 import CodeforcesOverview from "../components/profile/CodeforcesOverview";
 import UserAvatar from "../components/ui/UserAvatar";
+import MemberName from "../components/ui/MemberName";
 import { CardSkeleton } from "../components/ui/Skeleton";
 import { getRatingMeta } from "../utils/cf";
 
@@ -72,8 +73,8 @@ export default function MemberProfilePage() {
           <UserAvatar user={profile} size={88} />
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold text-text-primary m-0">
-                {profile.displayName}
+              <h1 className="min-w-0 max-w-full text-xl font-bold text-text-primary m-0">
+                <MemberName user={profile} />
               </h1>
               <span className="text-[11px] px-2 py-0.5 rounded-full border border-border text-text-secondary">
                 {profile.memberType === "ACTIVE_TEAM" ? "现役队员" : "普通成员"}

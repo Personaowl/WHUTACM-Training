@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getLeaderboard } from "../api/leaderboard";
 import UserAvatar from "../components/ui/UserAvatar";
+import MemberName from "../components/ui/MemberName";
 import Pagination from "../components/ui/Pagination";
 import { ListSkeleton } from "../components/ui/Skeleton";
 import EmptyState from "../components/ui/EmptyState";
@@ -81,7 +82,7 @@ export default function LeaderboardPage() {
                 size={32}
               />
               <span className="flex-1 text-sm text-text-primary font-medium truncate">
-                {item.displayName || item.username}
+                <MemberName user={item} compact />
               </span>
               <span className="text-sm font-semibold text-text-primary shrink-0">
                 {item.totalPoints ?? 0} 分

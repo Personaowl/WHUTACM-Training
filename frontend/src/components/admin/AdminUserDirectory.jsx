@@ -4,6 +4,7 @@ import { getUserDirectoryAvatars } from "../../api/admin";
 import EmptyState from "../ui/EmptyState";
 import Pagination from "../ui/Pagination";
 import UserAvatar from "../ui/UserAvatar";
+import MemberName from "../ui/MemberName";
 import "./AdminUserDirectory.css";
 
 const PLATFORMS = [["codeforces", "Codeforces"], ["atcoder", "AtCoder"], ["nowcoder", "Nowcoder"], ["luogu", "洛谷"]];
@@ -129,7 +130,7 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
                   <div className="directory-account-inner">
                     <UserAvatar user={{ ...user, avatarUrl: user.hasAvatar ? avatars[user.id] : null }} size={34} decorative />
                     <div>
-                      <strong>{name}</strong>
+                      <strong><MemberName user={user} /></strong>
                       {[user.username !== name ? user.username : null, user.email !== user.username ? user.email : null]
                         .filter(Boolean).map((label, index) => <small key={index}>{label}</small>)}
                     </div>

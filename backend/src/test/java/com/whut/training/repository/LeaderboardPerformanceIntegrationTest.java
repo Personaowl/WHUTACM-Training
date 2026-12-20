@@ -2,6 +2,7 @@ package com.whut.training.repository;
 
 import com.whut.training.domain.dto.LeaderboardItem;
 import com.whut.training.domain.entity.User;
+import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.enums.UserRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -37,6 +38,7 @@ class LeaderboardPerformanceIntegrationTest {
 
     @Test void rankingAndPaginationKeepScoresLatestCheckinAvatarsAndSuperAdminExclusion() {
         var a = member("rank-a", 90001, UserRole.USER);
+        users.updateMemberType(a.getId(), MemberType.ACTIVE_TEAM);
         var b = member("rank-b", 90001, UserRole.ADMIN);
         var c = member("rank-c", 90002, UserRole.USER);
         var d = member("rank-d", 90001, UserRole.USER);
@@ -50,6 +52,7 @@ class LeaderboardPerformanceIntegrationTest {
                 .containsExactly(b.getId(), a.getId());
         assertThat(users.findTopByTotalPoints(2, 1).get(1)).satisfies(item -> {
             assertThat(item.getAvatarUrl()).isEqualTo(a.getAvatarUrl());
+            assertThat(item.getMemberType()).isEqualTo(MemberType.ACTIVE_TEAM);
             assertThat(item.getTotalPoints()).isEqualTo(90001);
             assertThat(item.getLastCheckinAt()).isEqualTo(java.time.LocalDateTime.parse("2031-01-02T00:00:00.123"));
         });

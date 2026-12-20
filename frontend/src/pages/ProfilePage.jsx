@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { useAuth, useSyncMembership } from "../context/AuthContext";
 import {
   getHeatmap,
   getUserById,
   updateMyProfile,
 } from "../api/user";
 import UserAvatar from "../components/ui/UserAvatar";
+import MemberName from "../components/ui/MemberName";
 import Heatmap from "../components/ui/Heatmap";
 import { CardSkeleton } from "../components/ui/Skeleton";
 import ProfileEditDialog from "../components/profile/ProfileEditDialog";
@@ -19,6 +20,7 @@ import SurfaceContours from "../components/ui/SurfaceContours";
 export default function ProfilePage() {
   const { user, updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
+  useSyncMembership(profile?.id, profile?.memberType);
   const [heatmapData, setHeatmapData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -151,7 +153,7 @@ export default function ProfilePage() {
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-lg font-bold m-0 text-text-primary">
-              {currentProfile?.displayName || currentProfile?.username || "-"}
+              <MemberName user={currentProfile} fallback="-" />
             </h2>
             <p className="text-xs text-text-secondary mt-0.5 mb-1">
               @{currentProfile?.username || "-"}

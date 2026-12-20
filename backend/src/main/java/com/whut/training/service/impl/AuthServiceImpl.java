@@ -91,6 +91,7 @@ public class AuthServiceImpl implements AuthService {
                 user.getUsername(),
                 user.getEmail(),
                 user.getRole(),
+                user.getMemberType(),
                 user.getUid(),
                 user.getCodeforcesRating(),
                 user.getMaxRating(),

@@ -3,6 +3,7 @@ import { ChevronDown, Link2, LogOut, Menu, UserRound } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import UserAvatar from "./UserAvatar";
+import MemberName from "./MemberName";
 import ThemePicker from "./ThemePicker";
 
 const PAGE_NAMES = {
@@ -60,7 +61,7 @@ export default function TopBar({ onMenuToggle, menuOpen }) {
               <button type="button" className="user-menu-trigger" aria-label={`账号菜单：${user.displayName || user.username || ""}`}>
                 <UserAvatar user={user} size={30} />
                 <span className="user-menu-copy">
-                  <strong>{user.displayName || user.username || ""}</strong>
+                  <strong><MemberName user={user} compact /></strong>
                   <small>@{user.username}</small>
                 </span>
                 <ChevronDown size={14} aria-hidden="true" />

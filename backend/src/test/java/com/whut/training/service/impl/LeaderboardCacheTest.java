@@ -1,6 +1,7 @@
 package com.whut.training.service.impl;
 
 import com.whut.training.domain.dto.LeaderboardItem;
+import com.whut.training.domain.enums.MemberType;
 import com.whut.training.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -59,12 +60,15 @@ class LeaderboardCacheTest {
 
     @Test void callerMutationCannotChangeTheCachedRows() {
         var repo = mock(UserRepository.class);
-        when(repo.findTopByTotalPoints(50, 0)).thenReturn(List.of(item(1200)));
+        var active = item(1200);
+        active.setMemberType(MemberType.ACTIVE_TEAM);
+        when(repo.findTopByTotalPoints(50, 0)).thenReturn(List.of(active));
         var service = new LeaderboardServiceImpl(repo, 3000, () -> 0L);
         service.getTop(50, 0).get(0).setTotalPoints(99999);
         assertThat(service.getTop(50, 0).get(0).getTotalPoints()).isEqualTo(1200);
         service.getTop(50, 0).get(0).setUsername("changed");
         assertThat(service.getTop(50, 0).get(0).getUsername()).isEqualTo("member");
+        assertThat(service.getTop(50, 0).get(0).getMemberType()).isEqualTo(MemberType.ACTIVE_TEAM);
         verify(repo, times(1)).findTopByTotalPoints(50, 0);
     }
 

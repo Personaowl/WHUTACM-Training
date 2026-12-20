@@ -1,0 +1,22 @@
+.member-name {
+  display: flex;
+  align-items: center;
+  gap: .3em;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.member-name.is-compact .member-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-crest {
+  flex: none;
+  width: clamp(16px, 1.1em, 26px);
+  height: auto;
+  color: var(--accent);
+}

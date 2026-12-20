@@ -111,6 +111,7 @@ export function buildAuthFromLogin(data) {
       displayName: data.displayName ?? "",
       email: data.email ?? "",
       role: data.role ?? "",
+      memberType: data.memberType ?? null,
       uid: data.uid ?? null,
       codeforcesRating: data.codeforcesRating ?? null,
       maxRating: data.maxRating ?? null,

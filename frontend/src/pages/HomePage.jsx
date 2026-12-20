@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import useHomeOverview from "../hooks/useHomeOverview";
-import { useAuth } from "../context/AuthContext";
+import { useAuth, useSyncMembership } from "../context/AuthContext";
 import ProblemCard from "../components/ui/ProblemCard";
 import AddToProblemListButton from "../components/ui/AddToProblemListButton";
 import Heatmap from "../components/ui/Heatmap";
 import UserAvatar from "../components/ui/UserAvatar";
+import MemberName from "../components/ui/MemberName";
 import { CardSkeleton } from "../components/ui/Skeleton";
 import {
   Activity,
@@ -34,6 +35,7 @@ import "./HomePage.css";
 export default function HomePage() {
   const { user } = useAuth();
   const { data, heatmapData, loading, heatmapLoading, error, heatmapError, reload } = useHomeOverview(user?.id);
+  useSyncMembership(data?.currentUserId, data?.currentUserMemberType);
 
   const { totalUsers, topUsers, todayProblem, dailySubmissionSummary } = data || {};
   const myPoints = getCurrentUserPoints(data, user?.id);
@@ -48,7 +50,7 @@ export default function HomePage() {
         <div className="home-profile-identity">
           <UserAvatar user={user} size={76} />
           <div>
-            <h1>{user?.displayName || user?.username || "训练者"}</h1>
+            <h1><MemberName user={user} fallback="训练者" /></h1>
             <p title={user?.username}>@{user?.username || "guest"}</p>
           </div>
         </div>
@@ -161,7 +163,7 @@ export default function HomePage() {
                       size={32}
                     />
                     <span className="home-leaderboard-name">
-                      {item.displayName || item.username}
+                      <MemberName user={item} compact />
                     </span>
                     <strong>{formatNumber(item.totalPoints)}<small>分</small></strong>
                   </Link>
