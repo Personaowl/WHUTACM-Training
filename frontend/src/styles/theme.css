@@ -17,6 +17,10 @@
   --sidebar-mid: #10223a;
   --sidebar-end: #0d1c31;
   --sidebar-glow: #4a6d972e;
+  --auth-cover-end: #1a3a55;
+  --auth-brand-start: #a8cdff;
+  --auth-brand-mid: #b6c5ff;
+  --auth-brand-end: #a6dfd0;
   --sky-primary: #527fc4;
   --sky-secondary: #8d98bd;
   --sky-left-halo: #bfd1fbc2;
@@ -78,6 +82,10 @@
   --shell-mint: #11292e;
   --sidebar-mid: #101e34;
   --sidebar-end: #0b1629;
+  --auth-cover-end: #152c4c;
+  --auth-brand-start: #a6caff;
+  --auth-brand-mid: #c0c0ff;
+  --auth-brand-end: #93ddfa;
   --sky-primary: #8ebaff;
   --sky-secondary: #a6bce6;
   --sky-left-halo: #28457550;
@@ -120,6 +128,10 @@
   --sidebar-mid: #16332d;
   --sidebar-end: #132d27;
   --sidebar-glow: #71b49a35;
+  --auth-cover-end: #1a5044;
+  --auth-brand-start: #99e4d4;
+  --auth-brand-mid: #b3edcc;
+  --auth-brand-end: #dfedab;
   --sky-primary: #4b8873;
   --sky-secondary: #75916a;
   --sky-left-halo: #b0dacc99;
@@ -159,6 +171,10 @@
   --sidebar-mid: #492d43;
   --sidebar-end: #392637;
   --sidebar-glow: #cc87ac38;
+  --auth-cover-end: #713952;
+  --auth-brand-start: #ffc1dd;
+  --auth-brand-mid: #f8d0ed;
+  --auth-brand-end: #ffdbc6;
   --sky-primary: #a76289;
   --sky-secondary: #a785ac;
   --sky-left-halo: #f4c9dd99;
@@ -198,6 +214,10 @@
   --sidebar-mid: #392920;
   --sidebar-end: #34271e;
   --sidebar-glow: #cb845b35;
+  --auth-cover-end: #603b27;
+  --auth-brand-start: #ffdbab;
+  --auth-brand-mid: #ffc3a1;
+  --auth-brand-end: #fce5b4;
   --sky-primary: #a37353;
   --sky-secondary: #a28165;
   --sky-left-halo: #f1d5b99d;
@@ -237,6 +257,10 @@
   --sidebar-mid: #1f182b;
   --sidebar-end: #1a1424;
   --sidebar-glow: #a687c536;
+  --auth-cover-end: #392d54;
+  --auth-brand-start: #d0b5ff;
+  --auth-brand-mid: #edc6f7;
+  --auth-brand-end: #b3cbff;
   --sky-primary: #b5a4e3;
   --sky-secondary: #a9b7d5;
   --sky-left-halo: #5c46734f;

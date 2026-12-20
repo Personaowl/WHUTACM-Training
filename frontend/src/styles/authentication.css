@@ -33,10 +33,7 @@
   justify-content: space-between;
   padding: 48px 58px;
   color: white;
-  background:
-    radial-gradient(circle at 82% 22%, rgba(102, 138, 177, 0.22), transparent 34%),
-    radial-gradient(circle at 12% 82%, rgba(45, 77, 112, 0.22), transparent 30%),
-    linear-gradient(135deg, var(--ink-deep) 0%, #10243d 58%, #183651 100%);
+  background: var(--ink-deep);
 }
 
 .brand-lockup {
@@ -56,7 +53,7 @@
   flex: 0 0 50px;
   place-items: center;
   overflow: hidden;
-  background: #081321;
+  background: var(--ink-deep);
   border-radius: 50%;
 }
 
@@ -95,7 +92,7 @@
 
 .auth-intro-copy > p.auth-intro-affiliation {
   margin-top: 22px;
-  color: #c1d7ee;
+  color: color-mix(in srgb, var(--auth-brand-start) 65%, white);
   font-size: 18px;
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -169,7 +166,7 @@
 }
 
 .auth-form label > span {
-  color: light-dark(#344f6d, var(--blue-ink));
+  color: var(--ink);
   font-size: 17px;
   font-weight: 650;
   letter-spacing: 0.04em;
@@ -189,7 +186,7 @@
 }
 
 .auth-field::placeholder {
-  color: light-dark(#5d7187, var(--blue-ink));
+  color: var(--muted);
 }
 
 .auth-field:focus {

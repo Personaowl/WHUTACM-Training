@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { readGlobalStyles } from "./helpers/global-styles.mjs";
+import { THEME_PRESETS } from "../src/utils/themePreference.js";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 
@@ -113,13 +114,14 @@ test("light pass repeats slowly, remains non-interactive and stops under reduced
   assert.match(component, /removeEventListener\("visibilitychange", update\)/);
 });
 
-test("auth retains its ink-blue cover with only restrained shared accents", async () => {
+test("login and registration use the shared theme picker and palette on the cover", async () => {
   const source = await readFile(new URL("../src/components/ui/AuthFrame.jsx", import.meta.url), "utf8");
   assert.match(source, /auth-shell-bridge/);
   assert.match(source, /className="auth-cover-decoration" aria-hidden="true"/);
   assert.doesNotMatch(source, /AlgorithmCover|auth-capabilities|auth-seam|auth-geometry|canvas|<video/);
   const styles = await readFile(new URL("../src/components/ui/AuthFrame.css", import.meta.url), "utf8");
-  assert.match(styles, /linear-gradient\(135deg, #0b1729, #122942 62%, #1a3a55\)/);
+  assert.match(source, /<ThemePicker \/>/);
+  assert.match(styles, /linear-gradient\(135deg, var\(--ink-deep\)[^;]*var\(--auth-cover-end\)/);
   assert.match(styles, /\.auth-shell-bridge \.auth-intro-copy::after/);
   const global = await readGlobalStyles();
   assert.doesNotMatch(global, /\.auth-seam-decoration|\.auth-geometry/);
@@ -150,7 +152,8 @@ test("auth keeps a readable static brand accent with color fallback", async () =
   const source = await readFile(new URL("../src/components/ui/AuthFrame.jsx", import.meta.url), "utf8");
   assert.equal((source.match(/className="auth-brand-title"/g) || []).length, 2);
   const styles = await readFile(new URL("../src/components/ui/AuthFrame.css", import.meta.url), "utf8");
-  assert.match(styles, /\.auth-brand-title\s*\{[^}]*color: #b9d9ff/);
+  assert.match(styles, /\.auth-brand-title\s*\{[^}]*color: var\(--auth-brand-start\)/);
+  assert.match(styles, /\.auth-brand-title\s*\{[^}]*var\(--auth-brand-mid\)[^}]*var\(--auth-brand-end\)/);
   assert.match(styles, /@supports \(\(background-clip: text\)/);
   assert.match(styles, /@media \(forced-colors: active\)\s*\{\s*\.auth-brand-title\s*\{[^}]*background: none; color: CanvasText/);
   const luminance = (hex) => {
@@ -158,8 +161,16 @@ test("auth keeps a readable static brand accent with color fallback", async () =
       .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
     return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
   };
-  for (const color of ["a8cdff", "b6c5ff", "a6dfd0", "b9d9ff"]) {
-    assert.ok((luminance(color) + 0.05) / (luminance("243e62") + 0.05) >= 4.5);
+  const themes = await readFile(new URL("../src/styles/theme.css", import.meta.url), "utf8");
+  const palettes = themes.split("}").filter((block) => block.includes("--auth-cover-end:"));
+  assert.equal(palettes.length, THEME_PRESETS.length);
+  for (const palette of palettes) {
+    const background = palette.match(/--auth-cover-end:\s*(#[\da-f]{6})/i)[1];
+    const stops = [...palette.matchAll(/--auth-brand-(?:start|mid|end):\s*(#[\da-f]{6})/gi)];
+    assert.equal(stops.length, 3);
+    for (const [, color] of stops) {
+      assert.ok((luminance(color) + 0.05) / (luminance(background) + 0.05) >= 4.5, color + " on " + background);
+    }
   }
 });
 

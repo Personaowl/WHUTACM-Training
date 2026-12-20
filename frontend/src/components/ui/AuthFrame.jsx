@@ -1,6 +1,7 @@
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import { PageIcon } from "./PageHeading";
 import SurfaceSheen from "./SurfaceSheen";
+import ThemePicker from "./ThemePicker";
 import { Link } from "react-router-dom";
 import "./AuthFrame.css";
 
@@ -39,7 +40,11 @@ export default function AuthFrame({ title, subtitle, children, footer }) {
         </svg>
         <div className="auth-card">
           <div className="auth-card-heading">
-            <div className="auth-title-row"><PageIcon icon={ShieldCheck} /><h1>{title}</h1></div>
+            <div className="auth-title-row">
+              <PageIcon icon={ShieldCheck} />
+              <h1>{title}</h1>
+              <ThemePicker />
+            </div>
             <p>{subtitle}</p>
           </div>
           {children}
