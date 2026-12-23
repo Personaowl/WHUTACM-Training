@@ -13,6 +13,8 @@ export default function ProblemListDetails({
 }) {
   const completed = new Set(detail?.completedItemIds);
   const total = detail?.problems.length ?? 0;
+  const pending = detail?.list.reviewStatus === "PENDING";
+  const rejected = detail?.list.reviewStatus === "REJECTED";
   return (
         <main className="overflow-hidden rounded-2xl border border-border bg-bg-primary shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
           {detailLoading ? (
@@ -50,7 +52,13 @@ export default function ProblemListDetails({
                       <ShareLink key={detail.list.id} id={detail.list.id} />
                     </>}
                     {detail.list.owner && <>
-                      <button type="button" onClick={openEditList} disabled={saving} className="library-icon-button" aria-label="编辑题单" title="编辑题单">
+                      {!detail.list.shared && (total > 0 || pending) && (
+                        <button type="button" onClick={() => openEditList(!pending)} disabled={saving}
+                          className="button-primary min-h-11">
+                          {pending ? "撤回申请" : rejected ? "重新提交" : "申请公开"}
+                        </button>
+                      )}
+                      <button type="button" onClick={() => openEditList()} disabled={saving} className="library-icon-button" aria-label="编辑题单" title="编辑题单">
                         <Pencil size={17} aria-hidden="true" />
                       </button>
                       <button type="button" onClick={removeList} disabled={saving} className="library-icon-button is-danger" aria-label="删除题单" title="删除题单">
@@ -60,6 +68,15 @@ export default function ProblemListDetails({
                   </div>
                 </div>
                 {detail.list.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-text-secondary [overflow-wrap:anywhere]">{detail.list.description}</p>}
+                {detail.list.owner && !detail.list.official && (
+                  <p className="mt-3 rounded-xl border border-border bg-bg-primary p-3 text-sm text-text-secondary [overflow-wrap:anywhere]">
+                    {rejected ? `退回原因：${detail.list.reviewNote}` :
+                      pending && !total ? "审核已暂停。添加题目后会自动恢复审核，也可以撤回申请。" :
+                      pending ? "已提交审核。审核通过前不会公开，修改后将以最新内容为准。" :
+                      detail.list.shared ? "修改题单或增删、编辑题目后会暂时下架，重新审核通过后恢复公开。" :
+                      !total ? "添加题目后即可申请公开。" : "目前仅自己可见。"}
+                  </p>
+                )}
                 {total > 0 && <div className="mt-5">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-sm">
                     <strong>我的进度</strong>

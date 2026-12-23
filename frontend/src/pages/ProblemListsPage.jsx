@@ -19,7 +19,7 @@ export default function ProblemListsPage({ sharedOnly = false }) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <PageHeading icon={sharedOnly ? BookCopy : BookOpenText} title={sharedOnly ? "共享题单" : "我的题单"} tone={sharedOnly ? "mint" : "violet"} />
         <button type="button" className="button-primary inline-flex items-center gap-2" onClick={openCreateList}>
-          <FolderPlus size={16} aria-hidden="true" />{sharedOnly ? "发布题单" : "创建题单"}
+          <FolderPlus size={16} aria-hidden="true" />{sharedOnly && isAdmin ? "发布官方题单" : "创建题单"}
         </button>
       </header>
 

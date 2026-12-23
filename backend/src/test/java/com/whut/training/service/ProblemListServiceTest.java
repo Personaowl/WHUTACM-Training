@@ -104,7 +104,7 @@ class ProblemListServiceTest {
     ) {
         return new ProblemListSummary(
                 id, "区间 DP", "专题训练", ownerUserId, "owner", "Owner",
-                shared, false, false, false, 0, 0, owner, null, null
+                shared, false, false, false, 0, 0, owner, null, null, null, null, 0
         );
     }
 }

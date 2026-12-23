@@ -116,10 +116,13 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 ## 4. 题单
 
-前缀 `/api/problem-lists`，均需登录。可读自己的题单及所有共享题单。所有成员可发布，仅作者可维护。摘要含 official（管理员公开）、archived（旧投稿归档）、favorite 和 completedCount（本人收藏与完成数）。
+前缀 `/api/problem-lists`，均需登录。可读自己的题单及所有共享题单。仅作者可维护。普通成员保存 shared=true 表示申请公开，管理员可直接发布；响应 shared 表示实际可见性。保存 shared=false 可撤回申请。reviewStatus 为 PENDING / APPROVED / REJECTED 或 null，reviewNote 仅作者可见，reviewVersion 用于防止审核过期内容。摘要含 official（管理员公开）、archived（旧投稿归档）、favorite 和 completedCount（本人收藏与完成数）。
 
 | 方法与路径 | 请求 / 返回 |
 | --- | --- |
+| GET /api/admin/problem-lists/pending | 管理员：待审且非空的题单摘要 |
+| GET /api/admin/problem-lists/{id}/preview | 管理员：预览待审题单、条目和当前版本 |
+| POST /api/admin/problem-lists/{id}/review | 管理员：approve（布尔）、version（预览的 reviewVersion）、note（退回必填，最多 500 字符）；不能自审，版本或状态冲突返回 409 |
 | GET /api/problem-lists | 可见题单摘要列表 |
 | GET /api/problem-lists/{id} | 题单摘要与条目、ownerAvatarUrl、本人 completedItemIds |
 | POST /api/problem-lists | name（必填，最多 80）、description（最多 500）、shared |
@@ -149,7 +152,7 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 ## 6. 旧推题接口下线
 
-原 `/api/push`、`/api/admin/push` 及其子路径不再注册，已登录访问旧路径返回 404；未登录请求可能先被认证拦截。推荐题目改用上文共享题单接口，无审核和每日发布环节。
+原 `/api/push`、`/api/admin/push` 及其子路径不再注册，已登录访问旧路径返回 404；未登录请求可能先被认证拦截。推荐题目改用上文共享题单接口，仅审核成员题单的公开申请，不恢复原推题流程。
 
 ### 校内训练赛
 

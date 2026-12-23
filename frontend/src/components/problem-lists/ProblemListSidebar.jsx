@@ -1,6 +1,8 @@
 import { Archive, BadgeCheck, Globe2, LockKeyhole, Search, Star } from "lucide-react";
 
 export function VisibilityBadge({ list }) {
+  if (list.reviewStatus === "PENDING") return <span className="shrink-0 rounded-lg bg-tone-amber px-2 py-1 text-xs font-bold text-warning">{list.problemCount ? "待审核" : "审核暂停"}</span>;
+  if (list.reviewStatus === "REJECTED") return <span className="shrink-0 rounded-lg bg-tone-danger px-2 py-1 text-xs font-bold text-error">已退回</span>;
   const [Icon, label, tone] = list.archived ? [Archive, "历史投稿", "bg-bg-secondary text-text-secondary"]
     : list.official ? [BadgeCheck, "官方", "bg-tone-blue text-ink-blue"]
     : list.shared ? [Globe2, "公开", "list-mode-badge"]
@@ -13,7 +15,7 @@ export function VisibilityBadge({ list }) {
 export default function ProblemListSidebar({ loading, sharedOnly, lists, results, query, setQuery, filter, setFilter, selectedId, onSelect }) {
   const filters = sharedOnly
     ? [["all", "全部"], ["official", "官方"], ["public", "成员"], ["favorite", "收藏"]]
-    : [["all", "全部"], ["private", "私人"], ["published", "已公开"]];
+    : [["all", "全部"], ["private", "私人"], ["review", "审核"], ["published", "已公开"]];
   const searchLabel = sharedOnly ? "搜索题单或作者" : "搜索我的题单";
   return (
     <aside className="rounded-2xl border border-border bg-bg-primary p-3">

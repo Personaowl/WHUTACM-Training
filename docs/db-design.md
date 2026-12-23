@@ -117,12 +117,12 @@ CF 概览统计最多读取最近 10000 条提交，不能宣称覆盖任意大�
 
 | 表 | 主要字段 | 约束与用途 |
 | --- | --- | --- |
-| problem_list | id、owner_user_id、name VARCHAR(80)、description VARCHAR(500)、is_shared、created_at、updated_at | owner_user_id、(is_shared,updated_at) 索引；无 parent_id，不支持嵌套 |
+| problem_list | id、owner_user_id、name VARCHAR(80)、description VARCHAR(500)、is_shared、review_status VARCHAR(16)、review_note VARCHAR(500)、review_version BIGINT DEFAULT 0、created_at、updated_at | owner_user_id、(is_shared,updated_at) 索引；无 parent_id，不支持嵌套 |
 | problem_list_item | id、list_id、added_by BIGINT、title VARCHAR(255)、link VARCHAR(1000)、note VARCHAR(1000)、problem_key、rating、tags、sort_order、created_at | (list_id,sort_order,id)、problem_key 索引；同题单重复链接由服务检查，未建唯一键 |
 | problem_list_favorite | user_id、list_id | 联合主键，收藏公开题单 |
 | problem_list_completion | user_id、item_id | 联合主键，记录个人手动完成状态 |
 
-problem_list.community_key = community 的旧投稿只读归档，不授予占位账号写权限。其他题单以 is_shared 控制公开，官方标识由当前作者角色决定。收藏与完成标记在关联对象删除时级联清理。
+problem_list.community_key = community 的旧投稿只读归档，不授予占位账号写权限。其他题单以 is_shared 控制公开，review_status 记录审核状态，review_note 保存退回原因，review_version 随题单内容与审核操作递增。原公开题单保持原可见性。官方标识由当前作者角色决定。收藏与完成标记在关联对象删除时级联清理。
 
 ## 7. 周训练与说明审核（2 表）
 

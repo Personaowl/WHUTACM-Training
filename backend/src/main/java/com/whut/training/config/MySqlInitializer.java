@@ -535,6 +535,9 @@ public class MySqlInitializer implements DatabaseInitializer {
         ensureIndex("cf_problem", "idx_cf_practice_filter",
                 "ALTER TABLE cf_problem ADD INDEX idx_cf_practice_filter (is_interactive, source_contest_id, rating, id)");
         ensureColumn("problem_list", "community_key", "ALTER TABLE problem_list ADD COLUMN community_key VARCHAR(32) UNIQUE");
+        ensureColumn("problem_list", "review_status", "ALTER TABLE problem_list ADD COLUMN review_status VARCHAR(16)");
+        ensureColumn("problem_list", "review_note", "ALTER TABLE problem_list ADD COLUMN review_note VARCHAR(500)");
+        ensureColumn("problem_list", "review_version", "ALTER TABLE problem_list ADD COLUMN review_version BIGINT NOT NULL DEFAULT 0");
         ensureColumn("problem_list_item", "added_by", "ALTER TABLE problem_list_item ADD COLUMN added_by BIGINT");
         jdbcTemplate.update("""
                 UPDATE problem_list_item SET added_by = (

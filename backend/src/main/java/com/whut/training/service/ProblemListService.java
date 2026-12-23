@@ -5,7 +5,9 @@ import com.whut.training.domain.dto.ProblemListItemRequest;
 import com.whut.training.domain.dto.ProblemListItemView;
 import com.whut.training.domain.dto.ProblemListSaveRequest;
 import com.whut.training.domain.dto.ProblemListSummary;
+import com.whut.training.domain.dto.ProblemListReviewRequest;
 import com.whut.training.domain.entity.User;
+import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.ProblemListRepository;
 import org.springframework.stereotype.Service;
@@ -42,12 +44,54 @@ public class ProblemListService implements ProblemListUseCase {
         return repository.findVisible(userId);
     }
 
+    @Transactional(readOnly = true)
     public ProblemListDetail get(User currentUser, Long listId) {
         User user = requireUser(currentUser);
         ProblemListSummary list = requireVisible(listId, user);
         return new ProblemListDetail(list, repository.findItems(listId),
                 list.archived() ? null : repository.ownerAvatar(list.ownerUserId()),
                 repository.completedItems(listId, user.getId()));
+    }
+
+    public List<ProblemListSummary> pending(User admin) {
+        requireAdmin(admin);
+        return repository.findPending(admin.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public ProblemListDetail preview(User admin, Long id) {
+        requireAdmin(admin);
+        var list = requirePending(admin, id);
+        return new ProblemListDetail(list, repository.findItems(id), null, List.of());
+    }
+
+    @Transactional
+    public void review(User admin, Long id, ProblemListReviewRequest request) {
+        requireAdmin(admin);
+        repository.lockList(id);
+        var list = requirePending(admin, id);
+        if (list.owner()) throw new BusinessException(403, "不能审核自己的题单");
+        boolean approve = request.approve();
+        String note = approve ? null : clean(request.note());
+        if (!approve && note == null) throw new BusinessException(400, "请填写退回原因");
+        if (repository.decide(id, request.version(), approve, note) != 1) {
+            throw new BusinessException(409, "题单已修改，请刷新后重新审核");
+        }
+    }
+
+    private ProblemListSummary requirePending(User admin, Long id) {
+        return repository.findById(id, admin.getId())
+                .filter(list -> "PENDING".equals(list.reviewStatus()) && !list.shared()
+                        && !list.archived() && list.problemCount() > 0)
+                .orElseThrow(() -> new BusinessException(409, "题单已处理、已撤回或暂无题目，请刷新列表"));
+    }
+
+    private static boolean isAdmin(User user) {
+        return user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN;
+    }
+
+    private static void requireAdmin(User user) {
+        if (!isAdmin(requireUser(user))) throw new BusinessException(403, "仅管理员可审核题单");
     }
 
     @Transactional
@@ -58,9 +102,10 @@ public class ProblemListService implements ProblemListUseCase {
                 user.getId(),
                 request.name().trim(),
                 clean(request.description()),
-                shared
+                shared && isAdmin(user)
         );
         if (id == null) throw new IllegalStateException("problem list id was not generated");
+        if (shared && !isAdmin(user)) repository.requestReview(id);
         return get(user, id);
     }
 
@@ -78,9 +123,10 @@ public class ProblemListService implements ProblemListUseCase {
                 user.getId(),
                 request.name().trim(),
                 clean(request.description()),
-                shared
+                shared && isAdmin(user)
         );
         if (updated == 0) throw new BusinessException(404, "problem list not found");
+        if (shared && !isAdmin(user)) repository.requestReview(listId);
         return get(user, listId);
     }
 
@@ -97,8 +143,7 @@ public class ProblemListService implements ProblemListUseCase {
     @Transactional
     public ProblemListItemView addItem(User currentUser, Long listId, ProblemListItemRequest request) {
         User user = requireUser(currentUser);
-        repository.lockList(listId);
-        requireOwner(listId, user);
+        prepareContentChange(listId, user);
         ResolvedProblem problem = resolveProblem(request);
         if (repository.itemLinkExists(listId, problem.link(), null)) {
             throw new BusinessException(409, "该题目已经在当前题单中");
@@ -200,9 +245,15 @@ public class ProblemListService implements ProblemListUseCase {
         return Boolean.TRUE.equals(request.shared());
     }
 
-    private ProblemListItemView requireItemEditor(Long listId, Long itemId, User user) {
+    // Every mutation runs under the same row lock as the review decision.
+    private void prepareContentChange(Long listId, User user) {
         repository.lockList(listId);
-        requireOwner(listId, user);
+        var list = requireOwner(listId, user);
+        if (list.shared() && !isAdmin(user)) repository.requestReview(listId);
+    }
+
+    private ProblemListItemView requireItemEditor(Long listId, Long itemId, User user) {
+        prepareContentChange(listId, user);
         return requireItem(listId, itemId);
     }
 

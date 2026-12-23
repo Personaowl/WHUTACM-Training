@@ -41,6 +41,18 @@ export async function resetUserPassword(userId) {
   return res.data;
 }
 
+export async function pendingProblemLists() {
+  return (await http.get("/api/admin/problem-lists/pending", { headers: authHeaders() })).data;
+}
+
+export async function previewProblemList(id) {
+  return (await http.get(`/api/admin/problem-lists/${id}/preview`, { headers: authHeaders() })).data;
+}
+
+export async function reviewProblemList(id, decision) {
+  return (await http.post(`/api/admin/problem-lists/${id}/review`, decision, { headers: authHeaders() })).data;
+}
+
 export async function regenerateDaily() {
   const res = await http.post(
     "/api/admin/daily-problem/regenerate",

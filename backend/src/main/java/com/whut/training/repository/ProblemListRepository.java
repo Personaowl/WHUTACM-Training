@@ -38,6 +38,7 @@ public class ProblemListRepository {
     private static final String SUMMARY = """
             SELECT l.id, l.owner_user_id, l.name, l.description, l.is_shared, l.community_key,
                    l.created_at, l.updated_at, u.username, u.display_name,
+                   l.review_status, l.review_note, l.review_version,
                    CASE WHEN l.is_shared = 1 AND l.community_key IS NULL AND u.role IN ('ADMIN','SUPER_ADMIN')
                         THEN 1 ELSE 0 END AS official,
                    f.list_id IS NOT NULL AS favorite,
@@ -55,6 +56,30 @@ public class ProblemListRepository {
                 ORDER BY official DESC, CASE WHEN l.community_key IS NULL THEN 0 ELSE 1 END,
                          l.updated_at DESC, l.id DESC
                 """, (rs, rowNum) -> mapSummary(rs, viewerUserId), viewerUserId, viewerUserId, viewerUserId);
+    }
+
+    public List<ProblemListSummary> findPending(Long adminId) {
+        return jdbcTemplate.query(SUMMARY + """
+                WHERE l.review_status = 'PENDING' AND l.is_shared = 0 AND l.community_key IS NULL
+                  AND EXISTS (SELECT 1 FROM problem_list_item i WHERE i.list_id = l.id)
+                ORDER BY l.updated_at, l.id
+                """, (rs, rowNum) -> mapSummary(rs, adminId), adminId, adminId);
+    }
+
+    public void requestReview(Long listId) {
+        jdbcTemplate.update("""
+                UPDATE problem_list SET is_shared = 0, review_status = 'PENDING', review_note = NULL,
+                       review_version = review_version + 1 WHERE id = ?
+                """, listId);
+    }
+
+    public int decide(Long listId, long version, boolean approved, String note) {
+        return jdbcTemplate.update("""
+                UPDATE problem_list SET is_shared = ?, review_status = ?, review_note = ?,
+                       review_version = review_version + 1, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND review_status = 'PENDING' AND review_version = ? AND is_shared = 0
+                  AND community_key IS NULL
+                """, approved, approved ? "APPROVED" : "REJECTED", note, listId, version);
     }
 
     public Optional<ProblemListSummary> findById(Long listId, Long viewerUserId) {
@@ -138,7 +163,8 @@ public class ProblemListRepository {
         return jdbcTemplate.update(
                 """
                 UPDATE problem_list
-                SET name = ?, description = ?, is_shared = ?, updated_at = CURRENT_TIMESTAMP
+                SET name = ?, description = ?, is_shared = ?, updated_at = CURRENT_TIMESTAMP,
+                    review_status = NULL, review_note = NULL, review_version = review_version + 1
                 WHERE id = ? AND owner_user_id = ?
                 """,
                 name,
@@ -278,7 +304,7 @@ public class ProblemListRepository {
 
     private void touch(Long listId) {
         jdbcTemplate.update(
-                "UPDATE problem_list SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                "UPDATE problem_list SET updated_at = CURRENT_TIMESTAMP, review_version = review_version + 1 WHERE id = ?",
                 listId
         );
     }
@@ -301,7 +327,10 @@ public class ProblemListRepository {
                 rs.getInt("problem_count"),
                 ownerUserId.equals(viewerUserId) && rs.getString("community_key") == null,
                 timestampText(rs.getTimestamp("created_at")),
-                timestampText(rs.getTimestamp("updated_at"))
+                timestampText(rs.getTimestamp("updated_at")),
+                rs.getString("review_status"),
+                ownerUserId.equals(viewerUserId) ? rs.getString("review_note") : null,
+                rs.getLong("review_version")
         );
     }
 

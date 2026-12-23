@@ -35,6 +35,68 @@ class SharedProblemListIntegrationTest {
         assertThatThrownBy(action::run).isInstanceOfSatisfying(BusinessException.class,
                 ex -> assertThat(ex.getCode()).isEqualTo(403));
     }
+    private void approve(User admin, Long id) {
+        var version = service.preview(admin, id).list().reviewVersion();
+        service.review(admin, id, new ProblemListReviewRequest(true, null, version));
+    }
+
+    @Test void approvalIsBoundToThePreviewAndAllContentChangesRequireReview() {
+        var admin = user("review-admin", UserRole.ADMIN);
+        var owner = user("review-owner", UserRole.USER);
+        var reader = user("review-reader", UserRole.USER);
+        var request = new ProblemListSaveRequest("DP", null, true);
+        var list = service.create(owner, request).list();
+        var id = list.id();
+        assertThat(list.shared()).isFalse();
+        assertThat(service.pending(admin)).noneMatch(row -> row.id().equals(id));
+        var a = service.addItem(owner, id, problem("a"));
+        forbidden(() -> service.pending(reader));
+        forbidden(() -> service.preview(owner, id));
+        forbidden(() -> service.get(reader, id));
+        assertThat(service.pending(admin)).extracting(ProblemListSummary::id).contains(id);
+        var version = service.preview(admin, id).list().reviewVersion();
+        var approve = new ProblemListReviewRequest(true, null, version);
+        forbidden(() -> service.review(reader, id, approve));
+        service.updateItem(owner, id, a.id(), problem("edited"));
+        assertThatThrownBy(() -> service.review(admin, id, approve)).isInstanceOf(BusinessException.class);
+        approve(admin, id);
+        assertThat(service.get(reader, id).list().shared()).isTrue();
+        assertThatThrownBy(() -> service.review(admin, id, approve)).isInstanceOf(BusinessException.class);
+        var b = service.addItem(owner, id, problem("b"));
+        forbidden(() -> service.get(reader, id));
+        approve(admin, id);
+        service.deleteItem(owner, id, b.id());
+        forbidden(() -> service.get(reader, id));
+        approve(admin, id);
+        service.updateItem(owner, id, a.id(), problem("changed"));
+        forbidden(() -> service.get(reader, id));
+        approve(admin, id);
+        service.update(owner, id, new ProblemListSaveRequest("修改后", "新说明", true));
+        forbidden(() -> service.get(reader, id));
+    }
+
+    @Test void rejectionIsPrivateAndWithdrawalInvalidatesReview() {
+        var admin = user("reject-admin", UserRole.SUPER_ADMIN);
+        var owner = user("reject-owner", UserRole.USER);
+        var reader = user("reject-reader", UserRole.USER);
+        var request = new ProblemListSaveRequest("图论", null, true);
+        var id = service.create(owner, request).list().id();
+        service.addItem(owner, id, problem("a"));
+        long version = service.preview(admin, id).list().reviewVersion();
+        assertThatThrownBy(() -> service.review(admin, id, new ProblemListReviewRequest(false, "  ", version)))
+                .isInstanceOf(BusinessException.class);
+        service.review(admin, id, new ProblemListReviewRequest(false, "请补充说明", version));
+        assertThat(service.get(owner, id).list().reviewNote()).isEqualTo("请补充说明");
+        forbidden(() -> service.get(reader, id));
+        service.update(owner, id, request);
+        assertThat(service.preview(admin, id).list().reviewNote()).isNull();
+        service.update(owner, id, new ProblemListSaveRequest("图论", null, false));
+        assertThatThrownBy(() -> service.preview(admin, id)).isInstanceOf(BusinessException.class);
+        service.update(owner, id, request);
+        approve(admin, id);
+        assertThat(service.get(reader, id).list().reviewNote()).isNull();
+    }
+
     @Test void ownersCanPublishAndWithdrawWithoutLeakingSavedListsOrProgress() {
         User author = user("author", UserRole.USER);
         User viewer = user("viewer", UserRole.USER);
@@ -43,6 +105,7 @@ class SharedProblemListIntegrationTest {
         forbidden(() -> service.setFavorite(viewer, id, true));
         forbidden(() -> service.setCompleted(viewer, id, item.id(), true));
         service.update(author, id, new ProblemListSaveRequest("DP", null, true));
+        approve(user("publish-admin", UserRole.ADMIN), id);
         for (int i = 0; i < 2; i++) {
             service.setFavorite(viewer, id, true);
             service.setCompleted(viewer, id, item.id(), true);
@@ -75,6 +138,7 @@ class SharedProblemListIntegrationTest {
         service.setCompleted(owner, id, item.id(), true);
         service.setCompleted(owner, id, item.id(), false);
         assertThat(service.get(owner, id).list().completedCount()).isZero();
+        approve(user("favorite-admin", UserRole.ADMIN), id);
         service.setFavorite(owner, id, true);
         service.setFavorite(owner, id, false);
         assertThat(service.get(owner, id).list().favorite()).isFalse();
@@ -92,6 +156,16 @@ class SharedProblemListIntegrationTest {
                 .content("{\"title\":\"API题目\",\"link\":\"https://example.com/http\",\"addedBy\":999999}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.addedBy").value(author.getId()));
         var itemId = service.get(author, id).problems().get(0).id();
+        var admin = user("api-list-admin", UserRole.ADMIN);
+        sessions.save(new AuthTokenSessionRepository.AuthTokenSession(admin.getId(),
+                "review-access", "review-refresh", now + 3600, now + 7200, now));
+        mvc.perform(get("/api/admin/problem-lists/pending").header("Authorization", "Bearer review-access"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].reviewStatus").value("PENDING"));
+        mvc.perform(post("/api/admin/problem-lists/" + id + "/review")
+                .header("Authorization", "Bearer review-access").contentType("application/json")
+                .content("{\"approve\":true,\"version\":" + service.preview(admin, id).list().reviewVersion() + "}"))
+                .andExpect(status().isOk());
+        assertThat(service.get(admin, id).list().shared()).isTrue();
         mvc.perform(put("/api/problem-lists/" + id + "/items/" + itemId + "/completion?completed=true")
                 .header("Authorization", "Bearer shared-api-access")).andExpect(status().isOk());
         mvc.perform(put("/api/problem-lists/" + id + "/favorite?favorite=true")

@@ -11,7 +11,8 @@ import {
   updateProblemList,
   updateProblemListItem,
 } from "../api/problemList.js";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { canAddProblem, filterProblemLists, visibleProblemLists } from "../utils/problemListPermissions.js";
 
 const EMPTY_LIST_FORM = { name: "", description: "", shared: false };
@@ -26,6 +27,8 @@ const EMPTY_PROBLEM_FORM = {
 
 // Keeps requests and editor state scoped to the current personal/shared workspace.
 export default function useProblemLists(sharedOnly = false) {
+  const navigate = useNavigate();
+  const { isAdmin } = useAuth();
   const [lists, setLists] = useState([]);
   const [params] = useSearchParams();
   const linkedId = Number(params.get("list")) || null;
@@ -53,7 +56,12 @@ export default function useProblemLists(sharedOnly = false) {
     const scope = scopeToken.current;
     const response = await listProblemLists();
     if (scope !== scopeToken.current) return null;
-    const data = visibleProblemLists(requireData(response), sharedOnly);
+    const visible = requireData(response);
+    if (sharedOnly && visible.some(row => row.id === preferredId && row.owner && !row.shared)) {
+      navigate(`/problem-lists?list=${preferredId}`);
+      return null;
+    }
+    const data = visibleProblemLists(visible, sharedOnly);
     setLists(data || []);
     const candidate = preferredId ?? selectedId;
     const nextId = data.some((item) => item.id === candidate)
@@ -153,18 +161,18 @@ export default function useProblemLists(sharedOnly = false) {
 
   function openCreateList() {
     setEditingList(null);
-    setListForm({ ...EMPTY_LIST_FORM, shared: sharedOnly });
+    setListForm({ ...EMPTY_LIST_FORM, shared: sharedOnly && isAdmin });
     setError("");
     setListDialogOpen(true);
   }
 
-  function openEditList() {
+  function openEditList(publish) {
     if (!detail?.list?.owner) return;
     setEditingList(detail.list);
     setListForm({
       name: detail.list.name || "",
       description: detail.list.description || "",
-      shared: Boolean(detail.list.shared),
+      shared: !isAdmin && !detail.list.problemCount ? false : publish ?? (detail.list.shared || detail.list.reviewStatus === "PENDING"),
     });
     setError("");
     setListDialogOpen(true);
@@ -283,7 +291,7 @@ export default function useProblemLists(sharedOnly = false) {
     openAddProblem, openEditProblem, removeProblem,
     listEditor: {
       open: listDialogOpen, onOpenChange: open => !saving && setListDialogOpen(open),
-      editing: Boolean(editingList), form: listForm, setForm: setListForm, sharedOnly,
+      editing: Boolean(editingList), hasItems: editingList?.problemCount > 0, form: listForm, setForm: setListForm, sharedOnly,
       saving, error, onSubmit: submitList,
     },
     problemEditor: {

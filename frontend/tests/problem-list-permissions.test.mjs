@@ -23,3 +23,15 @@ test("search filters author and title without confusing favorites, official and 
   assert.deepEqual(filterProblemLists(lists, "dp", "official"), [official]);
   assert.deepEqual(filterProblemLists(lists, "老师", "all"), [official]);
 });
+
+test("personal review filter separates submitted and returned lists from drafts and published lists", () => {
+  const pending = { reviewStatus: "PENDING", problemCount: 2 };
+  const rejected = { reviewStatus: "REJECTED", problemCount: 1 };
+  const empty = { reviewStatus: "PENDING", problemCount: 0 };
+  const approved = { shared: true, reviewStatus: "APPROVED" };
+  const draft = { shared: false, reviewStatus: null };
+  const lists = [pending, rejected, empty, approved, draft];
+  assert.deepEqual(filterProblemLists(lists, "", "review"), [pending, rejected, empty]);
+  assert.deepEqual(filterProblemLists(lists, "", "private"), [draft]);
+  assert.deepEqual(filterProblemLists(lists, "", "published"), [approved]);
+});

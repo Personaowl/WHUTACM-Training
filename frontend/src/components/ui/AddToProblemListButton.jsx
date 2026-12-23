@@ -21,6 +21,7 @@ export default function AddToProblemListButton({ problem, compact = false, class
   const [saved, setSaved] = useState(false);
 
   const normalizedProblem = useMemo(() => normalizeProblem(problem), [problem]);
+  const selectedList = lists.find(item => String(item.id) === String(selectedId));
 
   useEffect(() => {
     if (!open) return undefined;
@@ -178,6 +179,14 @@ export default function AddToProblemListButton({ problem, compact = false, class
                 </Field>
               )}
 
+              {!createNew && selectedList?.shared && !selectedList.official && (
+                <p role="status" className="rounded-lg bg-tone-blue p-3 text-sm text-ink-blue">
+                  加入后题单将暂时下架，重新审核通过后公开。
+                </p>
+              )}
+              {!createNew && selectedList?.reviewStatus === "PENDING" && !selectedList.problemCount && (
+                <p role="status" className="rounded-lg bg-tone-blue p-3 text-sm text-ink-blue">加入后题单会自动恢复审核。</p>
+              )}
               <Field label="备注（可选）">
                 <textarea
                   rows={3}

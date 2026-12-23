@@ -16,6 +16,9 @@ public record ProblemListSummary(
         int problemCount,
         boolean owner,
         String createdAt,
-        String updatedAt
+        String updatedAt,
+        String reviewStatus,
+        String reviewNote,
+        long reviewVersion
 ) {
 }
