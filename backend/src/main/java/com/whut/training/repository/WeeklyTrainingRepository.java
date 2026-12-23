@@ -43,6 +43,7 @@ public class WeeklyTrainingRepository {
                     OR EXISTS (SELECT 1 FROM atcoder_requirement_member r
                         JOIN atcoder_contest c ON c.contest_id = r.contest_id
                         WHERE r.user_id = u.id AND r.required = 1
+                          AND c.member_snapshot_frozen = 1
                           AND c.start_time_seconds >= ? AND c.start_time_seconds < ?))
                 """ + filter + " ORDER BY u.username", (rs, row) -> new Roster(rs.getLong("id"),
                 rs.getString("username"), rs.getString("display_name"), rs.getString("real_name"),
@@ -76,14 +77,15 @@ public class WeeklyTrainingRepository {
                 rs.getBoolean("makeup"), rs.getInt("makeup_count")), args);
     }
 
-    public List<ContestRow> findContests(long start, long end) {
+    public List<ContestRow> findContests(long start, long end, long enabledSince) {
         return jdbc.query("""
                 SELECT contest_id, name, contest_url, start_time_seconds, end_time_seconds,
                        member_snapshot_frozen FROM atcoder_contest
-                WHERE start_time_seconds >= ? AND start_time_seconds < ? ORDER BY start_time_seconds
+                WHERE start_time_seconds >= ? AND start_time_seconds < ?
+                  AND (member_snapshot_frozen = 1 OR start_time_seconds >= ?) ORDER BY start_time_seconds
                 """, (rs, row) -> new ContestRow(rs.getString("contest_id"), rs.getString("name"),
                 rs.getString("contest_url"), rs.getLong("start_time_seconds"), rs.getLong("end_time_seconds"),
-                rs.getInt("member_snapshot_frozen") == 1), start, end);
+                rs.getInt("member_snapshot_frozen") == 1), start, end, enabledSince);
     }
 
     public List<ParticipationRow> findParticipation(long start, long end, Long userId) {

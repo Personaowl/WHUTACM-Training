@@ -31,8 +31,11 @@ public class AtCoderTrackingRepository {
                 .stream().findFirst();
     }
 
-    public List<ContestRow> findRecentContests(int limit) {
-        return jdbcTemplate.query("SELECT * FROM atcoder_contest ORDER BY start_time_seconds DESC LIMIT ?", contestMapper(), limit);
+    public List<ContestRow> findRecentContests(int limit, long enabledSince) {
+        return jdbcTemplate.query("""
+                SELECT * FROM atcoder_contest WHERE member_snapshot_frozen = 1 OR start_time_seconds >= ?
+                ORDER BY start_time_seconds DESC LIMIT ?
+                """, contestMapper(), enabledSince, limit);
     }
 
     public List<ContestRow> findSyncCandidates(long earliestStartSeconds) {
@@ -112,17 +115,27 @@ public class AtCoderTrackingRepository {
     }
 
     public AtCoderAbcDashboard.TrackingSetting getSetting() {
-        return jdbcTemplate.query("SELECT minimum_ac_count, grace_hours FROM atcoder_tracking_setting WHERE id = 1",
-                (rs, rowNum) -> new AtCoderAbcDashboard.TrackingSetting(
-                        rs.getInt("minimum_ac_count"), rs.getInt("grace_hours")))
-                .stream().findFirst().orElse(new AtCoderAbcDashboard.TrackingSetting(1, 24));
+        return readSetting(false);
     }
 
-    public void updateSetting(int minimumAcCount, int graceHours, Long updatedBy) {
+    private AtCoderAbcDashboard.TrackingSetting readSetting(boolean lock) {
+        return jdbcTemplate.query("SELECT minimum_ac_count, grace_hours, enabled_since_seconds FROM atcoder_tracking_setting WHERE id = 1"
+                        + (lock ? " FOR UPDATE" : ""),
+                (rs, rowNum) -> new AtCoderAbcDashboard.TrackingSetting(
+                        rs.getInt("minimum_ac_count"), rs.getInt("grace_hours"), rs.getObject("enabled_since_seconds", Long.class)))
+                .stream().findFirst().orElse(new AtCoderAbcDashboard.TrackingSetting(1, 24, null));
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void updateSetting(int minimumAcCount, int graceHours, Boolean enabled, long now, Long updatedBy) {
+        var previous = readSetting(true);
+        boolean active = enabled != null ? enabled : previous.enabled();
+        Long since = active ? (previous.enabled() ? previous.enabledSinceSeconds() : now) : null;
         jdbcTemplate.update("""
-                UPDATE atcoder_tracking_setting SET minimum_ac_count = ?, grace_hours = ?,
+                UPDATE atcoder_tracking_setting SET minimum_ac_count = ?, grace_hours = ?, enabled_since_seconds = ?,
                     updated_at = ?, updated_by = ? WHERE id = 1
-                """, minimumAcCount, graceHours, OffsetDateTime.now().toString(), updatedBy);
+                """, minimumAcCount, graceHours, since, OffsetDateTime.now().toString(), updatedBy);
+        if (!active || minimumAcCount == previous.minimumAcCount()) return;
         jdbcTemplate.update("""
                 UPDATE atcoder_participation
                 SET compliance_status = CASE
@@ -157,6 +170,8 @@ public class AtCoderTrackingRepository {
                 INNER JOIN users u ON u.id = r.user_id
                 LEFT JOIN atcoder_participation p ON p.contest_id = r.contest_id AND p.user_id = r.user_id
                 WHERE r.required = 1
+                  AND (c.member_snapshot_frozen = 1 OR c.start_time_seconds >=
+                       (SELECT enabled_since_seconds FROM atcoder_tracking_setting WHERE id = 1))
                 """ + filter + " ORDER BY c.start_time_seconds DESC, u.username ASC";
         Object[] args = startTimeSeconds == null ? new Object[0] : new Object[]{startTimeSeconds};
         return jdbcTemplate.query(sql, (rs, rowNum) -> new AtCoderExportRow(

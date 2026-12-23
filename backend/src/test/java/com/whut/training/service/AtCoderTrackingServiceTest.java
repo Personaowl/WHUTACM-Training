@@ -49,7 +49,29 @@ class AtCoderTrackingServiceTest {
         when(repository.findContest("abc460")).thenReturn(java.util.Optional.of(contest));
         when(repository.findSyncCandidates(anyLong())).thenReturn(List.of(contest));
         when(repository.findRequirements("abc460")).thenReturn(List.of(member));
-        when(repository.getSetting()).thenReturn(new AtCoderAbcDashboard.TrackingSetting(1, 24));
+        when(repository.getSetting()).thenReturn(new AtCoderAbcDashboard.TrackingSetting(1, 24, 0L));
+    }
+
+    @Test
+    void pauseBlocksDiscoverySnapshotsAndManualAndScheduledSync() {
+        when(repository.getSetting()).thenReturn(new AtCoderAbcDashboard.TrackingSetting(1, 24, null));
+        service.scheduledSynchronization();
+        service.synchronize(true);
+        var dashboard = service.refreshAndGet("abc460");
+        org.assertj.core.api.Assertions.assertThat(dashboard.setting().enabled()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(service.getDashboard(null).members()).isEmpty();
+        org.mockito.Mockito.verifyNoInteractions(contestService, apiService);
+        verify(repository, org.mockito.Mockito.never()).findSyncCandidates(anyLong());
+    }
+
+    @Test
+    void resumeDoesNotDiscoverContestsThatStartedDuringPause() {
+        when(repository.getSetting()).thenReturn(new AtCoderAbcDashboard.TrackingSetting(1, 24, 19_000L));
+        when(repository.findSyncCandidates(19_000L)).thenReturn(List.of());
+        service.synchronize(false);
+        verify(repository).findSyncCandidates(19_000L);
+        verify(repository, org.mockito.Mockito.never()).findContest("abc460");
+        org.mockito.Mockito.verifyNoInteractions(apiService);
     }
 
     @Test

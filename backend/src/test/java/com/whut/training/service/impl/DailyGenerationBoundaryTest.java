@@ -30,7 +30,7 @@ class DailyGenerationBoundaryTest {
     private final DailyProblemSlot midSlot = slot(3L, "mid", 1900);
     private final DailyProblemServiceImpl service = new DailyProblemServiceImpl(daily, catalog, pool,
             mock(CodeforcesApiService.class), time, mock(DailyCheckInRecorder.class),
-            1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 3500);
+            1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
     private DailyProblemSlot slot(Long id, String slot, int rating) {
         return new DailyProblemSlot(id, today, slot, "123-" + id, 123, "B", slot, rating,
                 "dp", "https://codeforces.com/problemset/problem/123/B", false);
@@ -76,7 +76,7 @@ class DailyGenerationBoundaryTest {
             order.verify(catalog).findDailySlotCandidateByRating(range[0], range[1], today, today.minusDays(90));
             order.verify(catalog).findDailySlotCandidateByRating(range[0], range[1], today, null);
         }
-        for (int[] range : new int[][]{{2000, 3500}}) {
+        for (int[] range : new int[][]{{2000, 2500}}) {
             order.verify(catalog).findDailySlotCandidate(range[0], range[1], today, today.minusDays(90));
             order.verify(catalog).findDailySlotCandidate(range[0], range[1], today, null);
         }
@@ -104,10 +104,10 @@ class DailyGenerationBoundaryTest {
     }
 
     @Test void hardRedrawKeepsProblemUniformSelection() {
-        when(catalog.findDailySlotCandidate(2000, 3500, today, today.minusDays(90))).thenReturn(Optional.of(hard));
+        when(catalog.findDailySlotCandidate(2000, 2500, today, today.minusDays(90))).thenReturn(Optional.of(hard));
         when(daily.replaceDailySlot(today, "hard", hard, "admin-redraw")).thenReturn(hardSlot);
         service.adminRedrawSlot(new User(7L, "admin", null, "hash", UserRole.ADMIN), today, "hard", true);
-        verify(catalog).findDailySlotCandidate(2000, 3500, today, today.minusDays(90));
+        verify(catalog).findDailySlotCandidate(2000, 2500, today, today.minusDays(90));
         verifyNoMoreInteractions(catalog);
     }
 }

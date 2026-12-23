@@ -98,6 +98,11 @@ export async function exportTrainingDashboard(payload, week) {
   return { blob: res.data, filename };
 }
 
+export async function getAtCoderTrackingSetting() {
+  const res = await http.get("/api/admin/atcoder-abc/setting", { headers: authHeaders() });
+  return res.data;
+}
+
 export async function getAtCoderAbcDashboard(contestId) {
   const res = await http.get("/api/admin/atcoder-abc", {
     headers: authHeaders(),

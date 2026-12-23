@@ -4,7 +4,6 @@ import com.whut.training.common.TimeProvider;
 import com.whut.training.domain.dto.CheckInResultResponse;
 import com.whut.training.domain.dto.DailyCheckInJobResponse;
 import com.whut.training.domain.dto.DailyMakeupRequest;
-import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.entity.User;
 import com.whut.training.exception.BusinessException;
 import org.slf4j.Logger;
@@ -48,7 +47,6 @@ public class DailyCheckInJobService {
     }
 
     public DailyCheckInJobResponse submitMakeup(User user, DailyMakeupRequest request) {
-        if (user.getMemberType() != MemberType.ACTIVE_TEAM) throw new BusinessException(403, "仅现役队员可补交");
         return enqueue(user, request.submissionId(), request.date(), request.problemKey());
     }
 

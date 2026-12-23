@@ -54,8 +54,8 @@ public class TrainingWorkbookWriter {
                     "周积分", "ABC 状态", "自动判定", "人工调整", "最终状态", "说明审核", "补交题数"});
             Sheet days = weekTable(book, styles, report, "逐日考勤", new String[]{
                     "账号", "姓名", "日期", "状态", "Easy", "Mid", "Hard", "当日积分", "补交题数"});
-            Sheet races = weekTable(book, styles, report, "ABC 场次", new String[]{
-                    "账号", "姓名", "场次", "比赛名称", "开赛时间（北京）", "状态", "赛时 AC", "最近检查"});
+            Sheet races = report.abcEnabled() ? weekTable(book, styles, report, "ABC 场次", new String[]{
+                    "账号", "姓名", "场次", "比赛名称", "开赛时间（北京）", "状态", "赛时 AC", "最近检查"}) : null;
             int i = 4, d = 4, c = 4;
             for (var member : report.members()) {
                 Row row = summary.createRow(i++);
@@ -93,7 +93,7 @@ public class TrainingWorkbookWriter {
                 numberCell(row, 7, member.dailyCompletedDays(), styles.integer);
                 numberCell(row, 8, missing, styles.integer);
                 numberCell(row, 9, score, styles.integer);
-                textCell(row, 10, atCoderStatusLabel(member.contestStatus()), base);
+                textCell(row, 10, report.abcEnabled() ? atCoderStatusLabel(member.contestStatus()) : "统计已关闭", base);
                 textCell(row, 11, weekLabel(member.automaticStatus()), base);
                 textCell(row, 12, weekLabel(member.manualStatus()), base);
                 textCell(row, 13, weekLabel(member.effectiveStatus()), base);
@@ -104,6 +104,7 @@ public class TrainingWorkbookWriter {
                     default -> "未提交";
                 }, base);
                 numberCell(row, 15, makeupProblems, styles.integer);
+                if (races == null) continue;
                 for (var race : member.contests()) {
                     Row contest = races.createRow(c++);
                     textCell(contest, 0, member.username(), base);
@@ -120,7 +121,7 @@ public class TrainingWorkbookWriter {
             }
             finishTable(summary, 3, i - 1, 16, new int[]{28,20,14,22,18,13,13,13,18,12,18,14,14,14,14,14});
             finishTable(days, 3, d - 1, 9, new int[]{28,14,16,18,12,12,12,14,14});
-            finishTable(races, 3, c - 1, 8, new int[]{28,14,16,40,24,18,12,30});
+            if (races != null) finishTable(races, 3, c - 1, 8, new int[]{28,14,16,40,24,18,12,30});
             book.write(out);
             return out.toByteArray();
         } catch (IOException ex) {

@@ -42,6 +42,7 @@ class TrainingExportContractTest {
         return member;
     }
     private void fixture() {
+        when(atcoder.getSetting()).thenReturn(new com.whut.training.domain.dto.AtCoderAbcDashboard.TrackingSetting(1, 24, 0L));
         when(time.today()).thenReturn(today);
         when(users.findByMemberType(MemberType.ACTIVE_TEAM)).thenReturn(List.of(member(7L, "owl"), member(8L, null)));
         when(daily.findActiveTeamDailyExport(nullable(LocalDate.class))).thenReturn(List.of(
@@ -131,6 +132,13 @@ class TrainingExportContractTest {
             assertThat(row.getCell(9).getCellType()).isEqualTo(CellType.BLANK);
             assertThat(book.getSheetAt(0).getRow(1).getCell(0).getStringCellValue()).contains("全部历史数据");
         }
+    }
+
+    @Test void pausedAbcRejectsStaleExportSelectionsBeforeLoadingData() {
+        when(atcoder.getSetting()).thenReturn(new com.whut.training.domain.dto.AtCoderAbcDashboard.TrackingSetting(1, 24, null));
+        assertThatThrownBy(() -> service.export(new TrainingExportRequest("WEEK", true, false, true)))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(409));
+        verifyNoInteractions(users, daily, contests, profiles, time);
     }
 
     @Test void invalidSelectionDoesNotReadTimeRepositoriesOrExternalProfiles() {

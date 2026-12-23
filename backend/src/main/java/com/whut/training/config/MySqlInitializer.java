@@ -440,6 +440,7 @@ public class MySqlInitializer implements DatabaseInitializer {
                 CREATE TABLE IF NOT EXISTS atcoder_tracking_setting (
                     id INT PRIMARY KEY,
                     minimum_ac_count INT NOT NULL DEFAULT 1,
+                    enabled_since_seconds BIGINT NULL,
                     grace_hours INT NOT NULL DEFAULT 24,
                     updated_at VARCHAR(64) NOT NULL,
                     updated_by BIGINT
@@ -450,6 +451,8 @@ public class MySqlInitializer implements DatabaseInitializer {
                 SELECT 1, 1, 24, ? WHERE NOT EXISTS (SELECT 1 FROM atcoder_tracking_setting WHERE id = 1)
                 """, java.time.OffsetDateTime.now().toString());
 
+        ensureColumn("atcoder_tracking_setting", "enabled_since_seconds",
+                "ALTER TABLE atcoder_tracking_setting ADD COLUMN enabled_since_seconds BIGINT NULL");
         ensureColumn("user_daily_slot_status", "is_makeup",
                 "ALTER TABLE user_daily_slot_status ADD COLUMN is_makeup TINYINT NOT NULL DEFAULT 0");
         ensureColumn("platform_statistics_snapshot", "display_name",

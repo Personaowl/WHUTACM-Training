@@ -96,8 +96,8 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 | 方法与路径 | 参数 / 返回 |
 | --- | --- |
-| GET /api/daily-problem/today | data 为 problems、checkedIn、score、today、makeupEnabled；today 是服务端日期，makeupEnabled 表示现役队员可补交历史漏打卡 |
-| POST /api/daily-problem/makeup | 现役队员；JSON：date（YYYY-MM-DD）、problemKey、submissionId；返回异步任务，复用下方轮询接口 |
+| GET /api/daily-problem/today | data 为 problems、checkedIn、score、today、makeupEnabled；today 是服务端日期，makeupEnabled 对所有登录用户为 true |
+| POST /api/daily-problem/makeup | 所有登录用户，需绑定 CF；JSON：date（YYYY-MM-DD）、problemKey、submissionId；返回异步任务，复用下方轮询接口 |
 | POST /api/daily-problem/check-in | JSON：正整数 submissionId；**返回异步任务**而非直接返回最终校验结果 |
 | GET /api/daily-problem/check-in/{jobId} | 查询自己的任务；别人任务 403，不存在/已清理任务 404 |
 | GET /api/daily-problem/history | days 默认且最多 30，非正数也取 30；包含今天的近 30 天，不展开重抽旧题为额外题位；仅限制查询，不删除旧记录 |
@@ -190,12 +190,15 @@ ICPC 榜单使用原始 rank、points（通过数）、penalty、problemPoints �
 | GET /api/admin/training-dashboard/weekly-export?week=YYYY-MM-DD | 管理员；按周训练名册与判定导出自然周汇总、逐日考勤、ABC 场次，不含私人说明正文 |
 | GET /api/admin/atcoder-abc | 管理员；可选 contestId |
 | POST /api/admin/atcoder-abc/refresh | 管理员；可选 contestId，刷新跟踪数据 |
-| PATCH /api/admin/atcoder-abc/setting | 管理员；JSON：minimumAcCount（0～8）、graceHours（1～168），可选 query contestId |
+| GET /api/admin/atcoder-abc/setting | 管理员；仅查询配置，不触发比赛发现。enabled 默认 false，enabledSinceSeconds 为最近开启时间，关闭时为 null |
+| PATCH /api/admin/atcoder-abc/setting | 管理员；JSON：minimumAcCount（0～8）、graceHours（1～168）、可选 enabled（省略保留原开关），可选 query contestId |
 | PATCH /api/admin/atcoder-abc/{contestId}/members/{userId}/exemption | 管理员；JSON：exempted、reason（最多 500） |
 
 redraw 的 confirm 当前不改变补记行为，不代表确认后重算历史积分。更换任一档位请使用对应 redraw；没有可用候选题时返回 503，保留原题。
 
 导出 JSON 字段为 `range, includeDaily, includeCodeforcesContests, includeAtCoderContests`，至少选择一种。range 为 WEEK / MONTH / ALL，空或未知值按 WEEK；WEEK 指含今天最近 7 天、MONTH 指含今天最近 30 天，**不是自然周/月**。CF Rated 数据来自同步记录，ABC 来自已跟踪场次；导出不包含自主练习、私人情况说明或人工周状态。成功响应 Content-Type 为 XLSX，文件名见 Content-Disposition。
+
+关闭 ABC 统计时，ABC 看板返回设置和空列表，不执行同步；组合导出请求含 ABC 时返回 409。所选周导出保留状态列并标注“统计已关闭”，不生成 ABC 场次表。
 
 ## 8. 周训练与情况说明
 
@@ -206,9 +209,9 @@ redraw 的 confirm 当前不改变补记行为，不代表确认后重算历史�
 | GET /api/admin/weekly-training | 管理员；可选 query week |
 | POST /api/admin/weekly-training/{userId}/review | 管理员；必填 query week；JSON：action、status、note、version |
 
-week 归一到上海时区该周周一，不能选未来周。返回 WeeklyTrainingReport：weekStart、weekEnd（周日）、today、members。成员包含每日完成、比赛结果、automaticStatus、manualStatus、effectiveStatus、explanation、version 和最近 20 条 history。
+week 归一到上海时区该周周一，不能选未来周。返回 WeeklyTrainingReport：weekStart、weekEnd（周日）、today、abcEnabled、members。成员包含每日完成、比赛结果、automaticStatus、manualStatus、effectiveStatus、explanation、version 和最近 20 条 history。关闭时 contestStatus 为 null，contests 为空列表。
 
-- 自动状态：COMPLETED / IN_PROGRESS / PENDING / INCOMPLETE；manualStatus 为 AUTO / COMPLETED / EXEMPT / INCOMPLETE。
+- 自动状态仅看每日题完成天数（含补交）：满 7 天 COMPLETED，否则本周 IN_PROGRESS、历史周 INCOMPLETE；manualStatus 为 AUTO / COMPLETED / EXEMPT / INCOMPLETE。
 - 说明审核状态：NONE / PENDING / APPROVED / REJECTED。
 - action 为 APPROVE / REJECT / ADJUST；note 必填 1～2000 字。APPROVE、ADJUST 需提供有效 status，AUTO 表示恢复自动判定。
 - APPROVE / REJECT 只处理待审核说明；有待审核说明时不能直接 ADJUST。过期 version 或重复处理返回 409，先刷新再操作。

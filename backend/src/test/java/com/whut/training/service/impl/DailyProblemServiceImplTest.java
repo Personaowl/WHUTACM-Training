@@ -63,7 +63,7 @@ class DailyProblemServiceImplTest {
                 1500,
                 1900,
                 2000,
-                3500
+                2500
         );
 
         try {
@@ -108,8 +108,9 @@ class DailyProblemServiceImplTest {
                 repository, catalogRepository, new ProblemPoolService(catalogRepository, codeforcesApiService, true),
                 codeforcesApiService, timeProvider,
                 new com.whut.training.service.DailyCheckInRecorder(repository, userRepository),
-                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 3500
+                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500
         );
+        assertTrue(service.getToday(user).makeupEnabled());
         var result = service.checkIn(user, 999L);
 
         assertEquals("MID", result.type());
@@ -163,7 +164,7 @@ class DailyProblemServiceImplTest {
                 repository, catalogRepository, new ProblemPoolService(catalogRepository, codeforcesApiService, true),
                 codeforcesApiService, timeProvider,
                 new com.whut.training.service.DailyCheckInRecorder(repository, userRepository),
-                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 3500
+                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500
         );
 
         var easyResult = service.checkIn(user, 101L);

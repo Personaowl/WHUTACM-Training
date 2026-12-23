@@ -101,7 +101,6 @@ export default function AdminWeeklyRecordsPage() {
                   <option value="COMPLETED">已达标</option>
                   <option value="EXEMPT">已豁免</option>
                   <option value="INCOMPLETE">未达标</option>
-                  <option value="PENDING">待确认</option>
                   <option value="IN_PROGRESS">进行中</option>
                 </select>
               </div>
@@ -113,7 +112,7 @@ export default function AdminWeeklyRecordsPage() {
                         {[
                           "成员",
                           "每日一题",
-                          "每周一赛",
+                          ...(report.abcEnabled ? ["ABC（参考）"] : []),
                           "周状态",
                           "情况说明",
                           "操作",
@@ -167,9 +166,9 @@ export default function AdminWeeklyRecordsPage() {
                               <small className="block text-ink-blue">含补交 {member.days.reduce((sum, day) => sum + day.makeupCount, 0)} 题</small>
                             )}
                           </td>
-                          <td className="px-4 py-4">
+                          {report.abcEnabled && <td className="px-4 py-4">
                             <TrainingStatus status={member.contestStatus} />
-                          </td>
+                          </td>}
                           <td className="px-4 py-4">
                             <TrainingStatus status={member.effectiveStatus} />
                             {member.manualStatus !== "AUTO" && (

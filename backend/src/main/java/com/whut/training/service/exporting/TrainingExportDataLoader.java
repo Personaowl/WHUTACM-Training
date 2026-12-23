@@ -51,6 +51,9 @@ public class TrainingExportDataLoader {
             throw new BusinessException(400, "at least one export data type is required");
         }
 
+        if (request.includeAtCoderContests() && !atCoderTrackingRepository.getSetting().enabled()) {
+            throw new BusinessException(409, "ABC 统计已关闭，请取消勾选 AtCoder ABC 后重新导出");
+        }
         LocalDate today = timeProvider.today();
         LocalDate startDate = switch (request.exportRange()) {
             case WEEK -> today.minusDays(6);

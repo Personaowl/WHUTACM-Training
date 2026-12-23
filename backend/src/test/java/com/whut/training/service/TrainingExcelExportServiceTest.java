@@ -62,6 +62,7 @@ class TrainingExcelExportServiceTest {
                         "https://codeforces.com/contest/2048"
                 )
         ));
+        when(atCoderRepository.getSetting()).thenReturn(new com.whut.training.domain.dto.AtCoderAbcDashboard.TrackingSetting(1, 24, 0L));
         when(atCoderRepository.findExportRows(startDate.atStartOfDay(
                 java.time.ZoneId.of("Asia/Shanghai")).toEpochSecond())).thenReturn(List.of(
                 new AtCoderTrackingRepository.AtCoderExportRow(

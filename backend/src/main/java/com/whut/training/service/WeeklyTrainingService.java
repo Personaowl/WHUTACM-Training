@@ -7,6 +7,7 @@ import com.whut.training.domain.enums.MemberType;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.WeeklyTrainingRepository;
+import com.whut.training.repository.AtCoderTrackingRepository;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,10 +28,12 @@ public class WeeklyTrainingService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> MANUAL_STATUSES = Set.of("AUTO", "COMPLETED", "EXEMPT", "INCOMPLETE");
     private final WeeklyTrainingRepository repository;
+    private final AtCoderTrackingRepository tracking;
     private final TimeProvider time;
 
-    public WeeklyTrainingService(WeeklyTrainingRepository repository, TimeProvider time) {
+    public WeeklyTrainingService(WeeklyTrainingRepository repository, TimeProvider time, AtCoderTrackingRepository tracking) {
         this.repository = repository;
+        this.tracking = tracking;
         this.time = time;
     }
 
@@ -110,8 +113,11 @@ public class WeeklyTrainingService {
         var roster = repository.findRoster(week, start, end, userId);
         var daily = repository.findDaily(week, userId).stream().collect(Collectors.groupingBy(
                 WeeklyTrainingRepository.DailyRow::userId, Collectors.toMap(WeeklyTrainingRepository.DailyRow::date, Function.identity())));
-        var contests = repository.findContests(start, end);
-        var participation = repository.findParticipation(start, end, userId).stream().collect(Collectors.groupingBy(
+        var setting = tracking.getSetting();
+        var contests = setting.enabled() ? repository.findContests(start, end, setting.enabledSinceSeconds())
+                : List.<WeeklyTrainingRepository.ContestRow>of();
+        var participation = contests.isEmpty() ? Map.<Long, Map<String, WeeklyTrainingRepository.ParticipationRow>>of()
+                : repository.findParticipation(start, end, userId).stream().collect(Collectors.groupingBy(
                 WeeklyTrainingRepository.ParticipationRow::userId,
                 Collectors.toMap(WeeklyTrainingRepository.ParticipationRow::contestId, Function.identity())));
         var records = repository.findRecords(week, userId).stream().collect(Collectors.toMap(
@@ -145,9 +151,9 @@ public class WeeklyTrainingService {
                 races.add(new WeeklyTrainingReport.Contest(contest.id(), contest.name(), contest.url(), contest.start(),
                         status, result == null ? null : result.acCount(), result == null ? null : result.checkedAt()));
             }
-            String raceStatus = contestStatus(races);
+            String raceStatus = setting.enabled() ? contestStatus(races) : null;
             int completedDays = (int) days.stream().filter(WeeklyTrainingReport.Day::completed).count();
-            String automatic = automaticStatus(week, completedDays, raceStatus);
+            String automatic = automaticStatus(week, completedDays);
             var record = records.get(member.userId());
             String manual = record == null || record.manualStatus() == null ? "AUTO" : record.manualStatus();
             var explanation = record == null ? new WeeklyTrainingReport.Explanation(null, null, "NONE", null, null, null)
@@ -159,15 +165,13 @@ public class WeeklyTrainingService {
                     List.copyOf(races), explanation, record == null ? 0 : record.version(), true,
                     history.getOrDefault(member.userId(), List.of())));
         }
-        return new WeeklyTrainingReport(week.toString(), week.plusDays(6).toString(), time.today().toString(), List.copyOf(members));
+        return new WeeklyTrainingReport(week.toString(), week.plusDays(6).toString(), time.today().toString(),
+                setting.enabled(), List.copyOf(members));
     }
 
-    private String automaticStatus(LocalDate week, int days, String contestStatus) {
-        boolean raceDone = Set.of("COMPLETED", "EXEMPT", "NOT_REQUIRED").contains(contestStatus);
-        if (days == 7 && raceDone) return "COMPLETED";
-        if (!week.plusDays(6).isBefore(time.today())) return "IN_PROGRESS";
-        if (Set.of("PENDING", "DATA_ERROR", "UPCOMING").contains(contestStatus)) return "PENDING";
-        return "INCOMPLETE";
+    private String automaticStatus(LocalDate week, int days) {
+        if (days == 7) return "COMPLETED";
+        return week.plusDays(6).isBefore(time.today()) ? "INCOMPLETE" : "IN_PROGRESS";
     }
 
     private String contestStatus(List<WeeklyTrainingReport.Contest> contests) {

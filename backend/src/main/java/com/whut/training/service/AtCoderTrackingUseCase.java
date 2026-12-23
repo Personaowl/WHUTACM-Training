@@ -6,6 +6,8 @@ import com.whut.training.domain.dto.AtCoderTrackingSettingRequest;
 
 /** 管理端每周 ABC 跟踪用例。 */
 public interface AtCoderTrackingUseCase {
+    AtCoderAbcDashboard.TrackingSetting getSetting();
+
     AtCoderAbcDashboard getDashboard(String contestId);
 
     AtCoderAbcDashboard refreshAndGet(String contestId);

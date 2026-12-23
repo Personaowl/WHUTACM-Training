@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Download, FileSpreadsheet, RefreshCw, X } from "lucide-react";
-import { exportTrainingDashboard } from "../../api/admin";
+import { exportTrainingDashboard, getAtCoderTrackingSetting } from "../../api/admin";
 
 const EXPORT_RANGES = [
   { value: "WEEK", label: "最近一周", description: "包含今天在内的最近 7 天" },
@@ -20,11 +20,29 @@ export default function TrainingExportButton({ defaultType = "daily", week }) {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
   const [exportRange, setExportRange] = useState("WEEK");
-  const [exportTypes, setExportTypes] = useState({
+  const [abcEnabled, setAbcEnabled] = useState(null);
+  const [selected, setExportTypes] = useState({
     includeDaily: defaultType === "daily",
     includeCodeforcesContests: false,
     includeAtCoderContests: defaultType === "weekly",
   });
+  useEffect(() => {
+    if (!exportOpen) return;
+    let cancelled = false;
+    getAtCoderTrackingSetting().then(response => {
+      if (response.code !== 200) throw new Error();
+      if (!cancelled) setAbcEnabled(response.data.enabled);
+    }).catch(() => {
+      if (!cancelled) {
+        setAbcEnabled(false);
+        setExportError("无法确认 ABC 统计开关，仍可导出其他项目。");
+      }
+    });
+    return () => { cancelled = true; };
+  }, [exportOpen]);
+  const available = EXPORT_TYPES.filter(item => item.key !== "includeAtCoderContests" || abcEnabled);
+  const allSelected = available.every(item => selected[item.key]);
+  const exportTypes = { ...selected, includeAtCoderContests: !!abcEnabled && selected.includeAtCoderContests };
 
   async function handleExport() {
     if (!week && !Object.values(exportTypes).some(Boolean)) {
@@ -78,7 +96,10 @@ export default function TrainingExportButton({ defaultType = "daily", week }) {
       <Dialog.Root open={exportOpen} onOpenChange={(open) => {
         if (exporting) return;
         setExportOpen(open);
-        if (open) setExportError("");
+        if (open) {
+          setAbcEnabled(null);
+          setExportError("");
+        }
       }}>
         <Dialog.Trigger asChild>
           <button
@@ -147,20 +168,20 @@ export default function TrainingExportButton({ defaultType = "daily", week }) {
                   type="button"
                   className="text-xs font-bold text-ink-blue hover:underline"
                   onClick={() => {
-                    const nextValue = !Object.values(exportTypes).every(Boolean);
+                    const nextValue = !allSelected;
                     setExportTypes({
                       includeDaily: nextValue,
                       includeCodeforcesContests: nextValue,
-                      includeAtCoderContests: nextValue,
+                      includeAtCoderContests: nextValue && !!abcEnabled,
                     });
                     setExportError("");
                   }}
                 >
-                  {Object.values(exportTypes).every(Boolean) ? "取消全选" : "全部选择"}
+                  {allSelected ? "取消全选" : "全部选择"}
                 </button>
               </div>
               <div className="stack-y-2">
-                {EXPORT_TYPES.map((item) => (
+                {available.map((item) => (
                   <label key={item.key} className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 hover:bg-bg-secondary">
                     <input
                       type="checkbox"
@@ -181,6 +202,7 @@ export default function TrainingExportButton({ defaultType = "daily", week }) {
             </fieldset>
 
             <p className="m-0 mt-4 rounded-xl bg-bg-secondary px-3 py-2 text-[11px] leading-5 text-text-secondary">
+              {abcEnabled === false && !exportError && "ABC 统计已关闭，暂不导出。"}
               CF 比赛明细来自本地已同步的 Rating 历史；成员刷新 Codeforces 数据后会补全其历史记录。
             </p>
             {exportError && <p className="m-0 mt-3 text-sm font-semibold text-error">{exportError}</p>}

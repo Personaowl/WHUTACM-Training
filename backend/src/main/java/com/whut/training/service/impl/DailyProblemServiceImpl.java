@@ -7,7 +7,6 @@ import com.whut.training.domain.entity.CfProblem;
 import com.whut.training.domain.entity.DailyProblem;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
-import com.whut.training.domain.enums.MemberType;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.DailyProblemRepository;
 import com.whut.training.repository.ProblemCatalogRepository;
@@ -66,7 +65,7 @@ public class DailyProblemServiceImpl implements DailyProblemService {
             @Value("${app.daily-problem.mid-min-rating:1500}") int midMinRating,
             @Value("${app.daily-problem.mid-max-rating:1900}") int midMaxRating,
             @Value("${app.daily-problem.hard-min-rating:2000}") int hardMinRating,
-            @Value("${app.daily-problem.hard-max-rating:3500}") int hardMaxRating
+            @Value("${app.daily-problem.hard-max-rating:2500}") int hardMaxRating
     ) {
         this.dailyProblemRepository = dailyProblemRepository;
         this.catalogRepository = catalogRepository;
@@ -156,7 +155,7 @@ public class DailyProblemServiceImpl implements DailyProblemService {
                 problems,
                 statusOptional.isPresent(),
                 statusOptional.map(com.whut.training.domain.entity.UserDailyStatus::score).orElse(0),
-                today.toString(), user.getMemberType() == MemberType.ACTIVE_TEAM
+                today.toString(), true
         );
     }
 
@@ -232,7 +231,6 @@ public class DailyProblemServiceImpl implements DailyProblemService {
 
     @Override
     public CheckInResultResponse makeup(User user, DailyMakeupRequest request) {
-        if (user.getMemberType() != MemberType.ACTIVE_TEAM) throw new BusinessException(403, "仅现役队员可补交");
         String handle = requireCodeforcesHandle(user);
         LocalDate date = request.date();
         LocalDate today = timeProvider.today();
@@ -281,7 +279,7 @@ public class DailyProblemServiceImpl implements DailyProblemService {
 
     private String requireCodeforcesHandle(User user) {
         if (user == null || user.getCodeforcesHandle() == null || user.getCodeforcesHandle().isBlank()) {
-            throw new BusinessException(400, "please bind your Codeforces account first");
+            throw new BusinessException(400, "请先在「账号绑定」中绑定本人的 Codeforces 账号");
         }
         return user.getCodeforcesHandle();
     }

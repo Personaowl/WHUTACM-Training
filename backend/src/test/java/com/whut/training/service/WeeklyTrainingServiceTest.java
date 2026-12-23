@@ -129,6 +129,7 @@ class WeeklyTrainingServiceTest {
     @Test
     @org.springframework.transaction.annotation.Transactional
     void makeupRestoresAttendanceNotPointsAndExportsTheSameWeek() throws Exception {
+        abc.updateSetting(1, 24, true, 0L, admin.getId());
         member.setCodeforcesHandle("makeup");
         users.save(member);
         for (int day = 1; day < 7; day++) daily(week.plusDays(day), "easy", day);
@@ -214,11 +215,47 @@ class WeeklyTrainingServiceTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
-    void rejectsNonMembersOutOfWindowUnpublishedWrongAndOldSubmissions() {
+    void regularMemberCanMakeUpThroughJobWithoutJoiningTheTeamDashboard() {
+        User regular = createUser("regular", UserRole.USER, MemberType.REGULAR);
+        regular.setCodeforcesHandle("regular-makeup");
+        users.save(regular);
+        var problem = new com.whut.training.domain.entity.CfProblem("123-A", 123, "A", "Test", 1200,
+                "math", false, null, 1, "https://codeforces.com/problemset/problem/123/A");
+        dailyProblems.insertDailySlot(week, "easy", problem, "test");
+        var request = new com.whut.training.domain.dto.DailyMakeupRequest(week, problem.problemKey(), 101L);
+        when(cf.getMakeupSubmission("regular-makeup", 101L)).thenReturn(java.util.Optional.of(
+                new CodeforcesApiService.SubmissionStatus(101L, 123, "A", "OK", java.time.Instant.ofEpochSecond(epoch(week)))));
+        var jobs = new DailyCheckInJobService(dailyService, time, Runnable::run);
+        var job = jobs.submitMakeup(regular, request);
+        assertThat(job.status()).isEqualTo("SUCCEEDED");
+        assertThat(job.result().score()).isZero();
+        assertThat(dailyProblems.findDailyHistoryForUser(regular.getId(), week, week))
+                .singleElement().satisfies(item -> assertThat(item.makeup()).isTrue());
+        assertThat(service.dashboard(admin, week).members()).extracting(WeeklyTrainingReport.Member::userId)
+                .doesNotContain(regular.getId());
+        assertThat(dashboard.findActiveTeamDailyExport(week)).noneMatch(row -> row.userId().equals(regular.getId()));
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void makeupRejectsAChangedBindingBeforeRecording() {
+        User regular = createUser("rebound", UserRole.USER, MemberType.REGULAR);
+        regular.setCodeforcesHandle("new-handle");
+        users.save(regular);
+        var recorder = new DailyCheckInRecorder(dailyProblems, users);
+        var request = new com.whut.training.domain.dto.DailyMakeupRequest(week, "123-A", 101L);
+        assertThatThrownBy(() -> recorder.recordMakeup(regular.getId(), "old-handle", request))
+                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(403));
+        assertThat(dailyProblems.findUserDailySlotStatus(regular.getId(), week, "123-A")).isEmpty();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void rejectsUnboundOutOfWindowUnpublishedWrongAndOldSubmissions() {
         member.setCodeforcesHandle("makeup");
         var request = new com.whut.training.domain.dto.DailyMakeupRequest(week, "123-A", 101L);
         assertThatThrownBy(() -> dailyService.makeup(admin, request)).isInstanceOfSatisfying(BusinessException.class,
-                error -> assertThat(error.getCode()).isEqualTo(403));
+                error -> assertThat(error.getCode()).isEqualTo(400));
         for (var date : List.of(time.today(), time.today().plusDays(1), time.today().minusDays(30), week)) {
             assertThatThrownBy(() -> dailyService.makeup(member,
                     new com.whut.training.domain.dto.DailyMakeupRequest(date, "123-A", 101L))).isInstanceOf(BusinessException.class);
@@ -237,7 +274,9 @@ class WeeklyTrainingServiceTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
     void mondaySundayBoundariesAndDailyDeduplicationAreCorrect() {
+        abc.updateSetting(1, 24, true, 0L, admin.getId());
         daily(week.minusDays(1), "easy", 1);
         daily(week, "easy", 2);
         daily(week, "hard", 3);
@@ -268,14 +307,53 @@ class WeeklyTrainingServiceTest {
     }
 
     @Test
-    void oneOfMultipleContestsIsEnoughAndMissingOrErroredDataRemainsPending() {
+    @org.springframework.transaction.annotation.Transactional
+    void abcIsInformationalEvenWhenEnabled() {
+        abc.updateSetting(1, 24, true, 0L, admin.getId());
+        assertThat(personal().effectiveStatus()).isEqualTo("INCOMPLETE");
         for (int i = 0; i < 7; i++) daily(week.plusDays(i), "easy", 100 + i);
-        assertThat(personal().effectiveStatus()).isEqualTo("PENDING");
+        assertThat(personal().effectiveStatus()).isEqualTo("COMPLETED");
         contest("error", "DATA_ERROR");
-        assertThat(personal().effectiveStatus()).isEqualTo("PENDING");
+        assertThat(personal().contestStatus()).isEqualTo("DATA_ERROR");
+        assertThat(personal().effectiveStatus()).isEqualTo("COMPLETED");
         contest("done", "COMPLETED");
         assertThat(personal().effectiveStatus()).isEqualTo("COMPLETED");
         assertThat(personal().contests()).hasSize(2);
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void disabledByDefaultAndPausedReportsSkipAbcWithoutDeletingIt() throws Exception {
+        assertThat(abc.getSetting().enabled()).isFalse();
+        contest("paused", "ABSENT");
+        for (int i = 0; i < 7; i++) daily(week.plusDays(i), "easy", 100 + i);
+        assertThat(personal().effectiveStatus()).isEqualTo("COMPLETED");
+        assertThat(personal().contests()).isEmpty();
+        assertThat(personal().contestStatus()).isNull();
+        verify(repository, never()).findContests(anyLong(), anyLong(), anyLong());
+        verify(repository, never()).findParticipation(anyLong(), anyLong(), any());
+        mvc.perform(get("/api/admin/atcoder-abc").header("Authorization", token(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.setting.enabled").value(false));
+        var bytes = mvc.perform(get("/api/admin/training-dashboard/weekly-export").param("week", week.toString())
+                .header("Authorization", token(admin))).andReturn().getResponse().getContentAsByteArray();
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))) {
+            assertThat(book.getSheet("ABC 场次")).isNull();
+            assertThat(book.getSheet("周训练汇总").getRow(4).getCell(13).getStringCellValue()).isEqualTo("已达标");
+        }
+        String path = "/api/admin/atcoder-abc/setting";
+        String enable = "{\"minimumAcCount\":1,\"graceHours\":24,\"enabled\":true}";
+        mvc.perform(patch(path).header("Authorization", token(member)).contentType(MediaType.APPLICATION_JSON).content(enable))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(path).header("Authorization", token(admin)).contentType(MediaType.APPLICATION_JSON).content(enable))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.setting.enabled").value(true));
+        mvc.perform(get(path).header("Authorization", token(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.enabled").value(true));
+        assertThat(personal().contestStatus()).isEqualTo("ABSENT");
+        assertThat(personal().effectiveStatus()).isEqualTo("COMPLETED");
+        mvc.perform(patch(path).header("Authorization", token(admin))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"minimumAcCount\":1,\"graceHours\":24,\"enabled\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.setting.enabled").value(false));
+        assertThat(abc.getSetting().enabled()).isFalse();
     }
 
     @Test

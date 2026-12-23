@@ -28,12 +28,12 @@ export default function WeeklyStatistics({ report }) {
       key: "week", title: "周训练结果", icon: ClipboardCheck, tone: "bg-tone-blue text-ink-blue",
       value: stats.complete, unit: `/ ${total - stats.exempt} 人达标`,
       hint: `未达标 ${stats.incomplete} · 豁免 ${stats.exempt} · 待审核 ${stats.review}`,
-      detail: "每日一题满 7 天且 ABC 达标、豁免或无需参加，自动判为达标。人工调整优先，周豁免不计入应达标人数。",
+      detail: "每日一题完成 7 天即达标，含补交。每周一赛不影响周结果。人工调整优先，周豁免不计入应达标人数。",
       filter: "只看待审核", matches: row => row.member.explanation.reviewStatus === "PENDING",
     },
-  ];
+  ].filter(section => section.key !== "abc" || report.abcEnabled);
   return (
-    <section aria-label="周训练统计明细" className="grid gap-3 lg:grid-cols-3">
+    <section aria-label="周训练统计明细" className={`grid gap-3 ${report.abcEnabled ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
       {sections.map(section => <StatisticsCard key={section.key} section={section} report={report} rows={stats.rows} />)}
     </section>
   );
@@ -124,7 +124,7 @@ function RowDetails({ type, row }) {
         {member.manualStatus !== "AUTO" && "人工调整"}
         <span className="text-text-secondary">{REVIEW_LABELS[member.explanation.reviewStatus]}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-2">每日题 {member.dailyCompletedDays}/7 天 · ABC <TrainingStatus status={member.contestStatus} /></div>
+      <div>每日题 {member.dailyCompletedDays}/7 天</div>
     </div>
   );
 }

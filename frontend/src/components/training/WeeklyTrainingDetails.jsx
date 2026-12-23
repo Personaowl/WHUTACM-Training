@@ -90,11 +90,11 @@ export default function WeeklyTrainingDetails({ member }) {
           ))}
         </div>
         <p className="m-0 mt-2 text-xs text-text-secondary">
-          每天至少完成一道即计一天。补交累计补齐 {member.days.filter(day => day.status === "MAKEUP").length} 天考勤，不加积分。
+          每天至少完成一道计一天，满 7 天即达标。补交已补齐 {member.days.filter(day => day.status === "MAKEUP").length} 天考勤，不加积分。
         </p>
       </section>
 
-      <section className="rounded-xl border border-border p-4">
+      {member.contestStatus && <section className="rounded-xl border border-border p-4">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h3 className="m-0 flex items-center gap-2 text-base font-bold text-text-primary">
             <Trophy size={18} />
@@ -135,10 +135,9 @@ export default function WeeklyTrainingDetails({ member }) {
           </p>
         )}
         <p className="m-0 mt-3 text-xs text-text-secondary">
-          周内有多场 ABC
-          时，任一场达到平台要求即可。比赛结果可能在赛后延迟更新。
+          周内有多场 ABC 时，任一场达到要求即可。比赛统计仅供参考，不影响周训练达标。
         </p>
-      </section>
+      </section>}
 
       <section className="rounded-xl border border-border p-4">
         <div className="flex items-center justify-between gap-3">

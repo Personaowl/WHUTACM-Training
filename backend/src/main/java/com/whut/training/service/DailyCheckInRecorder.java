@@ -2,7 +2,6 @@ package com.whut.training.service;
 
 import com.whut.training.domain.dto.CheckInResultResponse;
 import com.whut.training.domain.dto.DailyMakeupRequest;
-import com.whut.training.domain.enums.MemberType;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.domain.entity.UserDailyStatus;
 import com.whut.training.repository.DailyProblemRepository;
@@ -28,8 +27,8 @@ public class DailyCheckInRecorder {
     public CheckInResultResponse recordMakeup(Long userId, String handle, DailyMakeupRequest request) {
         userRepository.lockForCheckIn(userId);
         userRepository.findById(userId)
-                .filter(u -> u.getMemberType() == MemberType.ACTIVE_TEAM && handle.equalsIgnoreCase(u.getCodeforcesHandle()))
-                .orElseThrow(() -> new BusinessException(403, "队员身份或 CF 绑定已变更，请刷新页面"));
+                .filter(u -> handle.equalsIgnoreCase(u.getCodeforcesHandle()))
+                .orElseThrow(() -> new BusinessException(403, "CF 绑定已变更，请刷新页面"));
         LocalDate date = request.date();
         // Recheck this problem under the user lock: another slot on this date is independent.
         var problem = dailyProblemRepository.findDailyHistoryForUser(userId, date, date).stream()

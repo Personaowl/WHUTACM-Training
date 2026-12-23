@@ -52,11 +52,19 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         }
     }
 
+    @Override
+    public AtCoderAbcDashboard.TrackingSetting getSetting() {
+        return repository.getSetting();
+    }
+
     public void synchronize(boolean force) {
-        discoverContests(force);
+        var setting = getSetting();
+        if (!setting.enabled()) return;
+        discoverContests(force, setting.enabledSinceSeconds());
         long now = timeProvider.nowEpochSecond();
         for (AtCoderTrackingRepository.ContestRow contest :
-                repository.findSyncCandidates(now - DISCOVERY_WINDOW_SECONDS)) {
+                repository.findSyncCandidates(Math.max(now - DISCOVERY_WINDOW_SECONDS, setting.enabledSinceSeconds()))) {
+            if (!getSetting().enabled()) return;
             ensureMemberSnapshot(contest, now);
             if (now < contest.endTimeSeconds() + RESULT_DELAY_SECONDS) continue;
             if (!force && "FINALIZED".equals(contest.syncStatus())) continue;
@@ -67,8 +75,11 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
 
     @Override
     public AtCoderAbcDashboard refreshAndGet(String contestId) {
-        discoverContests(true);
-        AtCoderTrackingRepository.ContestRow contest = resolveContest(contestId);
+        var setting = getSetting();
+        if (!setting.enabled()) return emptyDashboard(setting);
+        discoverContests(true, setting.enabledSinceSeconds());
+        AtCoderTrackingRepository.ContestRow contest = resolveContest(contestId, setting.enabledSinceSeconds());
+        if (contest == null) return emptyDashboard(setting);
         ensureMemberSnapshot(contest, timeProvider.nowEpochSecond());
         if (timeProvider.nowEpochSecond() >= contest.endTimeSeconds() + RESULT_DELAY_SECONDS) {
             syncContest(repository.findContest(contest.contestId()).orElse(contest));
@@ -76,16 +87,28 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         return getDashboard(contest.contestId());
     }
 
+    private AtCoderAbcDashboard emptyDashboard(AtCoderAbcDashboard.TrackingSetting setting) {
+        return new AtCoderAbcDashboard(setting, null, List.of(), null, List.of());
+    }
+
     @Override
     public AtCoderAbcDashboard getDashboard(String contestId) {
+        var setting = getSetting();
+        if (!setting.enabled()) return emptyDashboard(setting);
         try {
-            discoverContests(false);
+            discoverContests(false, setting.enabledSinceSeconds());
         } catch (Exception ex) {
             log.debug("AtCoder contest discovery unavailable while reading dashboard: {}", ex.getMessage());
         }
-        AtCoderTrackingRepository.ContestRow current = resolveContest(contestId);
+        return localDashboard(contestId, setting);
+    }
+
+    private AtCoderAbcDashboard localDashboard(String contestId, AtCoderAbcDashboard.TrackingSetting setting) {
+        if (!setting.enabled()) return emptyDashboard(setting);
+        AtCoderTrackingRepository.ContestRow current = resolveContest(contestId, setting.enabledSinceSeconds());
+        if (current == null) return emptyDashboard(setting);
         ensureMemberSnapshot(current, timeProvider.nowEpochSecond());
-        List<AtCoderTrackingRepository.ContestRow> contests = repository.findRecentContests(16);
+        List<AtCoderTrackingRepository.ContestRow> contests = repository.findRecentContests(16, setting.enabledSinceSeconds());
         List<AtCoderTrackingRepository.RequirementRow> rows = repository.findRequirements(current.contestId());
 
         int completed = 0;
@@ -113,7 +136,7 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         int denominator = Math.max(0, rows.size() - exempted);
         double rate = denominator == 0 ? 0 : Math.round(completed * 1000.0 / denominator) / 10.0;
         return new AtCoderAbcDashboard(
-                repository.getSetting(), toContest(current), contests.stream().map(this::toContest).toList(),
+                setting, toContest(current), contests.stream().map(this::toContest).toList(),
                 new AtCoderAbcDashboard.Summary(rows.size(), completed, participated, absent, unbound, exempted, errors, rate),
                 List.copyOf(members)
         );
@@ -122,12 +145,16 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
     @Override
     public AtCoderAbcDashboard updateSetting(AtCoderTrackingSettingRequest request, Long administratorId,
                                              String contestId) {
-        repository.updateSetting(request.minimumAcCount(), request.graceHours(), administratorId);
-        return getDashboard(contestId);
+        repository.updateSetting(request.minimumAcCount(), request.graceHours(), request.enabled(),
+                timeProvider.nowEpochSecond(), administratorId);
+        if (request.enabled() != null) lastDiscoveryAttemptSeconds = Long.MIN_VALUE;
+        // Saving a switch must not wait for AtCoder or fail because there are no upcoming contests.
+        return localDashboard(contestId, getSetting());
     }
 
     @Override
     public AtCoderAbcDashboard setExemption(String contestId, Long userId, AtCoderExemptionRequest request) {
+        if (!getSetting().enabled()) throw new BusinessException(409, "ABC 统计已关闭");
         String reason = request.reason() == null ? null : request.reason().trim();
         if (request.exempted() && (reason == null || reason.isBlank())) {
             throw new BusinessException(400, "设置豁免时必须填写原因");
@@ -136,7 +163,7 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         return getDashboard(contestId);
     }
 
-    private synchronized void discoverContests(boolean force) {
+    private synchronized void discoverContests(boolean force, long enabledSince) {
         long now = timeProvider.nowEpochSecond();
         if (!force && lastDiscoveryAttemptSeconds != Long.MIN_VALUE
                 && now - lastDiscoveryAttemptSeconds < DISCOVERY_REFRESH_SECONDS) {
@@ -147,7 +174,8 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
             String id = item.contestId() == null ? "" : item.contestId().toLowerCase(Locale.ROOT);
             if (!id.matches("abc\\d+")) continue;
             long start = OffsetDateTime.parse(item.startTime()).toEpochSecond();
-            if (start < now - DISCOVERY_WINDOW_SECONDS) continue;
+            if (start < Math.max(now - DISCOVERY_WINDOW_SECONDS, enabledSince)) continue;
+            if (!getSetting().enabled()) return;
             long end = start + Math.max(0, item.durationMinutes()) * 60L;
             repository.upsertContest(id, item.name(), start, end, item.url());
             AtCoderTrackingRepository.ContestRow contest = repository.findContest(id).orElseThrow();
@@ -163,10 +191,12 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
 
     private void syncContest(AtCoderTrackingRepository.ContestRow contest) {
         AtCoderAbcDashboard.TrackingSetting setting = repository.getSetting();
+        if (!setting.enabled()) return;
         long now = timeProvider.nowEpochSecond();
         boolean finalDue = now >= contest.endTimeSeconds() + setting.graceHours() * 3600L;
         boolean hasDataError = false;
         for (AtCoderTrackingRepository.RequirementRow row : repository.findRequirements(contest.contestId())) {
+            if (!getSetting().enabled()) return;
             if (row.exempted()) continue;
             String handle = row.atcoderHandle();
             if (handle == null || handle.isBlank()) {
@@ -206,16 +236,17 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         repository.markContestSynced(contest.contestId(), finalDue && !hasDataError ? "FINALIZED" : "SYNCED");
     }
 
-    private AtCoderTrackingRepository.ContestRow resolveContest(String contestId) {
+    private AtCoderTrackingRepository.ContestRow resolveContest(String contestId, long enabledSince) {
         if (contestId != null && !contestId.isBlank()) {
             return repository.findContest(contestId)
+                    .filter(row -> row.memberSnapshotFrozen() || row.startTimeSeconds() >= enabledSince)
                     .orElseThrow(() -> new BusinessException(404, "ABC 场次不存在"));
         }
         long now = timeProvider.nowEpochSecond();
-        List<AtCoderTrackingRepository.ContestRow> contests = repository.findRecentContests(32);
+        List<AtCoderTrackingRepository.ContestRow> contests = repository.findRecentContests(32, enabledSince);
         return contests.stream().filter(item -> item.startTimeSeconds() <= now).findFirst()
                 .or(() -> contests.stream().min(java.util.Comparator.comparingLong(AtCoderTrackingRepository.ContestRow::startTimeSeconds)))
-                .orElseThrow(() -> new BusinessException(404, "尚未发现可跟踪的 ABC 场次"));
+                .orElse(null);
     }
 
     private boolean isRetryDue(String lastSyncAt, long now) {

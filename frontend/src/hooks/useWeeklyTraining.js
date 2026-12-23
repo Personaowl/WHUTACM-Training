@@ -34,6 +34,10 @@ export default function useWeeklyTraining(admin = false) {
   }, [reload]);
 
   function updateReport(updated) {
+    if (updated.abcEnabled !== report?.abcEnabled) {
+      reload();
+      return;
+    }
     setReport((current) => {
       if (!current || current.weekStart !== updated.weekStart) return current;
       const changed = new Map(

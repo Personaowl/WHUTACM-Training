@@ -6,5 +6,6 @@ import jakarta.validation.constraints.NotNull;
 
 public record AtCoderTrackingSettingRequest(
         @NotNull @Min(0) @Max(8) Integer minimumAcCount,
-        @NotNull @Min(1) @Max(168) Integer graceHours
+        @NotNull @Min(1) @Max(168) Integer graceHours,
+        Boolean enabled
 ) {}

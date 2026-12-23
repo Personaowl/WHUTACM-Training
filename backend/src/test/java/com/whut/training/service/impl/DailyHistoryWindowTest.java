@@ -23,7 +23,7 @@ class DailyHistoryWindowTest {
     private final User user = new User(7L, "history-user", null, "hash", UserRole.USER);
     private final DailyProblemServiceImpl service = new DailyProblemServiceImpl(daily,
             mock(ProblemCatalogRepository.class), mock(ProblemPoolService.class), mock(CodeforcesApiService.class),
-            time, mock(DailyCheckInRecorder.class), 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 3500);
+            time, mock(DailyCheckInRecorder.class), 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
 
     @BeforeEach void setup() {
         when(time.today()).thenReturn(today);

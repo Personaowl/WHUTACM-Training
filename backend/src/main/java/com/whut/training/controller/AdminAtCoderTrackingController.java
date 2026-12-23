@@ -33,6 +33,12 @@ public class AdminAtCoderTrackingController {
         return ApiResponse.ok(trackingService.refreshAndGet(contestId));
     }
 
+    @GetMapping("/setting")
+    public ApiResponse<AtCoderAbcDashboard.TrackingSetting> setting() {
+        requireAdmin();
+        return ApiResponse.ok(trackingService.getSetting());
+    }
+
     @PatchMapping("/setting")
     public ApiResponse<AtCoderAbcDashboard> updateSetting(
             @Valid @RequestBody AtCoderTrackingSettingRequest request,

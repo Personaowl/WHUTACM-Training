@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record WeeklyTrainingReport(String weekStart, String weekEnd, String today,
-                                   List<Member> members) {
+                                   boolean abcEnabled, List<Member> members) {
     public record Member(Long userId, String username, String displayName, String realName,
                          String college, String className, String avatarUrl, String memberType,
                          String automaticStatus, String effectiveStatus, String manualStatus,

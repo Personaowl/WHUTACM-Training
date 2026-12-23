@@ -9,7 +9,10 @@ public record AtCoderAbcDashboard(
         Summary summary,
         List<MemberStatus> members
 ) {
-    public record TrackingSetting(int minimumAcCount, int graceHours) {}
+    public record TrackingSetting(int minimumAcCount, int graceHours, Long enabledSinceSeconds) {
+        @com.fasterxml.jackson.annotation.JsonProperty("enabled")
+        public boolean enabled() { return enabledSinceSeconds != null; }
+    }
     public record Contest(String contestId, String name, long startTimeSeconds, long endTimeSeconds,
                           String contestUrl, String syncStatus, String lastSyncAt) {}
     public record Summary(int requiredCount, int completedCount, int participatedCount, int absentCount,
