@@ -33,14 +33,19 @@ export function ListEditorDialog({ open, onOpenChange, editing, form, setForm, s
       <form className="mt-5 stack-y-4" onSubmit={onSubmit}>
         <Field label="题单名称"><input required maxLength={80} value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="例如：区间 DP" className="form-input" /></Field>
         <Field label="简介（可选）"><textarea maxLength={500} rows={3} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} placeholder="记录这个题单的训练目标或使用说明" className="form-input resize-none" /></Field>
-        {!sharedOnly && isAdmin && (
-          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-bg-secondary p-3">
-            <input type="checkbox" checked={form.shared} onChange={(event) => setForm((current) => ({ ...current, shared: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-[#17324f]" />
-            <span><strong className="block text-sm text-text-primary">发布为只读题单</strong></span>
-          </label>
-        )}
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-bg-secondary p-3">
+          <input type="checkbox" checked={form.shared} disabled={sharedOnly && !editing}
+            onChange={(event) => setForm(current => ({ ...current, shared: event.target.checked }))}
+            className="mt-1 h-4 w-4 shrink-0 accent-current" />
+          <span>
+            <strong className="block text-sm text-text-primary">{isAdmin ? "公开为官方题单" : "公开题单"}</strong>
+            <span className="mt-1 block text-sm text-text-secondary">
+              {form.shared ? "所有登录成员都能查看题目和备注。只有你可以编辑。" : "仅自己可见，不会出现在共享题单中。"}
+            </span>
+          </span>
+        </label>
         {error && <p role="alert" className="text-sm text-error">{error}</p>}
-        <DialogActions saving={saving} submitText={editing ? "保存修改" : "创建题单"} />
+        <DialogActions saving={saving} submitText={editing ? "保存修改" : form.shared ? "发布题单" : "创建题单"} />
       </form>
     </DialogFrame>
   );

@@ -6,10 +6,13 @@ import {
   deleteProblemListItem,
   getProblemList,
   listProblemLists,
+  setListFavorite,
+  setProblemCompleted,
   updateProblemList,
   updateProblemListItem,
 } from "../api/problemList.js";
-import { canAddProblem, visibleProblemLists } from "../utils/problemListPermissions.js";
+import { useSearchParams } from "react-router-dom";
+import { canAddProblem, filterProblemLists, visibleProblemLists } from "../utils/problemListPermissions.js";
 
 const EMPTY_LIST_FORM = { name: "", description: "", shared: false };
 const EMPTY_PROBLEM_FORM = {
@@ -24,7 +27,11 @@ const EMPTY_PROBLEM_FORM = {
 // Keeps requests and editor state scoped to the current personal/shared workspace.
 export default function useProblemLists(sharedOnly = false) {
   const [lists, setLists] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
+  const [params] = useSearchParams();
+  const linkedId = Number(params.get("list")) || null;
+  const [preferredId, setSelectedId] = useState(null);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
   const detailRequest = useRef(0);
   const scopeToken = useRef(0);
   const [detail, setDetail] = useState(null);
@@ -39,8 +46,8 @@ export default function useProblemLists(sharedOnly = false) {
   const [editingProblem, setEditingProblem] = useState(null);
   const [problemForm, setProblemForm] = useState(EMPTY_PROBLEM_FORM);
 
-  const myLists = useMemo(() => lists.filter((item) => sharedOnly ? item.collaborative : item.owner), [lists, sharedOnly]);
-  const sharedLists = useMemo(() => lists.filter((item) => item.shared && !item.collaborative), [lists]);
+  const results = useMemo(() => filterProblemLists(lists, query, filter), [lists, query, filter]);
+  const selectedId = results.some(item => item.id === preferredId) ? preferredId : results[0]?.id ?? null;
 
   async function loadLists(preferredId) {
     const scope = scopeToken.current;
@@ -84,6 +91,8 @@ export default function useProblemLists(sharedOnly = false) {
     setLoading(true);
     setLists([]);
     setSelectedId(null);
+    setQuery("");
+    setFilter("all");
     setDetail(null);
     setError("");
     setSaving(false);
@@ -95,7 +104,8 @@ export default function useProblemLists(sharedOnly = false) {
         if (!active) return;
         const data = visibleProblemLists(requireData(response), sharedOnly);
         setLists(data);
-        setSelectedId(data[0]?.id ?? null);
+        if (linkedId && !data.some(item => item.id === linkedId)) setError("该题单已删除或不再公开");
+        setSelectedId(linkedId || data[0]?.id || null);
       } catch (requestError) {
         if (active) setError(requestError.message || "题单加载失败");
       } finally {
@@ -104,12 +114,42 @@ export default function useProblemLists(sharedOnly = false) {
     }
     initialize();
     return () => { active = false; scopeToken.current++; detailRequest.current++; };
-  }, [sharedOnly]);
+  }, [sharedOnly, linkedId]);
 
   useEffect(() => {
-    loadDetail(selectedId);
-    return () => { detailRequest.current++; };
+    setDetail(null);
+    setDetailLoading(Boolean(selectedId));
+    const timer = setTimeout(() => loadDetail(selectedId), 100);
+    return () => { clearTimeout(timer); detailRequest.current++; };
   }, [selectedId]);
+
+  async function updatePersonalState(itemId) {
+    if (saving || !detail || detail.list.id !== selectedId) return;
+    const scope = scopeToken.current;
+    const { list, completedItemIds = [] } = detail;
+    const completed = new Set(completedItemIds);
+    const marking = itemId != null;
+    const next = marking ? !completed.has(itemId) : !list.favorite;
+    setSaving(true);
+    setError("");
+    try {
+      requireData(marking ? await setProblemCompleted(list.id, itemId, next) : await setListFavorite(list.id, next));
+      if (scope !== scopeToken.current) return;
+      if (marking) {
+        if (next) completed.add(itemId);
+        else completed.delete(itemId);
+      }
+      const patch = marking ? { completedCount: completed.size } : { favorite: next };
+      setLists(current => current.map(row => row.id === list.id ? { ...row, ...patch } : row));
+      setDetail(current => current?.list.id === list.id
+        ? { ...current, list: { ...current.list, ...patch }, completedItemIds: [...completed] }
+        : current);
+    } catch (error) {
+      if (scope === scopeToken.current) setError(error.message || "保存失败，请稍后重试");
+    } finally {
+      if (scope === scopeToken.current) setSaving(false);
+    }
+  }
 
   function openCreateList() {
     setEditingList(null);
@@ -137,11 +177,13 @@ export default function useProblemLists(sharedOnly = false) {
     setError("");
     try {
       const response = editingList
-        ? await updateProblemList(editingList.id, { ...listForm, shared: sharedOnly || listForm.shared })
-        : await createProblemList({ ...listForm, shared: sharedOnly || listForm.shared });
+        ? await updateProblemList(editingList.id, listForm)
+        : await createProblemList(listForm);
       const nextDetail = requireData(response);
       if (scope !== scopeToken.current) return;
       setListDialogOpen(false);
+      setQuery("");
+      setFilter("all");
       const nextId = await loadLists(nextDetail.list.id);
       if (scope !== scopeToken.current) return;
       if (nextId === nextDetail.list.id) setDetail(nextDetail);
@@ -234,7 +276,9 @@ export default function useProblemLists(sharedOnly = false) {
   }
 
   return {
-    lists, myLists, sharedLists, selectedId, setSelectedId, detail, loading, detailLoading,
+    lists, results, filter, setFilter, query, setQuery, selectedId, setSelectedId, loading, updatePersonalState,
+    detail: detail?.list.id === selectedId ? detail : null,
+    detailLoading: loading || detailLoading,
     saving, error, setError, openCreateList, openEditList, removeList,
     openAddProblem, openEditProblem, removeProblem,
     listEditor: {

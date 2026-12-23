@@ -73,12 +73,13 @@ test("richer problem surfaces preserve server difficulty and Codeforces rating c
   assert.match(home, /\.home-stat:first-child\s*\{[^}]*grid-column:\s*1 \/ -1/);
 });
 
-test("library selection has a semantic state without changing editing permissions", async () => {
+test("library selection and completion expose state and item editing is owner-only", async () => {
   const sidebar = await readFile(new URL("../src/components/problem-lists/ProblemListSidebar.jsx", import.meta.url), "utf8");
   const details = await readFile(new URL("../src/components/problem-lists/ProblemListDetails.jsx", import.meta.url), "utf8");
   assert.match(sidebar, /aria-pressed=\{selectedId === item.id\}/);
   assert.match(details, /canAddProblem\(detail.list\)/);
-  assert.match(details, /canEditProblem\(detail.list, problem, userId, isAdmin\)/);
+  assert.match(details, /editable=\{canAddProblem\(detail.list\)\}/);
+  assert.match(details, /aria-pressed=\{completed\}/);
 });
 
 let css;

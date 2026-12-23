@@ -40,6 +40,8 @@ for (const [name, invoke, method, url, body] of [
   ["refresh CF overview", () => refreshCodeforcesOverview(7), "post", "/api/users/7/codeforces-overview/refresh", {}],
   ["list collections", () => library.listProblemLists(), "get", "/api/problem-lists"],
   ["collection details", () => library.getProblemList(3), "get", "/api/problem-lists/3"],
+  ["favorite collection", () => library.setListFavorite(3, true), "put", "/api/problem-lists/3/favorite"],
+  ["undo completion", () => library.setProblemCompleted(3, 12, false), "put", "/api/problem-lists/3/items/12/completion"],
   ["create collection", () => library.createProblemList({ name: "DP", shared: false }), "post", "/api/problem-lists", { name: "DP", shared: false }],
   ["edit collection", () => library.updateProblemList(3, { name: "DP", shared: true }), "patch", "/api/problem-lists/3", { name: "DP", shared: true }],
   ["delete collection", () => library.deleteProblemList(3), "delete", "/api/problem-lists/3"],
@@ -54,6 +56,8 @@ for (const [name, invoke, method, url, body] of [
     assert.equal(received.headers["X-Refresh-Token"], "refresh");
     if (body !== undefined) assert.deepEqual(JSON.parse(received.data), body);
     if (name === "practice history") assert.deepEqual(received.params, { limit: 30 });
+    if (name === "favorite collection") assert.deepEqual(received.params, { favorite: true });
+    if (name === "undo completion") assert.deepEqual(received.params, { completed: false });
     if (name === "daily history default") assert.deepEqual(received.params, { days: 30 });
     if (name === "daily history shorter window") assert.deepEqual(received.params, { days: 7 });
     if (name === "refresh CF overview") assert.equal(received.timeout, 45000);

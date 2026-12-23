@@ -21,6 +21,10 @@ public interface ProblemListUseCase {
 
     void delete(User currentUser, Long listId);
 
+    void setFavorite(User currentUser, Long listId, boolean favorite);
+
+    void setCompleted(User currentUser, Long listId, Long itemId, boolean completed);
+
     ProblemListItemView addItem(User currentUser, Long listId, ProblemListItemRequest request);
 
     ProblemListItemView updateItem(User currentUser, Long listId, Long itemId, ProblemListItemRequest request);

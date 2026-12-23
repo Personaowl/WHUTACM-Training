@@ -1,3 +1,4 @@
+import { canAddProblem } from "../../utils/problemListPermissions";
 import { useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { BookmarkPlus, Check, FolderPlus, LoaderCircle, X } from "lucide-react";
@@ -31,7 +32,7 @@ export default function AddToProblemListButton({ problem, compact = false, class
       .then((response) => {
         if (!active) return;
         if (response?.code !== 200) throw new Error(response?.message || "题单加载失败");
-        const owned = (response.data || []).filter((item) => item.owner || item.collaborative);
+        const owned = (response.data || []).filter(canAddProblem);
         setLists(owned);
         setSelectedId((current) => (
           owned.some((item) => String(item.id) === String(current))
@@ -171,7 +172,7 @@ export default function AddToProblemListButton({ problem, compact = false, class
                     className="form-input"
                   >
                     {lists.map((item) => (
-                      <option key={item.id} value={item.id}>{item.name}（{item.shared ? "共享 · " : ""}{item.problemCount} 题）</option>
+                      <option key={item.id} value={item.id}>{item.name}（{item.shared ? "公开 · " : ""}{item.problemCount} 题）</option>
                     ))}
                   </select>
                 </Field>

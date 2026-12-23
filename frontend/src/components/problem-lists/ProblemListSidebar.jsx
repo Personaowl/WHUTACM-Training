@@ -1,60 +1,58 @@
-import { Globe2, LockKeyhole } from "lucide-react";
+import { Archive, BadgeCheck, Globe2, LockKeyhole, Search, Star } from "lucide-react";
 
-export default function ProblemListSidebar({ loading, sharedOnly, myLists, sharedLists, selectedId, onSelect }) {
-  return (
-        <aside className="rounded-2xl border border-border bg-bg-primary p-3 shadow-[0_12px_36px_rgba(17,17,17,0.035)]">
-          {loading ? (
-            <div className="stack-y-2 p-1 animate-pulse">
-              {Array.from({ length: 4 }).map((_, index) => <div key={index} className="h-20 rounded-xl bg-bg-secondary" />)}
-            </div>
-          ) : (
-            <>
-              <ListGroup
-                title={sharedOnly ? "公共题单" : "我的题单"}
-                items={myLists}
-                selectedId={selectedId}
-                onSelect={onSelect}
-                empty="还没有个人题单"
-              />
-              {sharedOnly && <>
-              <div className="my-3 border-t border-border" />
-              <ListGroup
-                title="专题分享 · 只读"
-                items={sharedLists}
-                selectedId={selectedId}
-                onSelect={onSelect}
-                empty="暂无共享题单"
-              />
-              </>}
-            </>
-          )}
-        </aside>
-  );
+export function VisibilityBadge({ list }) {
+  const [Icon, label, tone] = list.archived ? [Archive, "历史投稿", "bg-bg-secondary text-text-secondary"]
+    : list.official ? [BadgeCheck, "官方", "bg-tone-blue text-ink-blue"]
+    : list.shared ? [Globe2, "公开", "list-mode-badge"]
+    : [LockKeyhole, "私人", "bg-bg-secondary text-text-secondary"];
+  return <span className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold ${tone}`}>
+    <Icon size={14} aria-hidden="true" />{label}
+  </span>;
 }
 
-function ListGroup({ title, items, selectedId, onSelect, empty }) {
+export default function ProblemListSidebar({ loading, sharedOnly, lists, results, query, setQuery, filter, setFilter, selectedId, onSelect }) {
+  const filters = sharedOnly
+    ? [["all", "全部"], ["official", "官方"], ["public", "成员"], ["favorite", "收藏"]]
+    : [["all", "全部"], ["private", "私人"], ["published", "已公开"]];
+  const searchLabel = sharedOnly ? "搜索题单或作者" : "搜索我的题单";
   return (
-    <div>
-      <p className="m-0 px-2 py-2 font-mono text-[10px] font-bold tracking-[0.15em] text-text-secondary">{title}</p>
-      {items.length === 0 ? <p className="m-0 px-2 py-3 text-xs text-text-secondary">{empty}</p> : (
-        <div className="stack-y-1">
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelect(item.id)}
-              aria-pressed={selectedId === item.id}
-              className={`library-select w-full rounded-xl border px-3 py-3 text-left transition-colors ${selectedId === item.id ? "border-border bg-tone-blue" : "border-transparent bg-bg-primary hover:bg-bg-secondary"}`}
-            >
-              <span className="flex items-center justify-between gap-2">
-                <strong className="truncate text-sm text-text-primary">{item.name}</strong>
-                {item.shared ? <Globe2 size={13} className="shrink-0 text-ink-blue" /> : <LockKeyhole size={13} className="shrink-0 text-text-secondary" />}
-              </span>
-              <small className="mt-1 block truncate text-xs text-text-secondary">{item.problemCount} 道题{!item.collaborative && ` · ${item.owner ? "我创建的" : item.ownerDisplayName || item.ownerUsername}`}</small>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <aside className="rounded-2xl border border-border bg-bg-primary p-3">
+      <label className="relative flex items-center">
+        <Search size={17} className="pointer-events-none absolute left-3 text-text-secondary" aria-hidden="true" />
+        <input type="search" aria-label={searchLabel} placeholder={searchLabel} value={query}
+          onChange={event => setQuery(event.target.value)} className="form-input min-h-11 min-w-0" style={{ paddingLeft: 38 }} />
+      </label>
+      <div className="my-3 flex flex-wrap gap-1 rounded-xl bg-bg-secondary p-1" role="group" aria-label="筛选题单">
+        {filters.map(([key, label]) =>
+          <button type="button" key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}
+            className={`min-h-11 min-w-11 flex-1 whitespace-nowrap rounded-lg px-1 text-sm font-semibold ${filter === key
+              ? "bg-bg-primary text-ink-blue shadow-xs" : "text-text-secondary hover:text-text-primary"}`}>
+            {label}
+          </button>)}
+      </div>
+      <p role="status" className="mb-2 px-2 text-xs text-text-secondary">
+        {loading ? "正在加载题单…" : `显示 ${results.length} / ${lists.length} 份题单`}
+      </p>
+      {!loading && !results.length && <p className="p-3 text-sm text-text-secondary">
+        {query ? "没有匹配的题单" : filter === "favorite" ? "还没有收藏题单" : "暂无题单"}
+      </p>}
+      <div className="grid max-h-[34vh] gap-2 overflow-y-auto p-1 lg:max-h-[65vh]">
+        {results.map(item => (
+          <button key={item.id} type="button" onClick={() => onSelect(item.id)}
+            aria-pressed={selectedId === item.id}
+            className="library-select min-w-0 rounded-xl border border-border bg-bg-primary p-3 text-left hover:bg-bg-secondary">
+            <span className="flex items-start justify-between gap-2">
+              <strong className="min-w-0 text-sm text-text-primary [overflow-wrap:anywhere]">{item.name}</strong>
+              <VisibilityBadge list={item} />
+            </span>
+            <span className="mt-2 flex items-center gap-2 text-xs text-text-secondary">
+              {item.favorite && <Star size={14} fill="currentColor" aria-label="已收藏" className="shrink-0 text-ink-blue" />}
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.archived ? "历届成员" : item.owner ? "我创建的" : item.ownerDisplayName || item.ownerUsername}</span>
+              <span className="shrink-0 tabular-nums">已完成 {item.completedCount} / {item.problemCount}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </aside>
   );
 }

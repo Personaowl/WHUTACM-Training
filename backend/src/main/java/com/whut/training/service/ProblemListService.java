@@ -6,7 +6,6 @@ import com.whut.training.domain.dto.ProblemListItemView;
 import com.whut.training.domain.dto.ProblemListSaveRequest;
 import com.whut.training.domain.dto.ProblemListSummary;
 import com.whut.training.domain.entity.User;
-import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.ProblemListRepository;
 import org.springframework.stereotype.Service;
@@ -19,7 +18,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** 个人题单与成员协作共享题单业务。 */
+/** 个人题单与只读分享业务。 */
 @Service
 public class ProblemListService implements ProblemListUseCase {
 
@@ -40,23 +39,21 @@ public class ProblemListService implements ProblemListUseCase {
 
     public List<ProblemListSummary> listVisible(User currentUser) {
         Long userId = requireUser(currentUser).getId();
-        List<ProblemListSummary> lists = repository.findVisible(userId);
-        if (lists.stream().anyMatch(ProblemListSummary::collaborative)) return lists;
-        repository.ensureCommunity(userId);
         return repository.findVisible(userId);
     }
 
     public ProblemListDetail get(User currentUser, Long listId) {
         User user = requireUser(currentUser);
         ProblemListSummary list = requireVisible(listId, user);
-        return new ProblemListDetail(list, repository.findItems(listId));
+        return new ProblemListDetail(list, repository.findItems(listId),
+                list.archived() ? null : repository.ownerAvatar(list.ownerUserId()),
+                repository.completedItems(listId, user.getId()));
     }
 
     @Transactional
     public ProblemListDetail create(User currentUser, ProblemListSaveRequest request) {
         User user = requireUser(currentUser);
         boolean shared = requestedShared(request);
-        if (shared && !isAdmin(user)) throw new BusinessException(403, "仅管理员可以发布共享题单");
         Long id = repository.createList(
                 user.getId(),
                 request.name().trim(),
@@ -73,7 +70,6 @@ public class ProblemListService implements ProblemListUseCase {
         repository.lockList(listId);
         ProblemListSummary existing = requireOwner(listId, user);
         boolean shared = requestedShared(request);
-        if (shared && !existing.shared() && !isAdmin(user)) throw new BusinessException(403, "仅管理员可以发布共享题单");
         if (existing.shared() && !shared && repository.hasOtherContributors(listId, user.getId())) {
             throw new BusinessException(409, "该共享题单已有其他成员贡献，不能改为私有");
         }
@@ -102,8 +98,7 @@ public class ProblemListService implements ProblemListUseCase {
     public ProblemListItemView addItem(User currentUser, Long listId, ProblemListItemRequest request) {
         User user = requireUser(currentUser);
         repository.lockList(listId);
-        ProblemListSummary list = requireVisible(listId, user);
-        if (!list.owner() && !list.collaborative()) throw new BusinessException(403, "该题单仅供阅读");
+        requireOwner(listId, user);
         ResolvedProblem problem = resolveProblem(request);
         if (repository.itemLinkExists(listId, problem.link(), null)) {
             throw new BusinessException(409, "该题目已经在当前题单中");
@@ -130,11 +125,12 @@ public class ProblemListService implements ProblemListUseCase {
             ProblemListItemRequest request
     ) {
         User user = requireUser(currentUser);
-        requireItemEditor(listId, itemId, user);
+        var previous = requireItemEditor(listId, itemId, user);
         ResolvedProblem problem = resolveProblem(request);
         if (repository.itemLinkExists(listId, problem.link(), itemId)) {
             throw new BusinessException(409, "该题目已经在当前题单中");
         }
+        if (!previous.link().equals(problem.link())) repository.resetCompletion(itemId);
         int updated = repository.updateItem(
                 itemId,
                 listId,
@@ -195,7 +191,7 @@ public class ProblemListService implements ProblemListUseCase {
     private ProblemListSummary requireOwner(Long listId, User user) {
         ProblemListSummary list = repository.findById(listId, user.getId())
                 .orElseThrow(() -> new BusinessException(404, "problem list not found"));
-        if (list.collaborative()) throw new BusinessException(403, "公共题单不能修改或删除");
+        if (list.archived()) throw new BusinessException(403, "历史投稿已归档，仅供阅读");
         if (!list.owner()) throw new BusinessException(403, "only the owner can modify this problem list");
         return list;
     }
@@ -204,21 +200,32 @@ public class ProblemListService implements ProblemListUseCase {
         return Boolean.TRUE.equals(request.shared());
     }
 
-    private void requireItemEditor(Long listId, Long itemId, User user) {
+    private ProblemListItemView requireItemEditor(Long listId, Long itemId, User user) {
         repository.lockList(listId);
-        ProblemListSummary list = requireVisible(listId, user);
-        ProblemListItemView item = repository.findItem(listId, itemId)
-                .orElseThrow(() -> new BusinessException(404, "problem list item not found"));
-        boolean allowed = list.collaborative()
-                ? isAdmin(user) || user.getId().equals(item.addedBy())
-                : list.owner();
-        if (!allowed) {
-            throw new BusinessException(403, "只能修改自己添加的题目");
-        }
+        requireOwner(listId, user);
+        return requireItem(listId, itemId);
     }
 
-    private static boolean isAdmin(User user) {
-        return user.getRole() == UserRole.ADMIN || user.getRole() == UserRole.SUPER_ADMIN;
+    private ProblemListItemView requireItem(Long listId, Long itemId) {
+        return repository.findItem(listId, itemId)
+                .orElseThrow(() -> new BusinessException(404, "problem list item not found"));
+    }
+
+    @Transactional
+    public void setFavorite(User currentUser, Long listId, boolean favorite) {
+        User user = requireUser(currentUser);
+        repository.lockList(listId);
+        if (!requireVisible(listId, user).shared()) throw new BusinessException(403, "只能收藏公开题单");
+        repository.setFavorite(listId, user.getId(), favorite);
+    }
+
+    @Transactional
+    public void setCompleted(User currentUser, Long listId, Long itemId, boolean completed) {
+        User user = requireUser(currentUser);
+        repository.lockList(listId);
+        requireVisible(listId, user);
+        requireItem(listId, itemId);
+        repository.setCompleted(itemId, user.getId(), completed);
     }
 
     private static User requireUser(User user) {

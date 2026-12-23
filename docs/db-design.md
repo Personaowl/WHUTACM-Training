@@ -109,7 +109,7 @@ CF 概览统计最多读取最近 10000 条提交，不能宣称覆盖任意大�
 
 前者每场保存一份规范化榜单 JSON 快照及同步时间，不存 CF 凭据或外部原始响应。快照包含参赛行和覆盖账号、赛制、可用的 ICPC 明细，以及按账号聚合的赛后补题题号和读取状态；旧快照无需迁移，但要重新同步才能补齐缺少的字段。后者保存题解名称、上传者 ID、大小、上传时间和原始二进制，列表不读取文件内容。两表外键仅关联本站训练赛，删除训练赛时由数据库级联清理，业务库备份包含这些数据。
 
-## 6. 一级题单（2 表）
+## 6. 一级题单（4 表）
 
 ### platform_detail_snapshot（另新增 1 表）
 
@@ -119,8 +119,10 @@ CF 概览统计最多读取最近 10000 条提交，不能宣称覆盖任意大�
 | --- | --- | --- |
 | problem_list | id、owner_user_id、name VARCHAR(80)、description VARCHAR(500)、is_shared、created_at、updated_at | owner_user_id、(is_shared,updated_at) 索引；无 parent_id，不支持嵌套 |
 | problem_list_item | id、list_id、added_by BIGINT、title VARCHAR(255)、link VARCHAR(1000)、note VARCHAR(1000)、problem_key、rating、tags、sort_order、created_at | (list_id,sort_order,id)、problem_key 索引；同题单重复链接由服务检查，未建唯一键 |
+| problem_list_favorite | user_id、list_id | 联合主键，收藏公开题单 |
+| problem_list_completion | user_id、item_id | 联合主键，记录个人手动完成状态 |
 
-problem_list 新增可空唯一列 community_key。值 community 的唯一系统题单供全员投稿，首次读取列表时 INSERT IGNORE 创建，其 owner_user_id 仅为存储兼容字段、不授予该用户额外权限；元数据不可修改/删除。其他旧题单该列均为 NULL，is_shared=1 只表示只读分享，只有创建者维护。added_by 仅在公共投稿中授予作者修改权限；管理员可维护公共投稿但不能修改他人只读分享。写操作在事务中锁题单行后检查权限及重复链接。升级不删除/搬迁旧题目，完整备份即可迁移。
+problem_list.community_key = community 的旧投稿只读归档，不授予占位账号写权限。其他题单以 is_shared 控制公开，官方标识由当前作者角色决定。收藏与完成标记在关联对象删除时级联清理。
 
 ## 7. 周训练与说明审核（2 表）
 

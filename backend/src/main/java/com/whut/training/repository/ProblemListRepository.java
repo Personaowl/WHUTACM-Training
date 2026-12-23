@@ -27,13 +27,6 @@ public class ProblemListRepository {
                 (rs, rowNum) -> rs.getLong(1), listId);
     }
 
-    public void ensureCommunity(Long userId) {
-        jdbcTemplate.update("""
-                INSERT IGNORE INTO problem_list(owner_user_id,name,is_shared,community_key)
-                VALUES (?, '公共题单', 1, 'community')
-                """, userId);
-    }
-
     public boolean hasOtherContributors(Long listId, Long ownerId) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM problem_list_item WHERE list_id = ? AND added_by <> ?",
@@ -41,45 +34,59 @@ public class ProblemListRepository {
         return count != null && count > 0;
     }
 
+    // Keep large avatar data out of the directory. Both counts are scoped to one list.
+    private static final String SUMMARY = """
+            SELECT l.id, l.owner_user_id, l.name, l.description, l.is_shared, l.community_key,
+                   l.created_at, l.updated_at, u.username, u.display_name,
+                   CASE WHEN l.is_shared = 1 AND l.community_key IS NULL AND u.role IN ('ADMIN','SUPER_ADMIN')
+                        THEN 1 ELSE 0 END AS official,
+                   f.list_id IS NOT NULL AS favorite,
+                   (SELECT COUNT(*) FROM problem_list_item i WHERE i.list_id = l.id) AS problem_count,
+                   (SELECT COUNT(*) FROM problem_list_item i JOIN problem_list_completion c ON c.item_id = i.id
+                    WHERE i.list_id = l.id AND c.user_id = ?) AS completed_count
+            FROM problem_list l JOIN users u ON u.id = l.owner_user_id
+            LEFT JOIN problem_list_favorite f ON f.list_id = l.id AND f.user_id = ?
+            """;
+
     public List<ProblemListSummary> findVisible(Long viewerUserId) {
-        return jdbcTemplate.query(
-                """
-                SELECT l.id, l.owner_user_id, l.name, l.description, l.is_shared, l.community_key,
-                       l.created_at, l.updated_at, u.username, u.display_name,
-                       COUNT(i.id) AS problem_count
-                FROM problem_list l
-                INNER JOIN users u ON u.id = l.owner_user_id
-                LEFT JOIN problem_list_item i ON i.list_id = l.id
-                WHERE l.owner_user_id = ? OR l.is_shared = 1
-                GROUP BY l.id, l.owner_user_id, l.name, l.description, l.is_shared, l.community_key,
-                         l.created_at, l.updated_at, u.username, u.display_name
-                ORDER BY CASE WHEN l.community_key = 'community' THEN 0 ELSE 1 END,
-                         CASE WHEN l.owner_user_id = ? THEN 0 ELSE 1 END,
+        return jdbcTemplate.query(SUMMARY + """
+                WHERE (l.owner_user_id = ? OR l.is_shared = 1)
+                  AND (l.community_key IS NULL OR EXISTS (SELECT 1 FROM problem_list_item i WHERE i.list_id = l.id))
+                ORDER BY official DESC, CASE WHEN l.community_key IS NULL THEN 0 ELSE 1 END,
                          l.updated_at DESC, l.id DESC
-                """,
-                (rs, rowNum) -> mapSummary(rs, viewerUserId),
-                viewerUserId,
-                viewerUserId
-        );
+                """, (rs, rowNum) -> mapSummary(rs, viewerUserId), viewerUserId, viewerUserId, viewerUserId);
     }
 
     public Optional<ProblemListSummary> findById(Long listId, Long viewerUserId) {
-        List<ProblemListSummary> rows = jdbcTemplate.query(
-                """
-                SELECT l.id, l.owner_user_id, l.name, l.description, l.is_shared, l.community_key,
-                       l.created_at, l.updated_at, u.username, u.display_name,
-                       COUNT(i.id) AS problem_count
-                FROM problem_list l
-                INNER JOIN users u ON u.id = l.owner_user_id
-                LEFT JOIN problem_list_item i ON i.list_id = l.id
-                WHERE l.id = ?
-                GROUP BY l.id, l.owner_user_id, l.name, l.description, l.is_shared, l.community_key,
-                         l.created_at, l.updated_at, u.username, u.display_name
-                """,
-                (rs, rowNum) -> mapSummary(rs, viewerUserId),
-                listId
-        );
-        return rows.stream().findFirst();
+        return jdbcTemplate.query(SUMMARY + " WHERE l.id = ?", (rs, rowNum) -> mapSummary(rs, viewerUserId),
+                viewerUserId, viewerUserId, listId).stream().findFirst();
+    }
+
+    public String ownerAvatar(Long ownerId) {
+        return jdbcTemplate.queryForObject("SELECT avatar_url FROM users WHERE id = ?", String.class, ownerId);
+    }
+
+    public List<Long> completedItems(Long listId, Long userId) {
+        return jdbcTemplate.queryForList("""
+                SELECT c.item_id FROM problem_list_completion c JOIN problem_list_item i ON i.id = c.item_id
+                WHERE i.list_id = ? AND c.user_id = ?
+                """, Long.class, listId, userId);
+    }
+
+    public void setFavorite(Long listId, Long userId, boolean favorite) {
+        jdbcTemplate.update(favorite
+                ? "INSERT IGNORE INTO problem_list_favorite(user_id, list_id) VALUES (?, ?)"
+                : "DELETE FROM problem_list_favorite WHERE user_id = ? AND list_id = ?", userId, listId);
+    }
+
+    public void setCompleted(Long itemId, Long userId, boolean completed) {
+        jdbcTemplate.update(completed
+                ? "INSERT IGNORE INTO problem_list_completion(user_id, item_id) VALUES (?, ?)"
+                : "DELETE FROM problem_list_completion WHERE user_id = ? AND item_id = ?", userId, itemId);
+    }
+
+    public void resetCompletion(Long itemId) {
+        jdbcTemplate.update("DELETE FROM problem_list_completion WHERE item_id = ?", itemId);
     }
 
     public List<ProblemListItemView> findItems(Long listId) {
@@ -278,15 +285,19 @@ public class ProblemListRepository {
 
     private static ProblemListSummary mapSummary(java.sql.ResultSet rs, Long viewerUserId) throws java.sql.SQLException {
         Long ownerUserId = rs.getLong("owner_user_id");
+        boolean archived = "community".equals(rs.getString("community_key"));
         return new ProblemListSummary(
                 rs.getLong("id"),
                 rs.getString("name"),
                 rs.getString("description"),
-                ownerUserId,
-                rs.getString("username"),
-                rs.getString("display_name"),
+                archived ? null : ownerUserId,
+                archived ? null : rs.getString("username"),
+                archived ? null : rs.getString("display_name"),
                 rs.getBoolean("is_shared"),
-                "community".equals(rs.getString("community_key")),
+                archived,
+                rs.getBoolean("official"),
+                rs.getBoolean("favorite"),
+                rs.getInt("completed_count"),
                 rs.getInt("problem_count"),
                 ownerUserId.equals(viewerUserId) && rs.getString("community_key") == null,
                 timestampText(rs.getTimestamp("created_at")),

@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import AuthFrame from "../components/ui/AuthFrame";
 import { useAuth } from "../context/AuthContext";
 
 export default function LoginPage() {
   const { login } = useAuth();
-  const navigate = useNavigate();
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -20,9 +19,7 @@ export default function LoginPage() {
         username: account.trim(),
         password,
       });
-      if (result.ok) {
-        navigate("/");
-      } else {
+      if (!result.ok) {
         setMessage(result.message);
       }
     } catch {

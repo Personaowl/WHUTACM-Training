@@ -18,11 +18,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/** 登录用户的个人题单与全员协作共享题单接口。 */
+/** 登录用户的题单、个人收藏与进度。 */
 @RestController
 @RequestMapping("/api/problem-lists")
 public class ProblemListController {
@@ -59,6 +61,18 @@ public class ProblemListController {
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         problemListService.delete(requireCurrentUser(), id);
+        return ApiResponse.ok();
+    }
+
+    @PutMapping("/{id}/favorite")
+    public ApiResponse<Void> favorite(@PathVariable Long id, @RequestParam boolean favorite) {
+        problemListService.setFavorite(requireCurrentUser(), id, favorite);
+        return ApiResponse.ok();
+    }
+
+    @PutMapping("/{id}/items/{itemId}/completion")
+    public ApiResponse<Void> completion(@PathVariable Long id, @PathVariable Long itemId, @RequestParam boolean completed) {
+        problemListService.setCompleted(requireCurrentUser(), id, itemId, completed);
         return ApiResponse.ok();
     }
 

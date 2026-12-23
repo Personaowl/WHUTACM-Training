@@ -116,14 +116,16 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 
 ## 4. 题单
 
-前缀 `/api/problem-lists`，均需登录。可读自己的题单及所有共享题单。摘要字段 collaborative=true 表示全站唯一公共投稿题单（系统创建），允许全员加题，作者及管理员维护投稿；不能修改元数据或删除整单。shared=true、collaborative=false 为只读分享，仅创建者可以写入。发布新只读题单仅限管理员。
+前缀 `/api/problem-lists`，均需登录。可读自己的题单及所有共享题单。所有成员可发布，仅作者可维护。摘要含 official（管理员公开）、archived（旧投稿归档）、favorite 和 completedCount（本人收藏与完成数）。
 
 | 方法与路径 | 请求 / 返回 |
 | --- | --- |
 | GET /api/problem-lists | 可见题单摘要列表 |
-| GET /api/problem-lists/{id} | 题单摘要与条目 |
+| GET /api/problem-lists/{id} | 题单摘要与条目、ownerAvatarUrl、本人 completedItemIds |
 | POST /api/problem-lists | name（必填，最多 80）、description（最多 500）、shared |
-| PATCH /api/problem-lists/{id} | 同创建字段；仅创建者；公共题单不可修改；新发布 shared=true 需管理员 |
+| PATCH /api/problem-lists/{id} | 同创建字段；仅创建者；历史投稿归档不可修改 |
+| PUT /api/problem-lists/{id}/favorite?favorite=true | 收藏公开题单，false 取消 |
+| PUT /api/problem-lists/{id}/items/{itemId}/completion?completed=true | 本人手动标记完成，false 撤销 |
 | DELETE /api/problem-lists/{id} | 删除题单及条目 |
 | POST /api/problem-lists/{id}/items | 添加条目 |
 | PATCH /api/problem-lists/{id}/items/{itemId} | 更新条目 |

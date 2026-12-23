@@ -1,14 +1,20 @@
 export function visibleProblemLists(lists, sharedOnly = false) {
-  return (lists || []).filter((list) => sharedOnly ? list.shared : list.owner && !list.collaborative);
+  return (lists || []).filter(list => sharedOnly ? list.shared : list.owner && !list.archived);
 }
 
-export function canEditProblem(list, problem, userId, isAdmin = false) {
-  if (!list || !problem || userId == null) return false;
-  if (list.owner && !list.collaborative) return true;
-  if (!list.shared) return false;
-  return Boolean(list.collaborative) && (isAdmin || (problem.addedBy != null && String(problem.addedBy) === String(userId)));
+export function filterProblemLists(lists, query, filter) {
+  const term = query.trim().toLowerCase();
+  return lists.filter(list => {
+    if (filter === "favorite" && !list.favorite) return false;
+    if (filter === "official" && !list.official) return false;
+    if (filter === "public" && (!list.shared || list.official || list.archived)) return false;
+    if (filter === "private" && list.shared) return false;
+    if (filter === "published" && !list.shared) return false;
+    return !term || [list.name, list.ownerDisplayName, list.ownerUsername]
+      .some(value => value?.toLowerCase().includes(term));
+  });
 }
 
 export function canAddProblem(list) {
-  return Boolean(list && (list.collaborative || list.owner));
+  return Boolean(list?.owner && !list.archived);
 }

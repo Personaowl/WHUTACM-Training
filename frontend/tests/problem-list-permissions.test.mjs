@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canEditProblem, visibleProblemLists } from "../src/utils/problemListPermissions.js";
+import { canAddProblem, filterProblemLists, visibleProblemLists } from "../src/utils/problemListPermissions.js";
 
 test("personal and shared pages select their own lists", () => {
   const lists = [{ owner: true, shared: false }, { owner: false, shared: true }, { owner: true, shared: true }];
@@ -8,19 +8,18 @@ test("personal and shared pages select their own lists", () => {
   assert.equal(visibleProblemLists(lists, true).length, 2);
 });
 
-test("shared contributors edit only their own problems; owner and admin moderate", () => {
-  const list = { owner: false, shared: true, collaborative: true };
-  assert.equal(canEditProblem(list, { addedBy: 2 }, 2), true);
-  assert.equal(canEditProblem(list, { addedBy: 3 }, 2), false);
-  assert.equal(canEditProblem(list, { addedBy: 3 }, 2, true), true);
-  assert.equal(canEditProblem({ owner: true }, { addedBy: 3 }, 2), true);
-  assert.equal(canEditProblem({ owner: false, shared: false }, { addedBy: 2 }, 2, true), false);
-  assert.equal(canEditProblem(list, { addedBy: null }, 2), false);
-  assert.equal(canEditProblem(list, { addedBy: 2 }, null), false);
+test("only the author can write, and historic submissions stay archived", () => {
+  assert.equal(canAddProblem({ owner: true, shared: true }), true);
+  assert.equal(canAddProblem({ owner: true, archived: true }), false);
+  assert.equal(canAddProblem({ owner: false, shared: true }), false);
 });
 
-test("published lists stay read-only even for admins and past contributors", () => {
-  const list = { owner: false, shared: true, collaborative: false };
-  assert.equal(canEditProblem(list, { addedBy: 2 }, 2, true), false);
-  assert.equal(canEditProblem(list, { addedBy: 2 }, 2), false);
+test("search filters author and title without confusing favorites, official and archived lists", () => {
+  const official = { shared: true, name: "DP", official: true, ownerDisplayName: "老师" };
+  const member = { shared: true, name: "图论", ownerUsername: "Owl", favorite: true };
+  const lists = [official, member, { shared: true, archived: true }];
+  assert.deepEqual(filterProblemLists(lists, " owL ", "favorite"), [member]);
+  assert.deepEqual(filterProblemLists(lists, "", "public"), [member]);
+  assert.deepEqual(filterProblemLists(lists, "dp", "official"), [official]);
+  assert.deepEqual(filterProblemLists(lists, "老师", "all"), [official]);
 });

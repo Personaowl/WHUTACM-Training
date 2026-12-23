@@ -133,13 +133,14 @@
 .app-content .weekly-training-page > div.bg-bg-primary.border { background: linear-gradient(140deg, light-dark(#f6fbf9, var(--surface-subtle)), var(--paper) 35%); }
 .app-content .profile-page > .bg-bg-primary.border { background: linear-gradient(115deg, var(--panel-tint), var(--paper) 60%, var(--surface-subtle)); }
 .profile-identity-header { background: linear-gradient(110deg, var(--panel-tint), var(--paper) 78%); }
-.app-content .library-stats > div.bg-bg-primary.border { background: linear-gradient(125deg, var(--panel-tint), var(--paper) 80%); border-color: var(--accent-line); }
-.app-content .library-stats > div.bg-bg-primary.border:nth-child(2) { background: linear-gradient(125deg, light-dark(#f6f0ff, var(--violet-soft)), var(--paper) 80%); border-color: var(--violet-line); }
-.app-content .library-stats > div.bg-bg-primary.border:nth-child(3) { background: linear-gradient(125deg, light-dark(#edf9f4, var(--teal-soft)), var(--paper) 80%); border-color: var(--mint-line); }
-.library-stats > div:nth-child(2) > span { background: var(--violet-soft); color: var(--violet-ink); }
-.library-stats > div:nth-child(3) > span { background: var(--teal-soft); color: var(--mint-ink); }
 .library-detail-heading { background: linear-gradient(110deg, var(--panel-tint), var(--paper)); }
-.library-select[aria-pressed="true"] { border-color: var(--accent-line); background: linear-gradient(105deg, var(--accent-soft), var(--surface-subtle)); box-shadow: inset 3px 0 0 var(--accent); }
+.app-content .library-workspace button.library-select[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: linear-gradient(105deg, var(--accent-soft), var(--surface-subtle));
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+.library-select[aria-pressed="true"] strong { color: var(--accent-strong); }
+.library-select strong { text-wrap: balance; }
 .library-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .auth-title-row { display: flex; align-items: center; gap: 14px; }
 .auth-title-row .page-icon { width: 46px; height: 46px; border-radius: 14px; }
@@ -155,9 +156,18 @@
 .app-content table th { background: light-dark(#e4edfd, var(--accent-soft)); color: light-dark(#304e76, var(--blue-ink)); }
 .app-content .library-workspace { align-items: start; }
 .library-workspace > aside, .library-workspace > main { min-width: 0; }
-.library-problem-row { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; gap: 14px; align-items: start; padding: 20px; border: var(--border-ui) solid var(--line); border-radius: 16px; background: linear-gradient(115deg, var(--paper), light-dark(#f8fbff, var(--surface-subtle))); transition: border-color var(--motion-feedback), box-shadow var(--motion-feedback); }
+.library-problem-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 14px; align-items: start; padding: 16px; overflow-wrap: anywhere; border: var(--border-ui) solid var(--line); border-radius: 16px; background: linear-gradient(115deg, var(--paper), light-dark(#f8fbff, var(--surface-subtle))); transition: border-color var(--motion-feedback), box-shadow var(--motion-feedback); }
 .library-problem-row:hover, .library-problem-row:focus-within { border-color: light-dark(#8faed5, var(--line)); box-shadow: 0 4px 14px #214d7d09; }
-.library-problem-index { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: white; background: linear-gradient(135deg, var(--action-fill), var(--action-end)); font-size: var(--ui-small); font-weight: 750; font-variant-numeric: tabular-nums; }
+.library-progress { display: block; width: 100%; height: 8px; appearance: none; border: none; border-radius: 6px; overflow: hidden; background: var(--line); }
+.library-progress::-webkit-progress-bar { background: var(--line); }
+.library-progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; }
+.library-progress::-moz-progress-bar { background: var(--accent); }
+.library-complete { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 6px 8px; min-width: 54px; min-height: 54px; white-space: nowrap; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-subtle); color: var(--muted); font-size: .75rem; font-weight: 650; }
+.library-complete:hover { border-color: var(--accent); color: var(--accent-strong); }
+.library-complete[aria-pressed="true"] { color: var(--mint-ink); background: var(--teal-soft); border-color: var(--mint-line); }
+.library-workspace button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.library-workspace .library-select { overflow-wrap: anywhere; }
+.library-workspace > main { container-type: inline-size; }
 .library-problem-content { min-width: 0; }
 .library-problem-title { display: inline-flex; align-items: baseline; gap: 7px; max-width: 100%; color: var(--ink); font-size: var(--ui-item); font-weight: 750; line-height: 1.5; }
 .library-problem-title > span { min-width: 0; overflow-wrap: anywhere; }
@@ -172,10 +182,9 @@
 .app-content .problem-list-add.is-compact { min-width: 44px; width: 44px; min-height: 44px; }
 .surface-sheen { position: absolute; z-index: 2; inset: -40% auto -40% 0; width: 34%; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent, light-dark(#ffffff70, var(--surface-subtle)), transparent); transform: translateX(-160%) skewX(-18deg); animation: surface-light-pass 14s linear 600ms infinite both; }
 @keyframes surface-light-pass { 0% { transform: translateX(-160%) skewX(-18deg); opacity: 0; } 6% { opacity: .38; } 35% { opacity: .38; } 43%, 100% { transform: translateX(440%) skewX(-18deg); opacity: 0; } }
-@media (max-width: 760px) {
-  .library-problem-row { grid-template-columns: 34px minmax(0,1fr); gap: 12px; padding: 16px; }
-  .library-problem-index { width: 34px; height: 34px; border-radius: 9px; }
-  .library-problem-actions { grid-column: 2; justify-content: flex-end; flex-wrap: wrap; }
+@container (max-width: 560px) {
+  .library-problem-row { grid-template-columns: auto minmax(0,1fr); gap: 10px; padding: 12px; }
+  .library-problem-actions { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   .surface-sheen { display: none; animation: none; }

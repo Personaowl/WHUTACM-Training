@@ -353,6 +353,26 @@ public class MySqlInitializer implements DatabaseInitializer {
                 """);
 
         jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS problem_list_favorite (
+                    user_id BIGINT NOT NULL,
+                    list_id BIGINT NOT NULL,
+                    PRIMARY KEY (user_id, list_id),
+                    FOREIGN KEY (list_id) REFERENCES problem_list(id) ON DELETE CASCADE,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """);
+
+        jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS problem_list_completion (
+                    user_id BIGINT NOT NULL,
+                    item_id BIGINT NOT NULL,
+                    PRIMARY KEY (user_id, item_id),
+                    FOREIGN KEY (item_id) REFERENCES problem_list_item(id) ON DELETE CASCADE,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """);
+
+        jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS weekly_training_record (
                     week_start VARCHAR(10) NOT NULL,
                     user_id BIGINT NOT NULL,

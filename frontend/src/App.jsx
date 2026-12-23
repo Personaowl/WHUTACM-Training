@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import AppLayout from "./components/layout/AppLayout";
 import "./Refinements.css";
@@ -28,6 +28,7 @@ const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function AuthGuard({ children }) {
+  const { pathname, search } = useLocation();
   const { isAuthenticated, isLoading } = useAuth();
   if (isLoading) {
     return (
@@ -37,7 +38,8 @@ function AuthGuard({ children }) {
     );
   }
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    const list = pathname === "/shared-problem-lists" ? new URLSearchParams(search).get("list") : null;
+    return <Navigate to="/login" state={{ list }} replace />;
   }
   return children;
 }
@@ -56,8 +58,9 @@ function AdminGuard({ children }) {
 
 function GuestGuard({ children }) {
   const { isAuthenticated } = useAuth();
+  const list = useLocation().state?.list;
   if (isAuthenticated) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={/^\d+$/.test(list) ? `/shared-problem-lists?list=${list}` : "/"} replace />;
   }
   return children;
 }

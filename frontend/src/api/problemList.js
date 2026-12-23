@@ -6,6 +6,18 @@ export async function listProblemLists() {
   return res.data;
 }
 
+export async function setListFavorite(id, favorite) {
+  const res = await http.put(`/api/problem-lists/${id}/favorite`, null, { params: { favorite }, headers: authHeaders() });
+  return res.data;
+}
+
+export async function setProblemCompleted(id, itemId, completed) {
+  const res = await http.put(`/api/problem-lists/${id}/items/${itemId}/completion`, null, {
+    params: { completed }, headers: authHeaders(),
+  });
+  return res.data;
+}
+
 export async function getProblemList(id) {
   const res = await http.get(`/api/problem-lists/${id}`, { headers: authHeaders() });
   return res.data;
