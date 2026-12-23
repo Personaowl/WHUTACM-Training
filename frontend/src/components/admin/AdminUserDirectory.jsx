@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { getUserDirectoryAvatars } from "../../api/admin";
 import EmptyState from "../ui/EmptyState";
@@ -10,20 +11,27 @@ import "./AdminUserDirectory.css";
 const PLATFORMS = [["codeforces", "Codeforces"], ["atcoder", "AtCoder"], ["nowcoder", "Nowcoder"], ["luogu", "洛谷"]];
 const ROLES = [["USER", "普通用户"], ["ADMIN", "管理员"], ["SUPER_ADMIN", "超级管理员"]];
 const MEMBER_TYPES = [["REGULAR", "普通成员"], ["ACTIVE_TEAM", "现役队员"]];
+const MEMBERSHIP_FILTERS = [["", "全部身份"], ...MEMBER_TYPES];
+const BINDING_FILTERS = [["", "全部绑定状态"], ["all", "四个平台均已绑定"],
+  ...PLATFORMS.map(([key, label]) => [key, "未绑定 " + label])];
 const PAGE_SIZE = 20;
 const FIELD = "directory-field";
 
-function CenteredSelect({ children, className = "", ...props }) {
+function CenteredSelect({ options, value, className = "", ...props }) {
   return <span className={"directory-select " + className}>
-    <select className={FIELD} {...props}>{children}</select>
+    <select className={FIELD} value={value} {...props}>
+      {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select>
+    <span className="directory-select-value" aria-hidden="true">
+      {options.find(([key]) => key === value)?.[1] ?? options[0][1]}
+    </span>
     <ChevronDown size={15} aria-hidden="true" />
   </span>;
 }
 
 function RowSelect({ label, options, onChange, ...props }) {
-  return <CenteredSelect className="is-in-row" aria-label={label} onChange={event => onChange(event.target.value)} {...props}>
-    {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-  </CenteredSelect>;
+  return <CenteredSelect className="is-in-row" aria-label={label} options={options}
+    onChange={event => onChange(event.target.value)} {...props} />;
 }
 
 function BindingCell({ account, groupStart }) {
@@ -54,10 +62,11 @@ function useDirectoryAvatars(ids) {
 
 export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId, editing, resettingUserId,
   onRoleChange, onMemberTypeChange, onResetPassword }) {
-  const [search, setSearch] = useState("");
-  const [membership, setMembership] = useState("");
-  const [binding, setBinding] = useState("");
-  const [page, setPage] = useState(1);
+  const previous = useLocation().state?.directory;
+  const [search, setSearch] = useState(previous?.search ?? "");
+  const [membership, setMembership] = useState(previous?.membership ?? "");
+  const [binding, setBinding] = useState(previous?.binding ?? "");
+  const [page, setPage] = useState(previous?.page ?? 1);
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     return users.filter(user => {
@@ -86,17 +95,10 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
         </span>
       </label>
       <label>成员身份
-        <CenteredSelect value={membership} onChange={event => setFilter(setMembership, event)}>
-          <option value="">全部身份</option>
-          {MEMBER_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </CenteredSelect>
+        <CenteredSelect options={MEMBERSHIP_FILTERS} value={membership} onChange={event => setFilter(setMembership, event)} />
       </label>
       <label>平台绑定
-        <CenteredSelect value={binding} onChange={event => setFilter(setBinding, event)}>
-          <option value="">全部绑定状态</option>
-          <option value="all">四个平台均已绑定</option>
-          {PLATFORMS.map(([key, label]) => <option key={key} value={key}>未绑定 {label}</option>)}
-        </CenteredSelect>
+        <CenteredSelect options={BINDING_FILTERS} value={binding} onChange={event => setFilter(setBinding, event)} />
       </label>
     </div>
     <div className="directory-summary">
@@ -127,14 +129,16 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
               const name = user.displayName || user.username;
               return <tr key={user.id}>
                 <th scope="row" className="directory-account">
-                  <div className="directory-account-inner">
+                  <Link className="directory-account-inner" to={`/members/${user.id}`}
+                    state={{ directory: { search, membership, binding, page: currentPage } }}
+                    aria-label={`查看 ${name} 的个人主页`}>
                     <UserAvatar user={{ ...user, avatarUrl: user.hasAvatar ? avatars[user.id] : null }} size={34} decorative />
                     <div>
                       <strong><MemberName user={user} /></strong>
                       {[user.username !== name ? user.username : null, user.email !== user.username ? user.email : null]
                         .filter(Boolean).map((label, index) => <small key={index}>{label}</small>)}
                     </div>
-                  </div>
+                  </Link>
                 </th>
                 <td className="directory-group-start">{user.realName || "—"}</td>
                 <td>{user.college || "—"}</td>

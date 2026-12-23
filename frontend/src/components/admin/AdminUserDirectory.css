@@ -17,6 +17,7 @@
   background: linear-gradient(120deg, var(--surface-subtle), var(--paper) 68%);
 }
 .directory-toolbar label { display: grid; gap: 6px; font-size: var(--ui-small); font-weight: 700; }
+.directory-toolbar label:not(.directory-search-label) { text-align: center; }
 .directory-search-label { flex: 1 1 16rem; min-width: 0; }
 .directory-select, .directory-search { position: relative; display: inline-flex; max-width: 100%; align-items: center; }
 .directory-field {
@@ -37,12 +38,31 @@
 .directory-select select {
   appearance: none;
   padding-inline: 30px;
+  color: transparent;
   text-align: center;
   text-align-last: center;
   cursor: pointer;
 }
+.directory-select option { color: var(--ink); background: var(--paper); }
+/* Keep native keyboard and dropdown behavior, but center the label independently of the arrow. */
+.directory-select-value {
+  position: absolute;
+  inset: 0 26px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: var(--ui-small);
+  line-height: 1.25;
+}
 .directory-select select:disabled { opacity: .66; cursor: wait; }
+.directory-select select:disabled ~ .directory-select-value { opacity: .66; }
 .directory-select.is-in-row { width: 100%; min-width: max-content; }
+@media (forced-colors: active) {
+  .directory-select select { color: CanvasText; }
+  .directory-select-value { display: none; }
+}
 
 .directory-summary {
   display: flex;
@@ -99,7 +119,17 @@
 .directory-table tbody tr:is(:hover, :focus-within) { --directory-row: var(--soft); }
 .app-content .directory-table tbody :is(th, td) { background: var(--directory-row); }
 .app-content .directory-table tbody tr:last-child > * { border-block-end: 0; }
-.directory-account-inner { display: flex; align-items: center; gap: 10px; }
+.directory-account-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-radius: 8px;
+  color: var(--accent-strong);
+  text-decoration: none;
+}
+.directory-account-inner:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }
+.directory-account-inner:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
 .directory-account-inner > div { min-width: 0; max-width: 15rem; overflow-wrap: anywhere; }
 .directory-account-inner strong, .directory-account-inner small { display: block; white-space: normal; }
 .directory-account-inner small { font-size: 13px; font-weight: 500; color: var(--muted); }

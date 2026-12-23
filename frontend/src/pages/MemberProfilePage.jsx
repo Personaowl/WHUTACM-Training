@@ -1,7 +1,7 @@
 import { themeInk } from "../utils/themeColor";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { getPublicProfile } from "../api/user";
 import CodeforcesOverview from "../components/profile/CodeforcesOverview";
 import UserAvatar from "../components/ui/UserAvatar";
@@ -11,6 +11,13 @@ import { getRatingMeta } from "../utils/cf";
 
 export default function MemberProfilePage() {
   const { id } = useParams();
+  const directory = useLocation().state?.directory;
+  const backLink = (
+    <Link to={directory ? "/admin/users" : "/leaderboard"} state={directory ? { directory } : null}
+      className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary no-underline">
+      <ArrowLeft size={15} aria-hidden="true" /> {directory ? "返回用户管理" : "返回排行榜"}
+    </Link>
+  );
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -51,9 +58,7 @@ export default function MemberProfilePage() {
     return (
       <div className="text-center py-16">
         <p className="text-error">{error || "成员不存在"}</p>
-        <Link to="/leaderboard" className="text-sm text-text-secondary">
-          返回排行榜
-        </Link>
+        {backLink}
       </div>
     );
   }
@@ -61,12 +66,7 @@ export default function MemberProfilePage() {
   const ratingMeta = getRatingMeta(profile.codeforcesRating);
   return (
     <div className="stack-y-5">
-      <Link
-        to="/leaderboard"
-        className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-text-primary no-underline"
-      >
-        <ArrowLeft size={15} /> 返回排行榜
-      </Link>
+      {backLink}
 
       <section className="bg-bg-primary border border-border rounded-ui p-5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
