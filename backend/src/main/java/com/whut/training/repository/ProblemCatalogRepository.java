@@ -15,6 +15,13 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Shared local CF catalog, random selection and revision-aware tag cache. */
 @Repository
 public class ProblemCatalogRepository {
+    // Match the whole comma-delimited CF tag, including its literal leading asterisk.
+    private static final String DAILY_CANDIDATES = """
+            FROM cf_problem p
+            WHERE p.source_contest_id IS NULL AND p.is_interactive = 0 AND p.rating BETWEEN ? AND ?
+              AND LOWER(COALESCE(p.tags, '')) NOT REGEXP '(^|,) *[*]special problem *(,|$)'
+            """;
+
     private final JdbcTemplate jdbcTemplate;
     private final Object practiceTagsLock = new Object();
     private final AtomicLong practiceTagsRevision = new AtomicLong();
@@ -116,9 +123,7 @@ public class ProblemCatalogRepository {
     // The index picker makes the two-stage draw deterministic in repository tests.
     Optional<CfProblem> findDailySlotCandidate(int min, int max, LocalDate date, LocalDate cutoff,
                                              java.util.function.IntUnaryOperator ratingIndex) {
-        String sql = """
-                FROM cf_problem p
-                WHERE p.source_contest_id IS NULL AND p.is_interactive = 0 AND p.rating BETWEEN ? AND ?
+        String sql = DAILY_CANDIDATES + """
                   AND NOT EXISTS (
                       SELECT 1 FROM daily_problem_slot s
                       WHERE s.date = ? AND s.is_redrawn = 0 AND s.problem_key = p.problem_key
@@ -150,32 +155,18 @@ public class ProblemCatalogRepository {
                 .stream().findFirst();
     }
 
-    /**
-     * 在指定 rating 范围内随机抽取题目，并排除最近重复题。
-     *
-     * @param minRating        最小 rating。
-     * @param maxRating        最大 rating。
-     * @param noRepeatAfterDate 不允许重复的起始日期。
-     * @return 随机题目。
-     */
-    public Optional<CfProblem> findRandomProblem(Integer minRating, Integer maxRating, LocalDate noRepeatAfterDate) {
+    /** 旧版单题也遵守每日题过滤规则；cutoff 为空时仅放宽历史排重。 */
+    public Optional<CfProblem> findLegacyDailyCandidate(int minRating, int maxRating, LocalDate cutoff) {
         String sql = """
                 SELECT problem_key, contest_id, problem_index, name, rating, tags, is_interactive, source_contest_id, solved_count, source_url
-                FROM cf_problem p
-                WHERE p.source_contest_id IS NULL
-                  AND p.is_interactive = 0
-                  AND p.rating IS NOT NULL
-                  AND p.rating BETWEEN ? AND ?
-                  AND NOT EXISTS (
-                    SELECT 1 FROM daily_problem d
-                    WHERE d.problem_key = p.problem_key
-                      AND d.date >= ?
-                  )
-                ORDER BY RAND()
-                LIMIT 1
-                """;
-        List<CfProblem> rows = jdbcTemplate.query(sql, cfProblemRowMapper, minRating, maxRating, noRepeatAfterDate.toString());
-        return rows.stream().findFirst();
+                """ + DAILY_CANDIDATES;
+        var params = new java.util.ArrayList<Object>(List.of(minRating, maxRating));
+        if (cutoff != null) {
+            sql += " AND NOT EXISTS (SELECT 1 FROM daily_problem d WHERE d.problem_key = p.problem_key AND d.date >= ?)";
+            params.add(cutoff.toString());
+        }
+        return jdbcTemplate.query(sql + " ORDER BY RAND() LIMIT 1", cfProblemRowMapper, params.toArray())
+                .stream().findFirst();
     }
 
     /**

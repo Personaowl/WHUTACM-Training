@@ -83,6 +83,18 @@ class DailyGenerationBoundaryTest {
         verifyNoMoreInteractions(catalog);
     }
 
+    @Test void legacyRegenerationNeverFallsBackToPracticeOrDeletesTheOldProblemWithoutAReplacement() {
+        when(time.today()).thenReturn(today);
+        User admin = new User(7L, "admin", null, "hash", UserRole.ADMIN);
+        var error = assertThrows(com.whut.training.exception.BusinessException.class,
+                () -> service.regenerateTodayByAdmin(admin));
+        assertEquals(503, error.getCode());
+        verify(catalog).findLegacyDailyCandidate(1200, 2000, today.minusDays(90));
+        verify(catalog).findLegacyDailyCandidate(1200, 2000, null);
+        verifyNoMoreInteractions(catalog);
+        verifyNoInteractions(daily);
+    }
+
     @Test void unavailableRedrawDoesNotChangeAnySlot() {
         User admin = new User(7L, "admin", null, "hash", UserRole.ADMIN);
         var error = assertThrows(com.whut.training.exception.BusinessException.class,

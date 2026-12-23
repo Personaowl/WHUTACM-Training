@@ -23,8 +23,12 @@ class DailyRatingDrawTest {
     private final LocalDate cutoff = date.minusDays(90);
 
     private CfProblem problem(int index, int rating, boolean interactive, Integer source) {
+        return problem(index, rating, interactive, source, "math");
+    }
+
+    private CfProblem problem(int index, int rating, boolean interactive, Integer source, String tags) {
         return new CfProblem("9000-" + index, 9000, String.valueOf(index), "Draw fixture", rating,
-                "math", interactive, source, 1, "https://codeforces.com/problemset/problem/9000/" + index);
+                tags, interactive, source, 1, "https://codeforces.com/problemset/problem/9000/" + index);
     }
 
     @BeforeEach void fixtures() {
@@ -37,6 +41,32 @@ class DailyRatingDrawTest {
         problems.add(problem(23, 1200, false, 42));
         catalog.upsertProblems(problems);
         daily.insertDailySlot(date.minusDays(1), "easy", problems.get(21), "test");
+    }
+
+    @Test void specialProblemsAreNeverDailyCandidatesEvenWhenHistoryIsRelaxed() {
+        catalog.upsertProblems(List.of(
+                problem(30, 1300, false, null, "*special problem,math"),
+                problem(31, 1600, false, null, "dp, *Special Problem ,math"),
+                problem(32, 2100, false, null, "greedy,*special problem"),
+                problem(33, 2200, false, null, "*special problem")));
+        for (LocalDate since : new LocalDate[]{cutoff, null}) {
+            assertThat(catalog.findDailySlotCandidateByRating(1300, 1400, date, since)).isEmpty();
+            assertThat(catalog.findDailySlotCandidateByRating(1500, 1900, date, since)).isEmpty();
+            assertThat(catalog.findDailySlotCandidate(2000, 2500, date, since)).isEmpty();
+            assertThat(catalog.findLegacyDailyCandidate(1300, 2500, since)).isEmpty();
+        }
+        assertThat(catalog.findRandomProblem(2200, 2200, List.of("*special problem"))).isPresent();
+    }
+
+    @Test void onlyWholeSpecialTagsAreExcludedBeforeRatingSelection() {
+        catalog.upsertProblems(List.of(
+                problem(30, 1500, false, null, "*special problem"),
+                problem(31, 1600, false, null, "*special problem solving")));
+        var chosen = catalog.findDailySlotCandidate(1500, 1900, date, cutoff, size -> {
+            assertThat(size).isOne();
+            return 0;
+        }).orElseThrow();
+        assertThat(chosen.rating()).isEqualTo(1600);
     }
 
     @Test void twentyLowRatedProblemsAndOneHigherProblemStillHaveOnlyTwoRatingChoices() {

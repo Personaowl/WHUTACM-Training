@@ -356,16 +356,15 @@ public class DailyProblemServiceImpl implements DailyProblemService {
                 if (existing.isPresent()) {
                     return existing.get();
                 }
-            } else {
-                dailyProblemRepository.deleteDailyByDate(date);
             }
 
             problemPoolService.ensureAvailable();
             LocalDate noRepeatAfterDate = date.minusDays(Math.max(1, noRepeatDays));
             CfProblem problem = catalogRepository
-                    .findRandomProblem(defaultMinRating, defaultMaxRating, noRepeatAfterDate)
-                    .or(() -> catalogRepository.findRandomProblem(defaultMinRating, defaultMaxRating))
-                    .orElseThrow(() -> new BusinessException(500, "failed to select daily problem"));
+                    .findLegacyDailyCandidate(defaultMinRating, defaultMaxRating, noRepeatAfterDate)
+                    .or(() -> catalogRepository.findLegacyDailyCandidate(defaultMinRating, defaultMaxRating, null))
+                    .orElseThrow(() -> new BusinessException(503, "暂无符合条件的每日题"));
+            if (forceRegenerate) dailyProblemRepository.deleteDailyByDate(date);
             return dailyProblemRepository.insertDailyProblem(date, problem, generatedBy);
         }
     }
