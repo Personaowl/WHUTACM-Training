@@ -159,6 +159,27 @@
 }
 .directory-unbound { white-space: nowrap; color: var(--muted); }
 .directory-points { white-space: nowrap; font-weight: 750; }
+.directory-school-field { max-width: 16rem; overflow-wrap: anywhere; }
+.directory-school-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 5.25rem;
+  max-width: 10rem;
+  padding: 4px 6px;
+  color: var(--accent-strong);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.directory-school-edit svg { flex: none; }
+.directory-school-edit:hover { background: var(--accent-soft); }
+.directory-school-edit:focus-visible { outline: 2px solid var(--accent); }
+
 .directory-reset {
   min-height: 44px;
   padding-inline: 10px;

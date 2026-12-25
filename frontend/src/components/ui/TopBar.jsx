@@ -30,6 +30,7 @@ const PAGE_NAMES = {
 
 export default function TopBar({ onMenuToggle, menuOpen }) {
   const { user, isAuthenticated, logout } = useAuth();
+  const activeTeam = user?.memberType === "ACTIVE_TEAM";
   const navigate = useNavigate();
   const location = useLocation();
   const pageName = location.pathname.startsWith("/members/")
@@ -58,10 +59,10 @@ export default function TopBar({ onMenuToggle, menuOpen }) {
         {isAuthenticated && user ? (
           <Dropdown.Root>
             <Dropdown.Trigger asChild>
-              <button type="button" className="user-menu-trigger" aria-label={`账号菜单：${user.displayName || user.username || ""}`}>
+              <button type="button" className="user-menu-trigger" aria-label={`账号菜单：${user.displayName || user.username || ""}${activeTeam ? "，现役队员" : ""}`}>
                 <UserAvatar user={user} size={30} />
-                <span className="user-menu-copy">
-                  <strong><MemberName user={user} compact /></strong>
+                <span className={activeTeam ? "user-menu-copy is-active-team" : "user-menu-copy"}>
+                  <strong><MemberName user={user} compact showTeamLabel /></strong>
                   <small>@{user.username}</small>
                 </span>
                 <ChevronDown size={14} aria-hidden="true" />

@@ -23,6 +23,11 @@ export async function changeUserRole(userId, role) {
   return res.data;
 }
 
+export async function updateSchoolProfile(userId, fields) {
+  const res = await http.patch(`/api/admin/users/${userId}/school-profile`, fields, { headers: authHeaders() });
+  return res.data;
+}
+
 export async function changeUserMemberType(userId, memberType) {
   const res = await http.put(
     `/api/admin/users/${userId}/member-type`,

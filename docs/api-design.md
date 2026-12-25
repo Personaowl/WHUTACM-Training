@@ -186,6 +186,7 @@ ICPC 榜单使用原始 rank、points（通过数）、penalty、problemPoints �
 | POST /api/admin/users | 管理员；username、email、password、role 必填；普通 ADMIN 只能创建 USER，超管可创建高权限账号 |
 | PUT /api/admin/users/{id}/role | 超管；JSON：role；写审计，不能降级最后一位超管 |
 | PUT /api/admin/users/{id}/member-type | 管理员；JSON：memberType=REGULAR 或 ACTIVE_TEAM |
+| PATCH /api/admin/users/{id}/school-profile | 管理员；仅修改 realName（100 字符）、college（150）、className（150），至少提供一项；省略或 null 保留，空字符串清除。返回更新后的三项校内资料。 |
 | POST /api/admin/users/{id}/reset-password | 超管；其他非超管账号重置为 123456 并注销其会话 |
 | GET /api/roles | 管理员；角色名称/代码/描述列表 |
 | POST /api/admin/daily-problem/redraw | 管理员；query：slot=easy/mid/hard，date 可选默认今天，confirm 默认 false |

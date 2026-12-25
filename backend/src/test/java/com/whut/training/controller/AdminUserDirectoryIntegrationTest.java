@@ -7,6 +7,7 @@ import com.whut.training.repository.PlatformBindingRepository;
 import com.whut.training.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
@@ -17,6 +18,8 @@ import java.time.Instant;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -70,6 +73,40 @@ class AdminUserDirectoryIntegrationTest {
                 .andExpect(jsonPath("$.data['" + admin.getId() + "']").doesNotExist());
         mvc.perform(get(avatars).param("ids", "1,".repeat(20) + "1").header("Authorization", adminToken))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test void schoolProfileEditIsRestrictedToAdministratorsAndSchoolFields() throws Exception {
+        var admin = users.save(new User(null, "school-admin", null, "test", UserRole.ADMIN));
+        var root = users.save(new User(null, "school-root", null, "test", UserRole.SUPER_ADMIN));
+        var member = users.save(new User(null, "school-member", null, "test", UserRole.USER));
+        long now = Instant.now().getEpochSecond();
+        String url = "/api/admin/users/" + member.getId() + "/school-profile";
+        String adminToken = token(admin, now);
+        String payload = """
+                {"realName":"  陈一  ","college":"计算机学院","className":"计算机2301",
+                 "role":"ADMIN","username":"other","password":"modified"}
+                """;
+        mvc.perform(patch(url).header("Authorization", token(member, now))
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isForbidden());
+        mvc.perform(patch(url).header("Authorization", adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.realName").value("陈一"))
+                .andExpect(jsonPath("$.data.college").value("计算机学院"))
+                .andExpect(jsonPath("$.data.className").value("计算机2301"))
+                .andExpect(jsonPath("$.data.password").doesNotExist());
+        mvc.perform(patch(url).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"realName\":\"" + "陈".repeat(101) + "\"}")).andExpect(status().isBadRequest());
+        mvc.perform(patch(url).header("Authorization", adminToken).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(patch(url).header("Authorization", token(root, now)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"college\":\"  \",\"className\":\"计算机2302\"}")).andExpect(status().isOk());
+        User saved = users.findById(member.getId()).orElseThrow();
+        assertThat(saved.getRealName()).isEqualTo("陈一");
+        assertThat(saved.getCollege()).isNull();
+        assertThat(saved.getClassName()).isEqualTo("计算机2302");
+        assertThat(saved.getRole()).isEqualTo(UserRole.USER);
+        assertThat(saved.getUsername()).isEqualTo("school-member");
+        assertThat(saved.getPassword()).isEqualTo("test");
     }
 
     private String token(User user, long now) {

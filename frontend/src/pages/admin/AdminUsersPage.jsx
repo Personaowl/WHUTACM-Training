@@ -3,6 +3,7 @@ import { adminCreateUser, changeUserMemberType, changeUserRole, getUserDirectory
 import { useAuth } from "../../context/AuthContext";
 import { ListSkeleton } from "../../components/ui/Skeleton";
 import AdminUserDirectory from "../../components/admin/AdminUserDirectory";
+import SchoolProfileDialog from "../../components/admin/SchoolProfileDialog";
 import * as Dialog from "@radix-ui/react-dialog";
 import { UserPlus, Users } from "lucide-react";
 import PageHeading from "../../components/ui/PageHeading";
@@ -10,7 +11,8 @@ import PageHeading from "../../components/ui/PageHeading";
 const FIELD = "w-full min-h-11 rounded-ui border border-border bg-bg-primary px-3 py-2 text-sm";
 
 export default function AdminUsersPage() {
-  const { user, isSuperAdmin } = useAuth();
+  const { user, isSuperAdmin, updateUser } = useAuth();
+  const [schoolEdit, setSchoolEdit] = useState(null);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
@@ -100,6 +102,7 @@ export default function AdminUsersPage() {
     try {
       const resp = await changeUserMemberType(userId, memberType);
       if (resp.code === 200) {
+        if (userId === user?.id) updateUser({ memberType });
         setMessage("成员身份已更新");
         await loadUsers();
       } else {
@@ -152,7 +155,19 @@ export default function AdminUsersPage() {
       {loading ? <ListSkeleton rows={8} /> : (!loadError || users.length > 0) && (
         <AdminUserDirectory users={users} currentUserId={user?.id} isSuperAdmin={isSuperAdmin}
           editing={editingUserId != null} resettingUserId={resettingUserId}
+          onEditSchool={(target, trigger) => { setMessage(""); setSchoolEdit({ target, trigger }); }}
           onRoleChange={handleChangeRole} onMemberTypeChange={handleChangeMemberType} onResetPassword={handleResetPassword} />
+      )}
+
+      {schoolEdit && (
+        <SchoolProfileDialog {...schoolEdit} onClose={() => setSchoolEdit(null)}
+          onSaved={profile => {
+            const { target } = schoolEdit;
+            setUsers(rows => rows.map(row => row.id === target.id ? { ...row, ...profile } : row));
+            if (target.id === user?.id) updateUser(profile);
+            setMessage(`${target.displayName || target.username} 的校内资料已更新`);
+            setSchoolEdit(null);
+          }} />
       )}
 
       {/* Create user modal */}

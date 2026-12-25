@@ -385,6 +385,18 @@ public class UserRepository {
         invalidateRanking();
     }
 
+    public void updateSchoolProfile(Long userId, String realName, String college, String className) {
+        // Missing fields keep their current value; an explicit blank clears the field.
+        jdbcTemplate.update("""
+                UPDATE users SET real_name = NULLIF(COALESCE(?, real_name), ''),
+                                 college = NULLIF(COALESCE(?, college), ''),
+                                 class_name = NULLIF(COALESCE(?, class_name), '')
+                WHERE id = ?
+                """, realName == null ? null : realName.strip(),
+                college == null ? null : college.strip(), className == null ? null : className.strip(), userId);
+        invalidateRanking();
+    }
+
     public void updateMemberType(Long userId, MemberType memberType) {
         jdbcTemplate.update("UPDATE users SET member_type = ? WHERE id = ?", memberType.name(), userId);
         invalidateRanking();

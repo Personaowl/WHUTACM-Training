@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Pencil, Search } from "lucide-react";
 import { getUserDirectoryAvatars } from "../../api/admin";
 import EmptyState from "../ui/EmptyState";
 import Pagination from "../ui/Pagination";
@@ -61,7 +61,7 @@ function useDirectoryAvatars(ids) {
 }
 
 export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId, editing, resettingUserId,
-  onRoleChange, onMemberTypeChange, onResetPassword }) {
+  onRoleChange, onMemberTypeChange, onResetPassword, onEditSchool }) {
   const previous = useLocation().state?.directory;
   const [search, setSearch] = useState(previous?.search ?? "");
   const [membership, setMembership] = useState(previous?.membership ?? "");
@@ -140,9 +140,15 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
                     </div>
                   </Link>
                 </th>
-                <td className="directory-group-start">{user.realName || "—"}</td>
-                <td>{user.college || "—"}</td>
-                <td>{user.className || "—"}</td>
+                <td className="directory-group-start">
+                  <button type="button" className="directory-school-edit" disabled={editing}
+                    aria-label={`编辑 ${name} 的校内资料`} title="编辑姓名、学院和班级" aria-haspopup="dialog"
+                    onClick={event => onEditSchool(user, event.currentTarget)}>
+                    <span>{user.realName || "填写"}</span><Pencil size={14} aria-hidden="true" />
+                  </button>
+                </td>
+                <td className="directory-school-field">{user.college || "—"}</td>
+                <td className="directory-school-field">{user.className || "—"}</td>
                 {PLATFORMS.map(([key], index) => <BindingCell key={key} account={user.bindings?.[key]} groupStart={index === 0} />)}
                 <td className="directory-group-start">
                   {isSuperAdmin ? <RowSelect label={name + "的角色"} value={user.role || "USER"} options={ROLES} disabled={editing}

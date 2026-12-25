@@ -1,6 +1,6 @@
 import "./MemberName.css";
 
-export default function MemberName({ user, fallback = "", compact = false }) {
+export default function MemberName({ user, fallback = "", compact = false, showTeamLabel = false }) {
   const name = user?.displayName || user?.username || fallback;
   if (user?.memberType !== "ACTIVE_TEAM") return name;
 
@@ -13,6 +13,7 @@ export default function MemberName({ user, fallback = "", compact = false }) {
         <path fill="var(--accent-strong)" d="M12 1v22c5.6-2.2 10-6.3 10-12V5Z" />
         <path fill="var(--paper)" d="M12 4.5c1.1 4.4 2 5.3 6.5 6.5-4.5 1.2-5.4 2.1-6.5 7-1.1-4.9-2-5.8-6.5-7C10 9.8 10.9 8.9 12 4.5Z" />
       </svg>
+      {showTeamLabel && <span className="user-team-label">现役队员</span>}
     </span>
   );
 }

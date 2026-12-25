@@ -3,6 +3,7 @@ package com.whut.training.controller;
 import com.whut.training.common.ApiResponse;
 import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.AdminCreateUserRequest;
+import com.whut.training.domain.dto.AdminSchoolProfile;
 import com.whut.training.domain.dto.AdminUserDirectoryEntry;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.MemberType;
@@ -60,6 +61,18 @@ public class AdminUserController {
     @PostMapping
     public ApiResponse<User> createByAdmin(@Valid @RequestBody AdminCreateUserRequest request) {
         return ApiResponse.ok(userService.createByAdmin(requireAdministrator(), request));
+    }
+
+    @PatchMapping("/{id}/school-profile")
+    public ApiResponse<AdminSchoolProfile> updateSchoolProfile(
+            @PathVariable Long id, @Valid @RequestBody AdminSchoolProfile profile) {
+        requireAdministrator();
+        if (profile.realName() == null && profile.college() == null && profile.className() == null) {
+            throw new BusinessException(400, "请提供要修改的校内资料");
+        }
+        userRepository.updateSchoolProfile(id, profile.realName(), profile.college(), profile.className());
+        User target = userService.getById(id);
+        return ApiResponse.ok(new AdminSchoolProfile(target.getRealName(), target.getCollege(), target.getClassName()));
     }
 
     /**
