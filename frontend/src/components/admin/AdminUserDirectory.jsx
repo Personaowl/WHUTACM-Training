@@ -34,13 +34,16 @@ function RowSelect({ label, options, onChange, ...props }) {
     onChange={event => onChange(event.target.value)} {...props} />;
 }
 
-function BindingCell({ account, groupStart }) {
+function BindingCell({ account, nickname, groupStart }) {
+  const name = nickname?.trim();
   return <td className={groupStart ? "directory-group-start" : undefined}>
     {account ? <div className="directory-binding">
       <span className="directory-bound">
         <Check size={14} aria-hidden="true" />已绑定
       </span>
-      <span title={account} className="directory-binding-account">{account}</span>
+      <span title={name ? `${name} · UID ${account}` : account} className="directory-binding-account">
+        {name || account}
+      </span>
     </div> : <span className="directory-unbound">未绑定</span>}
   </td>;
 }
@@ -76,7 +79,8 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
       if (binding && binding !== "all" && accounts[binding]) return false;
       if (!keyword) return true;
       return [user.username, user.displayName, user.email, user.realName, user.college, user.className,
-        ...Object.values(accounts)].some(value => value?.toLowerCase().includes(keyword));
+        ...Object.values(accounts), ...Object.values(user.bindingNames ?? {})]
+        .some(value => value?.toLowerCase().includes(keyword));
     });
   }, [users, search, membership, binding]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -90,7 +94,7 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
       <label className="directory-search-label">搜索用户
         <span className="directory-search">
           <Search size={17} aria-hidden="true" />
-          <input className={FIELD} placeholder="姓名、班级、用户名或平台账号"
+          <input className={FIELD} placeholder="姓名、班级、用户名、平台昵称或 UID"
             value={search} onChange={event => setFilter(setSearch, event)} />
         </span>
       </label>
@@ -149,7 +153,8 @@ export default function AdminUserDirectory({ users, isSuperAdmin, currentUserId,
                 </td>
                 <td className="directory-school-field">{user.college || "—"}</td>
                 <td className="directory-school-field">{user.className || "—"}</td>
-                {PLATFORMS.map(([key], index) => <BindingCell key={key} account={user.bindings?.[key]} groupStart={index === 0} />)}
+                {PLATFORMS.map(([key], index) => <BindingCell key={key} account={user.bindings?.[key]}
+                  nickname={user.bindingNames?.[key]} groupStart={index === 0} />)}
                 <td className="directory-group-start">
                   {isSuperAdmin ? <RowSelect label={name + "的角色"} value={user.role || "USER"} options={ROLES} disabled={editing}
                     onChange={role => onRoleChange(user.id, role)} />

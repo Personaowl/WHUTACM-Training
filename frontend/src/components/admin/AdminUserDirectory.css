@@ -149,6 +149,7 @@
   font-weight: 700;
 }
 .directory-binding-account {
+  min-width: 0;
   width: 100%;
   max-width: 9.5rem;
   overflow: hidden;

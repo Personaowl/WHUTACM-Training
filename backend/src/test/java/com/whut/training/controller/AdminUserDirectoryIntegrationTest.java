@@ -4,6 +4,8 @@ import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.repository.AuthTokenSessionRepository;
 import com.whut.training.repository.PlatformBindingRepository;
+import com.whut.training.repository.PlatformStatisticsSnapshotRepository;
+import com.whut.training.service.PlatformStatisticsProvider.Statistics;
 import com.whut.training.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +31,7 @@ class AdminUserDirectoryIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
     @Autowired PlatformBindingRepository bindings;
+    @Autowired PlatformStatisticsSnapshotRepository snapshots;
     @Autowired AuthTokenSessionRepository sessions;
 
     @Test void directoryIncludesVerifiedBindingsAndSchoolFieldsWithoutCredentials() throws Exception {
@@ -73,6 +76,30 @@ class AdminUserDirectoryIntegrationTest {
                 .andExpect(jsonPath("$.data['" + admin.getId() + "']").doesNotExist());
         mvc.perform(get(avatars).param("ids", "1,".repeat(20) + "1").header("Authorization", adminToken))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test void directoryNamesMatchOnlyTheCurrentlyVerifiedPlatformAndUid() throws Exception {
+        var admin = users.save(new User(null, "names-admin", null, "test", UserRole.ADMIN));
+        var member = users.save(new User(null, "names-member", null, "test", UserRole.USER));
+        long now = Instant.now().getEpochSecond();
+        String auth = token(admin, now);
+        Long id = member.getId();
+        bindings.ensure(id, "nowcoder");
+        bindings.ensure(id, "luogu");
+        bindings.finish(id, "nowcoder", "916015", now);
+        bindings.start(id, "luogu", "916015", "pending", now);
+        snapshots.save(id, "nowcoder", "916015", new Statistics(null, null, null, Instant.now(), false, false, "牛客昵称"));
+        snapshots.save(id, "luogu", "916015", new Statistics(null, null, null, Instant.now(), false, false, "洛谷昵称"));
+        mvc.perform(get("/api/admin/users").header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].bindings.nowcoder", hasItems("916015")))
+                .andExpect(jsonPath("$.data[*].bindingNames.nowcoder", hasItems("牛客昵称")))
+                .andExpect(jsonPath("$.data[*].bindingNames.luogu", not(hasItems("洛谷昵称"))));
+        bindings.finish(id, "luogu", "916015", now);
+        bindings.finish(id, "nowcoder", "916016", now);
+        mvc.perform(get("/api/admin/users").header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].bindings.nowcoder", hasItems("916016")))
+                .andExpect(jsonPath("$.data[*].bindingNames.nowcoder", not(hasItems("牛客昵称"))))
+                .andExpect(jsonPath("$.data[*].bindingNames.luogu", hasItems("洛谷昵称")));
     }
 
     @Test void schoolProfileEditIsRestrictedToAdministratorsAndSchoolFields() throws Exception {

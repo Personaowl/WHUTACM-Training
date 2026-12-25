@@ -195,12 +195,17 @@ public class UserRepository {
                 SELECT u.id, u.username, u.display_name, u.email, u.real_name, u.college, u.class_name,
                        u.role, u.member_type, u.total_points, u.avatar_url IS NOT NULL AS has_avatar,
                        NULLIF(TRIM(u.codeforces_handle), '') AS cf,
-                       NULLIF(TRIM(u.atcoder_handle), '') AS ac, nc.account_id AS nc, lg.account_id AS lg
+                       NULLIF(TRIM(u.atcoder_handle), '') AS ac, nc.account_id AS nc, lg.account_id AS lg,
+                       nc_stats.display_name AS nc_name, lg_stats.display_name AS lg_name
                 FROM users u
                 LEFT JOIN user_platform_binding nc ON nc.user_id = u.id AND nc.platform = 'nowcoder'
                     AND nc.verified_at > 0
                 LEFT JOIN user_platform_binding lg ON lg.user_id = u.id AND lg.platform = 'luogu'
                     AND lg.verified_at > 0
+                LEFT JOIN platform_statistics_snapshot nc_stats ON nc_stats.user_id = nc.user_id
+                    AND nc_stats.platform = nc.platform AND nc_stats.account_id = nc.account_id
+                LEFT JOIN platform_statistics_snapshot lg_stats ON lg_stats.user_id = lg.user_id
+                    AND lg_stats.platform = lg.platform AND lg_stats.account_id = lg.account_id
                 ORDER BY u.id
                 """, (rs, i) -> new AdminUserDirectoryEntry(
                 rs.getLong("id"), rs.getString("username"), rs.getString("display_name"), rs.getString("email"),
@@ -209,6 +214,7 @@ public class UserRepository {
                 "ACTIVE_TEAM".equals(rs.getString("member_type")) ? MemberType.ACTIVE_TEAM : MemberType.REGULAR,
                 rs.getLong("total_points"), new AdminUserDirectoryEntry.Bindings(
                 rs.getString("cf"), rs.getString("ac"), rs.getString("nc"), rs.getString("lg")),
+                new AdminUserDirectoryEntry.BindingNames(rs.getString("nc_name"), rs.getString("lg_name")),
                 rs.getBoolean("has_avatar")));
     }
 
