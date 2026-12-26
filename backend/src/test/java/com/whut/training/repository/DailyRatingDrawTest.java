@@ -3,6 +3,8 @@ package com.whut.training.repository;
 import com.whut.training.domain.entity.CfProblem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,24 +45,27 @@ class DailyRatingDrawTest {
         daily.insertDailySlot(date.minusDays(1), "easy", problems.get(21), "test");
     }
 
-    @Test void specialProblemsAreNeverDailyCandidatesEvenWhenHistoryIsRelaxed() {
+    @ParameterizedTest
+    @ValueSource(strings = {"*special", "*special problem"})
+    void specialProblemsAreNeverDailyCandidatesEvenWhenHistoryIsRelaxed(String tag) {
         catalog.upsertProblems(List.of(
-                problem(30, 1300, false, null, "*special problem,math"),
-                problem(31, 1600, false, null, "dp, *Special Problem ,math"),
-                problem(32, 2100, false, null, "greedy,*special problem"),
-                problem(33, 2200, false, null, "*special problem")));
+                problem(30, 1300, false, null, tag + ",math"),
+                problem(31, 1600, false, null, "dp, " + tag.toUpperCase(java.util.Locale.ROOT) + " ,math"),
+                problem(32, 2100, false, null, "greedy," + tag),
+                problem(33, 2200, false, null, tag)));
         for (LocalDate since : new LocalDate[]{cutoff, null}) {
             assertThat(catalog.findDailySlotCandidateByRating(1300, 1400, date, since)).isEmpty();
             assertThat(catalog.findDailySlotCandidateByRating(1500, 1900, date, since)).isEmpty();
             assertThat(catalog.findDailySlotCandidate(2000, 2500, date, since)).isEmpty();
             assertThat(catalog.findLegacyDailyCandidate(1300, 2500, since)).isEmpty();
         }
-        assertThat(catalog.findRandomProblem(2200, 2200, List.of("*special problem"))).isPresent();
+        assertThat(catalog.findRandomProblem(2200, 2200, List.of(tag))).isPresent();
     }
 
     @Test void onlyWholeSpecialTagsAreExcludedBeforeRatingSelection() {
         catalog.upsertProblems(List.of(
                 problem(30, 1500, false, null, "*special problem"),
+                problem(32, 1800, false, null, "*special,math"),
                 problem(31, 1600, false, null, "*special problem solving")));
         var chosen = catalog.findDailySlotCandidate(1500, 1900, date, cutoff, size -> {
             assertThat(size).isOne();

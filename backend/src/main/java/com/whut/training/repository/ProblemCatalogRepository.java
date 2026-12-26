@@ -15,11 +15,11 @@ import java.util.concurrent.atomic.AtomicLong;
 /** Shared local CF catalog, random selection and revision-aware tag cache. */
 @Repository
 public class ProblemCatalogRepository {
-    // Match the whole comma-delimited CF tag, including its literal leading asterisk.
+    // CF supplies "*special"; also accept the full "*special problem" label as a whole tag.
     private static final String DAILY_CANDIDATES = """
             FROM cf_problem p
             WHERE p.source_contest_id IS NULL AND p.is_interactive = 0 AND p.rating BETWEEN ? AND ?
-              AND LOWER(COALESCE(p.tags, '')) NOT REGEXP '(^|,) *[*]special problem *(,|$)'
+              AND LOWER(COALESCE(p.tags, '')) NOT REGEXP '(^|,) *[*]special( problem)? *(,|$)'
             """;
 
     private final JdbcTemplate jdbcTemplate;
