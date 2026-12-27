@@ -15,7 +15,7 @@ const EXPORT_TYPES = [
   { key: "includeAtCoderContests", label: "AtCoder ABC", description: "参赛状态、赛时 AC、名次、Performance 与豁免情况" },
 ];
 
-export default function TrainingExportButton({ defaultType = "daily", week, activeOnly, hideRealNames }) {
+export default function TrainingExportButton({ defaultType = "daily", week, activeOnly }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -55,7 +55,7 @@ export default function TrainingExportButton({ defaultType = "daily", week, acti
       const { blob, filename } = await exportTrainingDashboard({
         range: exportRange,
         ...exportTypes,
-      }, week, { activeOnly, hideRealNames });
+      }, week, { activeOnly });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;

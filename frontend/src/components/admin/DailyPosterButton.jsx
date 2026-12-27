@@ -4,7 +4,7 @@ import { Download, ImageDown, X } from "lucide-react";
 import { dailyPoster, POSTER_PAGE_SIZE } from "../../utils/dailyPoster";
 import { drawDailyPoster } from "../../utils/drawDailyPoster";
 
-export default function DailyPosterButton({ report, activeOnly, hideRealNames }) {
+export default function DailyPosterButton({ report, activeOnly }) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>
@@ -24,20 +24,19 @@ export default function DailyPosterButton({ report, activeOnly, hideRealNames })
           <Dialog.Description className="m-0 px-4 pb-3 text-sm text-text-secondary">
             {report.weekStart} — {report.weekEnd} · {activeOnly ? "仅现役队员" : "所选周名册"}
           </Dialog.Description>
-          <PosterEditor source={report} activeOnly={activeOnly} allowNames={!hideRealNames} />
+          <PosterEditor source={report} activeOnly={activeOnly} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function PosterEditor({ source, activeOnly, allowNames }) {
+function PosterEditor({ source, activeOnly }) {
   const canvas = useRef(null);
-  const [showNames, setShowNames] = useState(false);
+  const [includeNames, setIncludeNames] = useState(false);
   const [page, setPage] = useState(0);
   const [image, setImage] = useState(null);
   const [error, setError] = useState("");
-  const includeNames = allowNames && showNames;
   const data = useMemo(() => dailyPoster(source, { activeOnly, showNames: includeNames }),
     [source, activeOnly, includeNames]);
   const pages = Math.ceil(data.rows.length / POSTER_PAGE_SIZE);
@@ -75,10 +74,10 @@ function PosterEditor({ source, activeOnly, allowNames }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-sm">
         <span>周一至周日 · 每日完成一题即打卡</span>
-        {allowNames ? <label className="inline-flex min-h-11 items-center gap-2">
-          <input type="checkbox" checked={showNames} onChange={e => setShowNames(e.target.checked)} />
-          显示真实姓名
-        </label> : <span>已隐藏真实姓名</span>}
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
+          <input type="checkbox" checked={!includeNames} onChange={e => setIncludeNames(!e.target.checked)} />
+          隐藏真实姓名
+        </label>
       </div>
       <div className="min-h-0 overflow-y-auto border-y border-border bg-bg-secondary p-3" tabIndex={0} aria-label="播报图片预览">
         <canvas ref={canvas} role="img" className="block h-auto w-full rounded-xl"

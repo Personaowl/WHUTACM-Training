@@ -90,14 +90,14 @@ export async function getTrainingDashboard() {
   return res.data;
 }
 
-export async function exportTrainingDashboard(payload, week, { activeOnly, hideRealNames } = {}) {
+export async function exportTrainingDashboard(payload, week, { activeOnly } = {}) {
   const options = {
     headers: authHeaders(),
     responseType: "blob",
     timeout: 120000,
   };
   const res = week
-    ? await http.get("/api/admin/training-dashboard/weekly-export", { ...options, params: { week, activeOnly, hideRealNames } })
+    ? await http.get("/api/admin/training-dashboard/weekly-export", { ...options, params: { week, activeOnly } })
     : await http.post("/api/admin/training-dashboard/export", payload, options);
   if (res.status !== 200 || res.data?.type?.includes("json")) {
     throw Object.assign(new Error("导出失败"), { response: res });

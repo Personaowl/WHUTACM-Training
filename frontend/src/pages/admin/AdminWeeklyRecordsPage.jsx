@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { EyeOff, ShieldCheck, X } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 import useWeeklyTraining from "../../hooks/useWeeklyTraining";
 import WeekPicker from "../../components/training/WeekPicker";
 import WeeklyTrainingDetails, {
@@ -23,8 +23,7 @@ export default function AdminWeeklyRecordsPage() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const [activeOnly, setActiveOnly] = useState(false);
-  const [hideRealNames, setHideRealNames] = useState(false);
-  const members = weeklyRoster(report?.members ?? [], activeOnly, hideRealNames);
+  const members = weeklyRoster(report?.members ?? [], activeOnly);
   const selected = members.find((member) => member.userId === selectedId);
   const visible = members.filter(
     (member) =>
@@ -53,8 +52,8 @@ export default function AdminWeeklyRecordsPage() {
         </h2>
         {report && !loading && !error && (
           <div className="flex flex-wrap items-center gap-2">
-            <DailyPosterButton report={report} activeOnly={activeOnly} hideRealNames={hideRealNames} />
-            <TrainingExportButton week={report.weekStart} activeOnly={activeOnly} hideRealNames={hideRealNames} />
+            <DailyPosterButton report={report} activeOnly={activeOnly} />
+            <TrainingExportButton week={report.weekStart} activeOnly={activeOnly} />
           </div>
         )}
       </header>
@@ -94,12 +93,9 @@ export default function AdminWeeklyRecordsPage() {
         !error && (
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div role="group" aria-label="周报显示选项" className="flex flex-wrap gap-2">
-                <ReportToggle icon={ShieldCheck} pressed={activeOnly} onChange={setActiveOnly}>仅现役队员</ReportToggle>
-                <ReportToggle icon={EyeOff} pressed={hideRealNames} onChange={setHideRealNames}>隐藏真实姓名</ReportToggle>
-              </div>
+              <ReportToggle icon={ShieldCheck} pressed={activeOnly} onChange={setActiveOnly}>仅现役队员</ReportToggle>
               <span role="status" className="text-sm text-text-secondary">
-                {activeOnly ? "当前现役" : "本周名册"} · {members.length} 人{hideRealNames && " · 已隐藏校内资料"}
+                {activeOnly ? "当前现役" : "本周名册"} · {members.length} 人
               </span>
             </div>
             <WeeklyStatistics report={{ ...report, members }} />
@@ -157,7 +153,7 @@ export default function AdminWeeklyRecordsPage() {
                                 {member.username && <small className="block text-text-secondary">
                                   @{member.username}
                                 </small>}
-                                {!hideRealNames && <small
+                                <small
                                   className="block max-w-60 truncate text-text-secondary"
                                   title={[
                                     member.realName,
@@ -174,7 +170,7 @@ export default function AdminWeeklyRecordsPage() {
                                   ]
                                     .filter(Boolean)
                                     .join(" · ")}
-                                </small>}
+                                </small>
                               </div>
                             </div>
                           </td>

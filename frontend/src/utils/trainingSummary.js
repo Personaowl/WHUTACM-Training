@@ -1,16 +1,5 @@
-// Remove identifying fields before passing the roster to tables, dialogs or the poster.
-export function weeklyRoster(members, activeOnly, hideRealNames) {
-  const roster = activeOnly ? members.filter(member => member.memberType === "ACTIVE_TEAM") : members;
-  if (!hideRealNames) return roster;
-  return roster.map(member => {
-    const name = member.realName?.trim().toLowerCase();
-    const safe = label => label && !label.includes("@") && !(name && label.toLowerCase().includes(name));
-    const username = safe(member.username) ? member.username : null;
-    return {
-      ...member, realName: null, college: null, className: null, username,
-      displayName: safe(member.displayName) ? member.displayName : username || `成员 #${member.userId}`,
-    };
-  });
+export function weeklyRoster(members, activeOnly) {
+  return activeOnly ? members.filter(member => member.memberType === "ACTIVE_TEAM") : members;
 }
 
 // A person-day is counted once. Today's unfinished work is pending, not an absence.

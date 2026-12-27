@@ -12,17 +12,18 @@ test("poster and dashboard filter the current roster without mutating private re
       .map((status, i) => ({ status, date: "2026-12-0" + (i + 1), midCompleted: i === 1, score: 0 })),
   };
   const report = { members: [member, { ...member, userId: 8, memberType: "REGULAR" }], today: "2026-12-04", weekEnd: "2026-12-07" };
-  const hidden = weeklyRoster(report.members, true, true);
-  assert.equal(hidden.length, 1);
-  assert.equal(hidden[0].realName, null);
-  assert.equal(hidden[0].username, null);
-  assert.equal(member.realName, "实名");
   const week = dailyPoster(report, { activeOnly: true });
+  assert.equal(week.rows[0].name, "成员 #7");
+  const roster = weeklyRoster(report.members, true);
+  assert.equal(roster.length, 1);
+  assert.equal(roster[0].realName, "实名");
+  assert.equal(roster[0].username, "abc@example.com");
   assert.deepEqual([week.done, week.total, week.onTime, week.makeup, week.missing, week.pending], [2, 4, 1, 1, 1, 1]);
   assert.doesNotMatch(JSON.stringify(week), /实名|example|学院|班级|请假/);
   const named = dailyPoster(report, { showNames: true });
   assert.equal(named.done, 4);
   assert.equal(named.rows[0].name, "实名");
+  assert.deepEqual(dailyPoster(report, { activeOnly: true }), week);
   assert.deepEqual(named.rows.map(row => row.id), [7, 8]);
   assert.deepEqual(week.rows[0].cells, member.days.map(day => day.status));
   assert.equal(dailyPoster({ ...report, members: [] }, {}).rows.length, 0);
