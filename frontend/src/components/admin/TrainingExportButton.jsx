@@ -15,7 +15,7 @@ const EXPORT_TYPES = [
   { key: "includeAtCoderContests", label: "AtCoder ABC", description: "参赛状态、赛时 AC、名次、Performance 与豁免情况" },
 ];
 
-export default function TrainingExportButton({ defaultType = "daily", week }) {
+export default function TrainingExportButton({ defaultType = "daily", week, activeOnly, hideRealNames }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -55,7 +55,7 @@ export default function TrainingExportButton({ defaultType = "daily", week }) {
       const { blob, filename } = await exportTrainingDashboard({
         range: exportRange,
         ...exportTypes,
-      }, week);
+      }, week, { activeOnly, hideRealNames });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
@@ -87,7 +87,7 @@ export default function TrainingExportButton({ defaultType = "daily", week }) {
       {exportError && <span role="alert" className="text-sm text-error">{exportError}</span>}
       <button type="button" disabled={exporting} onClick={handleExport}
         className="button-primary inline-flex min-h-11 items-center gap-2">
-        <Download size={16} aria-hidden="true" />{exporting ? "生成中…" : "导出所选周"}
+        <Download size={16} aria-hidden="true" />{exporting ? "生成中…" : "导出周报 Excel"}
       </button>
     </div>
   );

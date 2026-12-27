@@ -82,7 +82,7 @@ function StatisticsCard({ section, report, rows }) {
               <li key={row.member.userId} className="grid gap-2 px-4 py-4 text-sm sm:grid-cols-[minmax(0,1fr)_2fr] sm:px-6">
                 <div className="min-w-0 [overflow-wrap:anywhere]">
                   <strong>{row.member.realName || row.member.displayName || row.member.username}</strong>
-                  <span className="block text-xs text-text-secondary">@{row.member.username}</span>
+                  {row.member.username && <span className="block text-xs text-text-secondary">@{row.member.username}</span>}
                 </div>
                 <RowDetails type={section.key} row={row} />
               </li>

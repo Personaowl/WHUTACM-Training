@@ -193,7 +193,7 @@ ICPC 榜单使用原始 rank、points（通过数）、penalty、problemPoints �
 | POST /api/admin/daily-problem/regenerate | 管理员；兼容旧单题 daily_problem 的重新生成，返回单个 ProblemView，**不改变当前三档题位** |
 | GET /api/admin/training-dashboard | 管理员；现役成员每日题等训练统计 |
 | POST /api/admin/training-dashboard/export | 管理员；返回 .xlsx 文件，见下方选项 |
-| GET /api/admin/training-dashboard/weekly-export?week=YYYY-MM-DD | 管理员；按周训练名册与判定导出自然周汇总、逐日考勤、ABC 场次，不含私人说明正文 |
+| GET /api/admin/training-dashboard/weekly-export?week=YYYY-MM-DD | 管理员；导出汇总、逐日考勤与 ABC 场次，不含私人说明正文。可选 activeOnly=true 仅导出当前现役成员，hideRealNames=true 隐藏校内资料并处理含本人实名或邮箱的账号和昵称，默认均为 false。 |
 | GET /api/admin/atcoder-abc | 管理员；可选 contestId |
 | POST /api/admin/atcoder-abc/refresh | 管理员；可选 contestId，刷新跟踪数据 |
 | GET /api/admin/atcoder-abc/setting | 管理员；仅查询配置，不触发比赛发现。enabled 默认 false，enabledSinceSeconds 为最近开启时间，关闭时为 null |

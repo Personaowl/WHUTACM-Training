@@ -1,6 +1,6 @@
 import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { X } from "lucide-react";
+import { EyeOff, ShieldCheck, X } from "lucide-react";
 import useWeeklyTraining from "../../hooks/useWeeklyTraining";
 import WeekPicker from "../../components/training/WeekPicker";
 import WeeklyTrainingDetails, {
@@ -12,6 +12,8 @@ import EmptyState from "../../components/ui/EmptyState";
 import { REVIEW_LABELS } from "../../utils/trainingWeek";
 import WeeklyStatistics from "../../components/admin/WeeklyStatistics";
 import TrainingExportButton from "../../components/admin/TrainingExportButton";
+import DailyPosterButton from "../../components/admin/DailyPosterButton";
+import { weeklyRoster } from "../../utils/trainingSummary";
 
 export default function AdminWeeklyRecordsPage() {
   const { report, loading, error, setWeek, reload, updateReport } =
@@ -20,7 +22,9 @@ export default function AdminWeeklyRecordsPage() {
   const [filter, setFilter] = useState("all");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
-  const members = report?.members || [];
+  const [activeOnly, setActiveOnly] = useState(false);
+  const [hideRealNames, setHideRealNames] = useState(false);
+  const members = weeklyRoster(report?.members ?? [], activeOnly, hideRealNames);
   const selected = members.find((member) => member.userId === selectedId);
   const visible = members.filter(
     (member) =>
@@ -47,7 +51,12 @@ export default function AdminWeeklyRecordsPage() {
         <h2 className="m-0 text-xl font-bold text-text-primary">
           周训练统计
         </h2>
-        {report && !loading && !error && <TrainingExportButton week={report.weekStart} />}
+        {report && !loading && !error && (
+          <div className="flex flex-wrap items-center gap-2">
+            <DailyPosterButton report={report} activeOnly={activeOnly} hideRealNames={hideRealNames} />
+            <TrainingExportButton week={report.weekStart} activeOnly={activeOnly} hideRealNames={hideRealNames} />
+          </div>
+        )}
       </header>
       <WeekPicker
         report={report}
@@ -84,7 +93,16 @@ export default function AdminWeeklyRecordsPage() {
       ) : (
         !error && (
           <>
-            <WeeklyStatistics report={report} />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div role="group" aria-label="周报显示选项" className="flex flex-wrap gap-2">
+                <ReportToggle icon={ShieldCheck} pressed={activeOnly} onChange={setActiveOnly}>仅现役队员</ReportToggle>
+                <ReportToggle icon={EyeOff} pressed={hideRealNames} onChange={setHideRealNames}>隐藏真实姓名</ReportToggle>
+              </div>
+              <span role="status" className="text-sm text-text-secondary">
+                {activeOnly ? "当前现役" : "本周名册"} · {members.length} 人{hideRealNames && " · 已隐藏校内资料"}
+              </span>
+            </div>
+            <WeeklyStatistics report={{ ...report, members }} />
             <section className="overflow-hidden rounded-2xl border border-border bg-bg-primary shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4">
                 <h3 className="m-0 text-base font-bold text-text-primary">
@@ -96,7 +114,7 @@ export default function AdminWeeklyRecordsPage() {
                   onChange={(event) => setFilter(event.target.value)}
                   className="min-h-10 rounded-xl border border-border bg-bg-secondary px-3 text-sm text-text-primary"
                 >
-                  <option value="all">全部成员</option>
+                  <option value="all">全部状态</option>
                   <option value="pending">待审核说明</option>
                   <option value="COMPLETED">已达标</option>
                   <option value="EXEMPT">已豁免</option>
@@ -136,10 +154,10 @@ export default function AdminWeeklyRecordsPage() {
                                 <strong className="block text-text-primary">
                                   {member.displayName || member.username}
                                 </strong>
-                                <small className="block text-text-secondary">
+                                {member.username && <small className="block text-text-secondary">
                                   @{member.username}
-                                </small>
-                                <small
+                                </small>}
+                                {!hideRealNames && <small
                                   className="block max-w-60 truncate text-text-secondary"
                                   title={[
                                     member.realName,
@@ -156,7 +174,7 @@ export default function AdminWeeklyRecordsPage() {
                                   ]
                                     .filter(Boolean)
                                     .join(" · ")}
-                                </small>
+                                </small>}
                               </div>
                             </div>
                           </td>
@@ -242,7 +260,7 @@ export default function AdminWeeklyRecordsPage() {
               </Dialog.Close>
             </div>
             <Dialog.Description className="mb-5 mt-0 text-sm text-text-secondary">
-              {report?.weekStart} — {report?.weekEnd} · @{selected?.username}
+              {report?.weekStart} — {report?.weekEnd}{selected?.username && " · @" + selected.username}
             </Dialog.Description>
             {selected && (
               <>
@@ -266,5 +284,17 @@ export default function AdminWeeklyRecordsPage() {
         </Dialog.Portal>
       </Dialog.Root>
     </div>
+  );
+}
+
+function ReportToggle({ icon: Icon, pressed, onChange, children }) {
+  return (
+    <button type="button" aria-pressed={pressed} onClick={() => onChange(!pressed)}
+      className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-bg-primary px-3 text-sm font-semibold text-text-secondary hover:border-ink-blue aria-pressed:border-ink-blue aria-pressed:bg-tone-blue aria-pressed:text-ink-blue">
+      <Icon size={16} aria-hidden="true" />{children}
+      <span aria-hidden="true" className={`relative h-4 w-7 rounded-full ${pressed ? "bg-action" : "bg-text-secondary"}`}>
+        <span className={`absolute top-0.5 size-3 rounded-full bg-white ${pressed ? "right-0.5" : "left-0.5"}`} />
+      </span>
+    </button>
   );
 }

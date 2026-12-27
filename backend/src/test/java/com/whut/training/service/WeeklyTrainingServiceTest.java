@@ -175,6 +175,35 @@ class WeeklyTrainingServiceTest {
         }
     }
 
+    @Test
+    void weekExportHonorsCurrentMembershipAndPrivacyAcrossSheets() throws Exception {
+        abc.updateSetting(1, 24, true, 0L, admin.getId());
+        member.setRealName("测试真名");
+        member.setDisplayName("测试真名同学");
+        member.setCollege("测试学院");
+        users.save(member);
+        contest("privacy", "COMPLETED");
+        repository.ensureRecord(week, admin.getId(), time.now().toString());
+        var path = "/api/admin/training-dashboard/weekly-export";
+        var auth = token(admin);
+        for (boolean filtered : List.of(false, true)) {
+            String flag = Boolean.toString(filtered);
+            var bytes = mvc.perform(get(path).param("week", week.toString()).param("activeOnly", flag)
+                    .param("hideRealNames", flag).header("Authorization", auth))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+            try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(bytes))) {
+                assertThat(workbook.getNumberOfSheets()).isEqualTo(3);
+                var strings = workbook.getSharedStringSource().getSharedStringItems().toString();
+                assertThat(strings).contains(member.getUsername());
+                if (filtered) {
+                    assertThat(strings).doesNotContain(admin.getUsername(), "测试真名", "测试学院");
+                } else {
+                    assertThat(strings).contains(admin.getUsername(), "测试真名", "测试学院");
+                }
+            }
+        }
+    }
+
     private void addMakeup(LocalDate date, String slot, String index, long id) {
         String key = "123-" + index;
         dailyProblems.insertDailySlot(date, slot, new com.whut.training.domain.entity.CfProblem(key, 123, index,

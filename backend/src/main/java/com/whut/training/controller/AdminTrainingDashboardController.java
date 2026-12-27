@@ -57,10 +57,12 @@ public class AdminTrainingDashboardController {
     }
 
     @GetMapping("/weekly-export")
-    public ResponseEntity<byte[]> weeklyExport(@RequestParam LocalDate week) {
+    public ResponseEntity<byte[]> weeklyExport(@RequestParam LocalDate week,
+            @RequestParam(defaultValue = "false") boolean activeOnly,
+            @RequestParam(defaultValue = "false") boolean hideRealNames) {
         requireAdmin();
         var report = weeklyTrainingService.dashboard(UserContext.getCurrentUser(), week);
-        return download(trainingExcelExportService.exportWeek(report));
+        return download(trainingExcelExportService.exportWeek(report, activeOnly, hideRealNames));
     }
 
     private ResponseEntity<byte[]> download(TrainingExcelExportService.ExportResult result) {

@@ -1,7 +1,32 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mondayOf, shiftWeek } from "../src/utils/trainingWeek.js";
-import { trainingSummary } from "../src/utils/trainingSummary.js";
+import { trainingSummary, weeklyRoster } from "../src/utils/trainingSummary.js";
+import { dailyPoster } from "../src/utils/dailyPoster.js";
+
+test("poster and dashboard filter the current roster without mutating private records", () => {
+  const member = {
+    userId: 7, displayName: "实名同学", realName: "实名", memberType: "ACTIVE_TEAM",
+    username: "abc@example.com", college: "学院", className: "班级", explanation: { content: "请假" },
+    days: ["COMPLETED", "MAKEUP", "INCOMPLETE", "IN_PROGRESS", "UPCOMING", "UPCOMING", "UPCOMING"]
+      .map((status, i) => ({ status, date: "2026-12-0" + (i + 1), midCompleted: i === 1, score: 0 })),
+  };
+  const report = { members: [member, { ...member, userId: 8, memberType: "REGULAR" }], today: "2026-12-04", weekEnd: "2026-12-07" };
+  const hidden = weeklyRoster(report.members, true, true);
+  assert.equal(hidden.length, 1);
+  assert.equal(hidden[0].realName, null);
+  assert.equal(hidden[0].username, null);
+  assert.equal(member.realName, "实名");
+  const week = dailyPoster(report, { activeOnly: true });
+  assert.deepEqual([week.done, week.total, week.onTime, week.makeup, week.missing, week.pending], [2, 4, 1, 1, 1, 1]);
+  assert.doesNotMatch(JSON.stringify(week), /实名|example|学院|班级|请假/);
+  const named = dailyPoster(report, { showNames: true });
+  assert.equal(named.done, 4);
+  assert.equal(named.rows[0].name, "实名");
+  assert.deepEqual(named.rows.map(row => row.id), [7, 8]);
+  assert.deepEqual(week.rows[0].cells, member.days.map(day => day.status));
+  assert.equal(dailyPoster({ ...report, members: [] }, {}).rows.length, 0);
+});
 
 test("weekly breakdown separates missed, upcoming, makeup, exempt and pending review", () => {
   const stats = trainingSummary([{

@@ -22,8 +22,10 @@ public class TrainingExcelExportService {
         return new ExportResult(data.filename(), workbookWriter.write(data));
     }
 
-    public ExportResult exportWeek(WeeklyTrainingReport report) {
-        return new ExportResult("WHUT-ACM_周训练_" + report.weekStart() + ".xlsx", workbookWriter.writeWeek(report));
+    public ExportResult exportWeek(WeeklyTrainingReport report, boolean activeOnly, boolean hideRealNames) {
+        String scope = (activeOnly ? "_仅现役" : "") + (hideRealNames ? "_隐藏姓名" : "");
+        return new ExportResult("WHUT-ACM_周训练_" + report.weekStart() + scope + ".xlsx",
+                workbookWriter.writeWeek(report, activeOnly, hideRealNames));
     }
 
     public record ExportResult(String filename, byte[] content) { }

@@ -46,7 +46,7 @@ public class TrainingWorkbookWriter {
     }
 
     /** Use the exact roster, day and review decisions displayed by the selected-week dashboard. */
-    public byte[] writeWeek(WeeklyTrainingReport report) {
+    public byte[] writeWeek(WeeklyTrainingReport report, boolean activeOnly, boolean hideRealNames) {
         try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             var styles = new TrainingWorkbookStyles(book);
             Sheet summary = weekTable(book, styles, report, "周训练汇总", new String[]{
@@ -58,13 +58,21 @@ public class TrainingWorkbookWriter {
                     "账号", "姓名", "场次", "比赛名称", "开赛时间（北京）", "状态", "赛时 AC", "最近检查"}) : null;
             int i = 4, d = 4, c = 4;
             for (var member : report.members()) {
+                if (activeOnly && !"ACTIVE_TEAM".equals(member.memberType())) continue;
+                String name = hideRealNames ? null : member.realName();
+                String account = member.username();
+                String nickname = member.displayName();
+                if (hideRealNames) {
+                    if (privateLabel(account, member.realName())) account = "成员 #" + member.userId();
+                    if (privateLabel(nickname, member.realName())) nickname = null;
+                }
                 Row row = summary.createRow(i++);
                 var base = i % 2 == 0 ? styles.bodyAlternate : styles.body;
-                textCell(row, 0, member.username(), base);
-                textCell(row, 1, member.displayName(), base);
-                textCell(row, 2, member.realName(), base);
-                textCell(row, 3, member.college(), base);
-                textCell(row, 4, member.className(), base);
+                textCell(row, 0, account, base);
+                textCell(row, 1, nickname, base);
+                textCell(row, 2, name, base);
+                textCell(row, 3, hideRealNames ? null : member.college(), base);
+                textCell(row, 4, hideRealNames ? null : member.className(), base);
                 int makeup = 0, makeupProblems = 0, missing = 0, score = 0;
                 for (var day : member.days()) {
                     makeupProblems += day.makeupCount();
@@ -72,8 +80,8 @@ public class TrainingWorkbookWriter {
                     if ("INCOMPLETE".equals(day.status())) missing++;
                     score += day.score();
                     Row daily = days.createRow(d++);
-                    textCell(daily, 0, member.username(), base);
-                    textCell(daily, 1, member.realName(), base);
+                    textCell(daily, 0, account, base);
+                    textCell(daily, 1, name, base);
                     dateCell(daily, 2, LocalDate.parse(day.date()), styles.date);
                     textCell(daily, 3, switch (day.status()) {
                         case "MAKEUP" -> "已补交";
@@ -107,8 +115,8 @@ public class TrainingWorkbookWriter {
                 if (races == null) continue;
                 for (var race : member.contests()) {
                     Row contest = races.createRow(c++);
-                    textCell(contest, 0, member.username(), base);
-                    textCell(contest, 1, member.realName(), base);
+                    textCell(contest, 0, account, base);
+                    textCell(contest, 1, name, base);
                     textCell(contest, 2, race.contestId(), base);
                     textCell(contest, 3, race.name(), base);
                     contest.createCell(4).setCellValue(java.time.LocalDateTime.ofInstant(
@@ -127,6 +135,11 @@ public class TrainingWorkbookWriter {
         } catch (IOException ex) {
             throw new IllegalStateException("failed to generate weekly training workbook", ex);
         }
+    }
+
+    private boolean privateLabel(String label, String name) {
+        return label == null || label.contains("@") || (name != null && !name.isBlank()
+                && label.toLowerCase(java.util.Locale.ROOT).contains(name.strip().toLowerCase(java.util.Locale.ROOT)));
     }
 
     private Sheet weekTable(XSSFWorkbook book, TrainingWorkbookStyles styles, WeeklyTrainingReport report,
