@@ -46,7 +46,7 @@
   border-radius: 16px;
 }
 .ops-groups, .ops-resources, .ops-sources > div { display: grid; gap: 12px; }
-.ops-resources, .ops-sources > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ops-resources, .ops-sources > div, .ops-memory dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ops-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ops-monitor .ops-resource {
   --meter: var(--accent);
@@ -64,20 +64,31 @@
 .ops-stats dl div { padding: 10px 0; border-top: 1px solid var(--line); }
 .ops-stats dl div:last-child { padding-bottom: 0; }
 .ops-monitor dd { font-weight: 750; }
+.ops-memory dl { display: grid; row-gap: 12px; margin-top: 14px; }
+.ops-memory dl > div { padding-inline: 16px; border-left: 1px solid var(--line); }
+.ops-memory dl > div:first-child { padding-left: 0; border: 0; }
+.ops-memory dl > div:last-child { padding-right: 0; }
+.ops-memory dd { margin-top: 4px; font-size: 1.125rem; overflow-wrap: anywhere; }
+.ops-memory dl > div:first-child dd { color: var(--mint-ink); }
 .ops-sources > div { margin-top: 14px; }
 .ops-source { padding: 12px; background: var(--surface-subtle); border-radius: 10px; }
 .ops-source span { display: block; font-size: .875rem; margin: 6px 0 2px; color: var(--accent-strong); }
 .ops-source [data-alert="true"] { color: var(--danger-ink); font-weight: 700; }
 @container (max-width: 850px) {
   .ops-groups { grid-template-columns: 1fr; }
-  .ops-resources, .ops-sources > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-resources, .ops-sources > div, .ops-memory dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ops-memory dl > div:nth-child(odd) { padding-left: 0; border: 0; }
+  .ops-memory dl > div:nth-child(even) { padding-right: 0; }
 }
 @container (max-width: 500px) {
   .ops-monitor section, .ops-source { padding: 12px; }
   .ops-resource h2 { font-size: .875rem; }
   .ops-resource strong { font-size: 1.375rem; }
   .ops-resource small { font-size: .8125rem; }
+  .ops-memory dl > div { padding-inline: 8px; }
+  .ops-memory dd { font-size: 1rem; }
 }
 @container (max-width: 19rem) {
-  .ops-resources, .ops-sources > div { grid-template-columns: 1fr; }
+  .ops-resources, .ops-sources > div, .ops-memory dl { grid-template-columns: 1fr; }
+  .ops-memory dl > div { padding: 0; border: 0; }
 }

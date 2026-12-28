@@ -6,7 +6,32 @@ import "./AdminSystemPage.css";
 const names = { CODEFORCES: "Codeforces", ATCODER: "AtCoder", NOWCODER: "牛客", LUOGU: "洛谷" };
 const number = value => Number.isFinite(value) ? value.toLocaleString("zh-CN", { maximumFractionDigits: 1 }) : "—";
 const millis = value => value == null ? "暂无样本" : number(value) + " ms";
-const bytes = value => value >= 2 ** 30 ? number(value / 2 ** 30) + " GiB" : number(value / 2 ** 20) + " MiB";
+function bytes(value) {
+  if (!Number.isFinite(value) || value < 0) return "—";
+  if (value < 1024) return value + "\u00a0B";
+  if (value < 2 ** 20) return number(value / 1024) + "\u00a0KiB";
+  if (value < 2 ** 30) return number(value / 2 ** 20) + "\u00a0MiB";
+  const gib = value / 2 ** 30;
+  return gib.toLocaleString("zh-CN", { maximumFractionDigits: gib < 10 ? 2 : 1 }) + "\u00a0GiB";
+}
+
+function MemoryDetails({ memory }) {
+  const { available, cached, swap, processRss } = memory;
+  const swapText = !swap ? "—" : swap.total === 0 ? "未启用" : bytes(swap.used) + " / " + bytes(swap.total);
+  return (
+    <section className="ops-memory">
+      <h2>内存明细
+        <small>{available != null ? "已用 = 总量 − 可用，部分文件缓存可回收" : "未提供可用量，已用按总量减空闲计算，可能包含缓存"}</small>
+      </h2>
+      <dl>
+        <div><dt>系统可用</dt><dd>{bytes(available)}</dd></div>
+        <div><dt>文件缓存</dt><dd>{bytes(cached)}</dd></div>
+        <div><dt>后端进程常驻（RSS）</dt><dd>{bytes(processRss)}</dd></div>
+        <div><dt>Swap 已用 / 总量</dt><dd>{swapText}</dd></div>
+      </dl>
+    </section>
+  );
+}
 
 function Resource({ title, icon: Icon, space, ratio, detail }) {
   const usage = space ? space.used / space.total : ratio;
@@ -53,10 +78,11 @@ function Snapshot({ data }) {
     <>
       <div className="ops-resources">
         <Resource title="CPU 使用率" icon={Cpu} ratio={data.cpu} detail={data.processors + " 个可用逻辑核心"} />
-        <Resource title="系统内存" icon={MemoryStick} space={data.memory} />
+        <Resource title={data.memory && data.memory.available == null ? "系统内存（含缓存）" : "系统内存"} icon={MemoryStick} space={data.memory} />
         <Resource title="JVM 堆内存" icon={Microchip} space={data.heap} />
         <Resource title="应用所在磁盘" icon={HardDrive} space={data.disk} />
       </div>
+      {data.memory && <MemoryDetails memory={data.memory} />}
       <div className="ops-groups">
         <Stats title="应用与数据库" rows={[
           ["运行时长", `${Math.floor(seconds / 86400)} 天 ${Math.floor(seconds / 3600) % 24} 时 ${Math.floor(seconds / 60) % 60} 分`],
@@ -83,7 +109,7 @@ function Snapshot({ data }) {
         return [name === "home" ? "首页概览" : "CF 资料", total
           ? `${number(hits * 100 / total)}%（${number(hits)} / ${number(total)}）` : "暂无样本"];
       })} />
-      <p className="ops-note">资源按 JVM 可见范围统计，容器内不一定代表整台主机。请求、缓存和队列耗时从本次启动起累计，接口统计不含健康检查和监控轮询。</p>
+      <p className="ops-note">资源按 JVM 可见范围统计。RSS 是后端进程驻留在物理内存中的大小，与 JVM 堆有重叠，不能相加。请求、缓存和队列耗时从本次启动起累计，接口统计不含健康检查和监控轮询。</p>
     </>
   );
 }

@@ -23,23 +23,23 @@ public class SystemMonitor {
     }
 
     public record Space(long used, long total) {}
+    public record Memory(long used, long total, Long available, Long cached, Space swap, Long processRss) {}
     public record Api(long requests, long errors, Double meanMs) {}
     public record Pool(Double active, Double max, Double pending) {}
     public record Queue(Double pending, Double waitMs, Double executionMs, Double timeouts) {}
     public record Cache(String name, Long hits, Long misses) {}
     public record Snapshot(Instant sampledAt, long uptimeSeconds, int processors, Double cpu,
-                           Space memory, Space heap, Space disk, int threads, Pool pool, Api api,
+                           Memory memory, Space heap, Space disk, int threads, Pool pool, Api api,
                            Queue cf, List<Cache> caches, List<ScheduleGuard.Source> schedules) {}
 
     public Snapshot snapshot() {
         var os = ManagementFactory.getOperatingSystemMXBean();
         Double cpu = null;
-        Space memory = null;
+        Memory memory = null;
         if (os instanceof OperatingSystemMXBean system) {
             double load = system.getCpuLoad();
             if (load >= 0 && load <= 1) cpu = load;
-            long total = system.getTotalMemorySize();
-            memory = space(total - system.getFreeMemorySize(), total);
+            memory = MemorySampler.sample(system);
         }
         var volume = new File(".");
         long capacity = volume.getTotalSpace();
