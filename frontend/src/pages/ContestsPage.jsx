@@ -142,7 +142,7 @@ function ContestList({ ended, setEnded, platformFilter, setPlatformFilter }) {
       ) : visibleContests.length === 0 ? (
         <EmptyState title={ended ? "近 14 天暂无符合条件的已结束比赛" : sortedContests.length === 0 ? "暂时没有公布的近期比赛" : "该平台暂时没有近期比赛"} />
       ) : (
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
           {visibleContests.map((contest, index) => {
             const status = ended ? { label: "已结束" } : getContestStatus(contest, now);
             const platform = PLATFORM_META[contest.platform] || {
@@ -153,7 +153,7 @@ function ContestList({ ended, setEnded, platformFilter, setPlatformFilter }) {
             return (
               <article
                 key={`${contest.platform}-${contest.contestId}`}
-                className="group bg-bg-primary border border-border rounded-ui p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_28px_rgba(20,24,30,0.08)]"
+                className="group min-w-0 bg-bg-primary border border-border rounded-ui p-4 sm:p-5 transition-shadow duration-200 hover:shadow-[0_10px_28px_rgba(20,24,30,0.08)]"
               >
                 <div className="flex items-start gap-4">
                   <div

@@ -219,7 +219,7 @@ public class CodeforcesTrainingStandingsClient {
             var details = new ArrayList<TeamTrainingResources.ProblemResult>();
             for (var problemResult : problemResults) {
                 problemPoints.add(points(problemResult));
-                if ("ICPC".equals(contestType)) details.add(new TeamTrainingResources.ProblemResult(
+                details.add(new TeamTrainingResources.ProblemResult(
                         integer(problemResult.path("rejectedAttemptCount")),
                         integer(problemResult.path("bestSubmissionTimeSeconds")), "FINAL".equals(problemResult.path("type").asText())));
             }

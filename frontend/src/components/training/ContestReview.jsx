@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Check, ChevronDown, ExternalLink, ListChecks, Plus, Trophy } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ExternalLink, ListChecks, Plus, Trophy } from "lucide-react";
 import { getContestReview } from "../../api/contests";
 import { saveUpsolvePlan } from "../../api/upsolve";
 import { requireUpsolveData } from "../../utils/upsolve";
 import { ratingBand } from "../../utils/ratingPalette";
 import { themeInk } from "../../utils/themeColor";
+import { archiveCellView } from "./icpcStandings";
 import "./ContestReview.css";
 
 export default function ContestReview({ contest }) {
@@ -99,38 +100,79 @@ function PlanButton({ contest, task, state, onAdded }) {
   </div>;
 }
 
+function atCoderInk(value) {
+  const band = ratingBand("atcoder", Math.max(0, value));
+  return band ? `light-dark(${band.ink}, color-mix(in srgb, ${band.background} 75%, #fff))` : undefined;
+}
+
+function AtCoderResult({ score }) {
+  const { oldRating, newRating, performance } = score;
+  const rated = oldRating != null && newRating != null;
+  const delta = rated ? newRating - oldRating : null;
+  // Unrated results can carry a placeholder zero. A rated zero is a real performance.
+  const showPerformance = performance != null && (rated || performance !== 0);
+  return <>
+    <td>{showPerformance ?
+      <strong className="review-perf" style={{ color: atCoderInk(performance) }}>{performance}</strong> : "—"}
+    </td>
+    {rated ? <>
+      <td>
+        <span className="review-rating">
+          <span style={{ color: atCoderInk(oldRating) }}>{oldRating}</span>
+          <ArrowRight size={15} aria-label="变为" />
+          <strong style={{ color: atCoderInk(newRating) }}>{newRating}</strong>
+        </span>
+      </td>
+      <td><span className={`review-delta ${delta > 0 ? "text-success" : delta < 0 ? "text-error" : ""}`}>
+        {delta > 0 ? "+" : ""}{delta}
+      </span></td>
+    </> : <td colSpan={2} className="text-text-secondary">未计分</td>}
+  </>;
+}
+
 function Board({ contest, data }) {
   const cf = contest.platform === "CODEFORCES";
   const icpc = cf && contest.type === "ICPC";
   if (!data.standingsReady) return <p role="status">暂未取得公开成绩，可前往原榜单查看。</p>;
   if (!data.rows.length) return <p role="status">本场暂无匹配本站绑定账号的参赛记录。</p>;
   return <>
-    <p>本站 {data.rows.length} 人 · 保留原榜排名{cf ? "，题目列为赛时得分" : "，仅列公开赛后成绩"}</p>
+    <p>本站 {data.rows.length} 人 · 保留原榜排名{!cf ? "，仅列公开赛后成绩"
+      : data.rows.some(row => row.score.problemResults?.length)
+        ? ` · ${icpc ? "+ 表示通过，下方为用时" : "得分下方为用时"}（时:分） · −n 表示错误提交次数`
+        : " · 仅有赛时得分，重新同步后可查看用时"}</p>
     <div className="review-scroll" tabIndex={0} role="region" aria-label="本站参赛成绩">
-      <table>
+      <table className={cf ? "review-cf" : "review-atcoder"}>
         <thead><tr><th>原排名</th><th>本站成员</th>
           {cf ? <>
-            <th>{icpc ? "通过" : "总分"}</th>{icpc && <th>罚时</th>}
-            {data.problems.map(t => <th key={t.index} title={t.title}>{t.index}</th>)}
-          </> : <><th>Performance</th><th>赛前 Rating</th><th>赛后 Rating</th><th>变化</th></>}
+            <th>{icpc ? "通过" : "总分"}</th>{icpc && <th>罚时<small>分钟</small></th>}
+            {data.problems.map(t => <th key={t.index} scope="col" className="review-task">
+              <a href={t.link} target="_blank" rel="noreferrer" title={t.title}>{t.index}</a>
+              {!icpc && t.maxPoints > 0 && <small>{t.maxPoints}</small>}
+            </th>)}
+          </> : <><th>Performance</th><th>Rating<small>赛前 → 赛后</small></th><th>变化</th></>}
         </tr></thead>
         <tbody>{data.rows.map(({ userId, name, score }) => {
-          const delta = score.newRating == null || score.oldRating == null ? null : score.newRating - score.oldRating;
-          return <tr key={userId}>
+          const self = score.handle.toLowerCase() === data.myHandle?.toLowerCase();
+          return <tr key={userId} className={self ? "review-self" : undefined}>
             <td>#{score.rank}</td>
-            <th scope="row">{name}{name !== score.handle && <small>{score.handle}</small>}</th>
+            <th scope="row">
+              {cf ? name : <a href={`https://atcoder.jp/users/${encodeURIComponent(score.handle)}`}
+                target="_blank" rel="noreferrer" title={`AtCoder · ${score.handle}`}
+                style={{ color: score.newRating == null ? undefined : atCoderInk(score.newRating) }}>
+                {name} <ExternalLink size={12} aria-hidden="true" />
+              </a>}
+              {name !== score.handle && <small>{score.handle}</small>}
+            </th>
             {cf ? <>
-              <td><b>{score.points}</b></td>{icpc && <td>{score.penalty ?? "—"}</td>}
-              {score.scores.map((value, i) => <td key={i}>
-                {value > 0 ? <strong className="text-success">{value}</strong> : "—"}
-              </td>)}
-            </> : <>
-              <td>{score.performance ?? "—"}</td><td>{score.oldRating ?? "—"}</td>
-              <td>{score.newRating ?? "—"}</td>
-              <td className={delta > 0 ? "text-success" : delta < 0 ? "text-error" : ""}>
-                {delta > 0 && "+"}{delta ?? "—"}
-              </td>
-            </>}
+              <td className="review-total">{score.points}</td>{icpc && <td>{score.penalty ?? "—"}</td>}
+              {data.problems.map((task, i) => {
+                const cell = archiveCellView(score.scores[i], task.maxPoints, score.problemResults?.[i], icpc);
+                return <td key={task.index} className="review-task" title={cell.label} aria-label={cell.label}>
+                  <strong data-tone={cell.tone}>{cell.mark}</strong>
+                  {cell.time && <small>{cell.time}</small>}
+                </td>;
+              })}
+            </> : <AtCoderResult score={score} />}
           </tr>;
         })}</tbody>
       </table>

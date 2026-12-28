@@ -3,6 +3,23 @@ export function formatContestTime(seconds) {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
+export function archiveCellView(points, maxPoints, result, icpc) {
+  const attempts = result?.rejectedAttempts;
+  const seconds = result?.bestSubmissionTimeSeconds;
+  if (!(points > 0)) {
+    return attempts > 0
+      ? { mark: "−" + attempts, tone: "miss", label: `未得分，错误提交 ${attempts} 次` }
+      : { mark: "—", tone: "empty", label: "无得分记录" };
+  }
+  const time = Number.isInteger(seconds) && seconds >= 0 ? formatContestTime(seconds) : null;
+  const mark = icpc ? (attempts > 0 ? "+" + attempts : "+") : points;
+  const ratio = maxPoints > 0 && !icpc ? points / maxPoints : 1;
+  const tone = ratio >= 0.9 ? "high" : ratio >= 0.75 ? "medium" : "low";
+  const label = [icpc ? "通过" : `得分 ${points}`, time && `用时 ${time}`,
+    attempts != null && `错误提交 ${attempts} 次`].filter(Boolean).join("，");
+  return { mark, time, tone, label };
+}
+
 export function icpcCellView(points, result, upsolvers = []) {
   if (points === 1) {
     const time = formatContestTime(result.bestSubmissionTimeSeconds);

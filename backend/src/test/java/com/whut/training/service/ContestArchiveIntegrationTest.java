@@ -38,8 +38,8 @@ class ContestArchiveIntegrationTest {
         var contest = item("10001",now - 60);
         var member = users.save(new User(null, "archive-user", null, "password", UserRole.USER));
         jdbc.update("UPDATE users SET codeforces_handle='Me' WHERE id=?", member.getId());
-        var task = new Problem("B", "Test", contest.url() + "/problem/B", 1500);
-        var row = new Score("me", 47, 500d, null, List.of(500d), null, null, null);
+        var task = new Problem("B", "Test", contest.url() + "/problem/B", 1500, 1000d);
+        var row = new Score("me", 47, 500d, null, List.of(500d), null, null, null, null);
         archive.remember(List.of(contest, item("10002", now+1000), item("10003", now-14*86400)), Instant.ofEpochSecond(now));
         archive.update(contest, new Snapshot(List.of(task),List.of(row)), now);
         archive.remember(List.of(contest), Instant.now());
@@ -58,13 +58,25 @@ class ContestArchiveIntegrationTest {
         assertThat(plans.list(member.getId(),false,1,20).items()).containsExactly(plan);
     }
 
+    @Test void previouslyStoredScoresRemainReadableBeforeNextSync() {
+        var now = Instant.now();
+        archive.remember(List.of(item("10006",now.getEpochSecond()-120)),now);
+        jdbc.update("UPDATE contest_archive SET results_json=?, problems_json=? WHERE contest_id='10006'",
+                "[{\"handle\":\"test\",\"rank\":5,\"scores\":[490]}]",
+                "[{\"index\":\"A\",\"title\":\"Name\",\"link\":\"https://codeforces.com/contest/10006/problem/A\"}]");
+        var data = archive.find("CODEFORCES","10006",now.getEpochSecond()).orElseThrow();
+        assertThat(data.problems().get(0).maxPoints()).isNull();
+        assertThat(data.results().get(0).problemResults()).isNull();
+        assertThat(data.results().get(0).scores()).containsExactly(490d);
+    }
+
     @Test void manualSyncForcesFreshSchedulesBeforeAllRecentDetailsAndRejectsOverlap() throws Exception {
         var time = Instant.now();
         var c = item("10005", time.getEpochSecond()-600);
         var schedules = mock(ContestService.class);
         when(schedules.refreshSchedules()).thenAnswer(call -> {
             archive.remember(List.of(c), time);
-            archive.update(c, new Snapshot(List.of(new Problem("A","test", c.url()+"/problem/A",null)), List.of()), time.getEpochSecond());
+            archive.update(c, new Snapshot(List.of(new Problem("A","test", c.url()+"/problem/A",null,null)), List.of()), time.getEpochSecond());
             return List.of("LUOGU");
         });
         var client = mock(PublicContestClient.class);
@@ -87,7 +99,7 @@ class ContestArchiveIntegrationTest {
         archive.remember(List.of(c),time);
         var client = mock(PublicContestClient.class);
         when(client.fetch(eq("CODEFORCES"),eq("10004"),anySet()))
-                .thenReturn(new Snapshot(List.of(new Problem("A","test", c.url()+"/problem/A",null)), List.of()));
+                .thenReturn(new Snapshot(List.of(new Problem("A","test", c.url()+"/problem/A",null,null)), List.of()));
         var job = new ContestArchiveJob(archive,client,Runnable::run,mock(ContestService.class),true);
         job.refresh(time,false);
         job.refresh(time.plusSeconds(100),false);

@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { formatContestTime, icpcCellView } from "../src/components/training/icpcStandings.js";
+import { archiveCellView, formatContestTime, icpcCellView } from "../src/components/training/icpcStandings.js";
+
+test("CF archive cells show points, elapsed time and rejected attempts without inventing missing times", () => {
+  const cf = archiveCellView(490, 500, { bestSubmissionTimeSeconds: 356, rejectedAttempts: 0 }, false);
+  assert.equal(cf.mark, 490);
+  assert.equal(cf.time, "00:05");
+  assert.equal(archiveCellView(0, 500, { rejectedAttempts: 2 }, false).mark, "−2");
+  assert.equal(archiveCellView(0, null, null, false).mark, "—");
+  assert.equal(archiveCellView(490, null, null, false).time, null);
+  const icpc = archiveCellView(1, null, { bestSubmissionTimeSeconds: 0, rejectedAttempts: 2 }, true);
+  assert.equal(icpc.mark, "+2");
+  assert.equal(icpc.time, "00:00");
+});
 
 test("ICPC accepted times use elapsed hours and whole minutes", () => {
   assert.equal(formatContestTime(0), "00:00");

@@ -53,18 +53,25 @@ class PublicContestClientTest {
     @Test void streamsOnlyMatchingOfficialScoresAndKeepsSourceRank() throws Exception {
         String json = """
                 {"status":"OK","result":{"contest":{"id":2000,"phase":"FINISHED","type":"CF","frozen":false},
-                "problems":[{"index":"D1","name":"Test","rating":1600}],"rows":[
+                "problems":[{"index":"D1","name":"Test","rating":1600,"points":1000}],"rows":[
                 {"party":{"members":[{"handle":"other"}]}},
                 {"party":{"participantType":"CONTESTANT","members":[{"handle":"Me"}]},
-                "rank":345,"points":750,"penalty":0,"problemResults":[{"points":750}]}]}}
+                "rank":345,"points":750,"penalty":0,"problemResults":[
+                {"points":750,"type":"FINAL","rejectedAttemptCount":2,"bestSubmissionTimeSeconds":356}]}]}}
                 """;
         var data = client.codeforces("2000",stream(json),Set.of("me"));
         assertThat(data.problems().get(0).link()).endsWith("/2000/problem/D1");
+        assertThat(data.problems().get(0).maxPoints()).isEqualTo(1000d);
         assertThat(data.results()).hasSize(1);
         var score = data.results().get(0);
         assertThat(score.rank()).isEqualTo(345);
         assertThat(score.scores()).containsExactly(750d);
         assertThat(score.penalty()).isNull();
+        assertThat(score.problemResults().get(0).bestSubmissionTimeSeconds()).isEqualTo(356);
+        assertThat(score.problemResults().get(0).rejectedAttempts()).isEqualTo(2);
+        var icpc = client.codeforces("2000",stream(json.replace("\"CF\"", "\"ICPC\"")
+                .replace("\"penalty\":0", "\"penalty\":45")),Set.of("me"));
+        assertThat(icpc.results().get(0).penalty()).isEqualTo(45);
         assertThatThrownBy(() -> client.codeforces("2000",stream(json.substring(0,220)),Set.of("me")))
                 .isInstanceOf(IOException.class);
     }

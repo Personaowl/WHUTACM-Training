@@ -66,7 +66,7 @@ public class PublicContestClient {
             String index = task.path("index").asText("");
             String title = task.path("title").asText("").strip();
             if (!index.matches("[A-Za-z0-9]+") || title.isEmpty()) throw new IOException("Invalid task");
-            problems.add(new Problem(index, title, NC + id + "/" + index, null));
+            problems.add(new Problem(index, title, NC + id + "/" + index, null, null));
         }
         return problems;
     }
@@ -95,7 +95,7 @@ public class PublicContestClient {
             if (index == null || title == null) continue;
             String href = title.attr("href").split("[?]")[0];
             if (!href.matches("/contests/" + id + "/tasks/[A-Za-z0-9_-]+")) continue;
-            problems.add(new Problem(index.text(), title.text(), "https://atcoder.jp" + href, null));
+            problems.add(new Problem(index.text(), title.text(), "https://atcoder.jp" + href, null, null));
         }
         if (problems.isEmpty()) throw new IOException("No tasks");
         return problems;
@@ -117,7 +117,7 @@ public class PublicContestClient {
                 if (!handles.contains(handle.toLowerCase(Locale.ROOT))) continue;
                 boolean rated = row.path("IsRated").asBoolean();
                 scores.add(new Score(handle, rank, null, null, List.of(), number(row.get("Performance")),
-                        rated ? number(row.get("OldRating")) : null, rated ? number(row.get("NewRating")) : null));
+                        rated ? number(row.get("OldRating")) : null, rated ? number(row.get("NewRating")) : null, null));
             }
             if (!valid || p.currentToken() != JsonToken.END_ARRAY) throw new IOException("Incomplete results");
         }
@@ -166,9 +166,11 @@ public class PublicContestClient {
         var problems = new ArrayList<Problem>();
         for (var task : board.problems()) {
             if (!task.index().matches("[A-Za-z0-9]+")) throw new IOException("Unexpected index");
-            var rating = number(result.path("problems").get(problems.size()).get("rating"));
+            var problem = result.path("problems").get(problems.size());
+            var points = problem.path("points");
             problems.add(new Problem(task.index(), task.name(),
-                    "https://codeforces.com/contest/" + id + "/problem/" + task.index(), rating));
+                    "https://codeforces.com/contest/" + id + "/problem/" + task.index(), number(problem.get("rating")),
+                    points.isNumber() && points.asDouble() > 0 ? points.asDouble() : null));
         }
         if (Boolean.TRUE.equals(board.frozen())) return new Snapshot(problems, null);
         var scores = new ArrayList<Score>();
@@ -176,7 +178,8 @@ public class PublicContestClient {
             if (row.rank() == null) continue;
             for (String handle : row.handles()) {
                 scores.add(new Score(handle, row.rank(), row.points(),
-                        "ICPC".equals(board.contestType()) ? row.penalty() : null, row.problemPoints(), null, null, null));
+                        "ICPC".equals(board.contestType()) ? row.penalty() : null, row.problemPoints(),
+                        null, null, null, row.problemResults()));
             }
         }
         return new Snapshot(problems, scores);
