@@ -29,6 +29,32 @@ git log --oneline -1 origin/mty-dev
 
 ## 运行状态检查
 
+### 单独容器化 Redis
+
+此方案仅迁移排行榜缓存。MySQL、Nginx 和后端继续由宿主机管理。后端仍连接 `127.0.0.1:6379`，无需迁移业务数据或修改后端连接参数。缓存切换后会重新填充。
+
+首次迁移的前提：已通过 `deploy/setup-redis.sh` 初始化本站独占的原生 Redis；服务器已安装 Docker、Compose v2 和 redis-cli。请先确认本机 16379 端口空闲，并从仓库根目录执行：
+
+```bash
+sudo bash deploy/migrate-cache.sh prepare
+sudo bash /opt/whut-cache/migrate-cache.sh switch
+```
+
+`prepare` 只运行一次，在 `/opt/whut-cache` 保存模板、脚本和包含密码摘要的 ACL 文件。不要将该目录提交到仓库。后续更新仓库不会自动替换运行配置。容器用固定镜像摘要、只读根文件系统和非 root 用户，内存上限 128 MiB，Redis 淘汰阈值 64 MiB，不持久化。
+
+`switch` 先在本机 16379 测试认证、权限和读写，成功后才停止原生服务。正式端口和后端健康检查通过后关闭原生 Redis 自启动，保留原软件与配置。切换阶段失败时脚本尝试恢复原生服务。切换后**不要同时启动两个 Redis**；轮换凭据时也要同步更新容器 ACL 和原生回退配置。
+
+```bash
+# 查看容器及验证实际读写
+sudo docker compose -f /opt/whut-cache/compose.cache.yaml ps
+sudo bash /opt/whut-cache/migrate-cache.sh check
+
+# 仅需退回原生 Redis 时执行
+sudo bash /opt/whut-cache/migrate-cache.sh rollback
+```
+
+### 网站服务
+
 ```bash
 systemctl is-active nginx mysql whut-acm
 curl -i http://127.0.0.1:8080/api/health

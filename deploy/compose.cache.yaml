@@ -1,0 +1,52 @@
+name: whut-cache
+services:
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: redis
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    tmpfs:
+      - /data:size=1m,noexec,nosuid,nodev
+    volumes:
+      - type: bind
+        source: ./users.acl
+        target: /run/redis-users.acl
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${WHUT_CACHE_PORT:-6379}:6379"
+    command:
+      - redis-server
+      - --aclfile
+      - /run/redis-users.acl
+      - --protected-mode
+      - "yes"
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    # Liveness + anonymous access denial. Authenticated probes run on the host.
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --raw PING | grep -q '^NOAUTH'"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
+networks:
+  default:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.host_binding_ipv4: "127.0.0.1"
