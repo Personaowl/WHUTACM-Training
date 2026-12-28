@@ -46,6 +46,8 @@ class AdminSystemIntegrationTest {
                 .andExpect(jsonPath("$.data.api.errors").value(1))
                 .andExpect(jsonPath("$.data.cf.pending").isNumber())
                 .andExpect(jsonPath("$.data.caches[0].hits").isNumber())
+                .andExpect(jsonPath("$.data.redis.state").value("DISABLED"))
+                .andExpect(jsonPath("$.data.redis.errors").value(0))
                 .andExpect(jsonPath("$.data.schedules.length()").value(4))
                 .andExpect(content().string(not(containsString("private-fixture"))))
                 .andExpect(content().string(not(containsString("monitor-token"))));

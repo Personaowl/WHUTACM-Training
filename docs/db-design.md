@@ -6,7 +6,7 @@
 
 ## 1. 存储与初始化
 
-- 业务库默认名 whut_training，可通过 MYSQL_URL 修改。当前使用 MySQL、InnoDB、utf8mb4_unicode_ci 和 JdbcTemplate，不使用 ORM、SQLite 或 Redis。
+- 业务库默认名 whut_training，可通过 MYSQL_URL 修改。使用 MySQL、InnoDB、utf8mb4_unicode_ci 和 JdbcTemplate。可选 Redis 只缓存排行榜分页，不保存业务主数据。
 - 推荐服务器 MySQL 8.0；开发用 compose.yaml 实际固定 mysql:8.4。迁移时优先同版本恢复演练，不能把二者当作相同版本或直接复制数据目录。
 - 启动创建缺失表，并执行代码中列出的补字段、补索引和修正 SQL；**CREATE TABLE IF NOT EXISTS 不代表自动对齐任意旧表结构**，当前没有 Flyway/Liquibase 的版本化迁移体系。
 - 当前初始化器创建下列 **27 张表**；旧库可能还有已废弃的表，数量不能作为迁移成功的唯一判据。

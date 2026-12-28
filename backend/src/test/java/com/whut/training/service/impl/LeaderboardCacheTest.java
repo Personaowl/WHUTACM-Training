@@ -3,6 +3,7 @@ package com.whut.training.service.impl;
 import com.whut.training.domain.dto.LeaderboardItem;
 import com.whut.training.domain.enums.MemberType;
 import com.whut.training.repository.UserRepository;
+import com.whut.training.service.RedisRankingCache;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.util.*;
@@ -13,6 +14,34 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
 class LeaderboardCacheTest {
+    @Test void secondLevelUsesRevisionAndNeverSeesTransactionsOrArbitraryPages() {
+        var repo = mock(UserRepository.class);
+        var redis = mock(RedisRankingCache.class);
+        var now = new AtomicLong();
+        var revision = new AtomicLong(3);
+        when(repo.rankingVersion()).thenAnswer(call -> revision.get());
+        when(repo.findTopByTotalPoints(anyInt(), anyInt())).thenReturn(List.of(item(42)));
+        when(redis.read(3, 10, 0)).thenReturn(List.of(item(40)));
+        when(redis.read(4, 10, 0)).thenReturn(null); // cache miss, not a cached empty ranking
+        var service = new LeaderboardServiceImpl(repo, 3000, now::get, redis);
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try { service.getTop(10, 0); }
+        finally { TransactionSynchronizationManager.setActualTransactionActive(false); }
+        service.getTop(20, 0);
+        service.getTop(50, 500);
+        new LeaderboardServiceImpl(repo, 0, now::get, redis).getTop(10, 0);
+        verifyNoInteractions(redis);
+        assertThat(service.getTop(10, 0).get(0).getTotalPoints()).isEqualTo(40);
+        service.getTop(10, 0);
+        verify(redis, times(1)).read(3, 10, 0);
+        revision.incrementAndGet();
+        assertThat(service.getTop(10, 0).get(0).getTotalPoints()).isEqualTo(42);
+        verify(redis).write(eq(4L), eq(10), eq(0), anyList());
+        now.addAndGet(TimeUnit.SECONDS.toNanos(4));
+        service.getTop(10, 0);
+        verify(redis, times(2)).read(4, 10, 0);
+    }
+
     private LeaderboardItem item(int points) {
         var row = new LeaderboardItem(); row.setUserId(7L); row.setUsername("member"); row.setTotalPoints(points);
         return row;

@@ -17,7 +17,10 @@ public class SystemMonitor {
     private final MeterRegistry meters;
     private final ScheduleGuard schedules;
 
-    public SystemMonitor(MeterRegistry meters, ScheduleGuard schedules) {
+    private final RedisRankingCache redis;
+
+    public SystemMonitor(MeterRegistry meters, ScheduleGuard schedules, RedisRankingCache redis) {
+        this.redis = redis;
         this.meters = meters;
         this.schedules = schedules;
     }
@@ -30,7 +33,8 @@ public class SystemMonitor {
     public record Cache(String name, Long hits, Long misses) {}
     public record Snapshot(Instant sampledAt, long uptimeSeconds, int processors, Double cpu,
                            Memory memory, Space heap, Space disk, int threads, Pool pool, Api api,
-                           Queue cf, List<Cache> caches, List<ScheduleGuard.Source> schedules) {}
+                           Queue cf, List<Cache> caches, List<ScheduleGuard.Source> schedules,
+                           RedisRankingCache.Stats redis) {}
 
     public Snapshot snapshot() {
         var os = ManagementFactory.getOperatingSystemMXBean();
@@ -53,7 +57,7 @@ public class SystemMonitor {
                         gauge("hikaricp.connections.pending")), api(),
                 new Queue(gauge("training.cf.pending"), mean("training.cf.wait"), mean("training.cf.execution"),
                         timeouts == null ? null : timeouts.count()),
-                List.of(cache("home"), cache("cf-profile")), schedules.snapshot());
+                List.of(cache("home"), cache("cf-profile")), schedules.snapshot(), redis.stats());
     }
 
     private Space space(long used, long total) {

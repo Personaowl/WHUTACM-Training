@@ -72,6 +72,18 @@ function Source({ source }) {
   );
 }
 
+function RedisStats({ redis }) {
+  const total = redis.hits + redis.misses;
+  const state = { UP: "已连接", DISABLED: "未启用", BYPASS: "暂时回退至数据库" };
+  return (
+    <Stats title="Redis · 排行榜二级缓存" rows={[
+      ["连接状态", state[redis.state] ?? "未知"],
+      ["查询命中率", total ? `${number(redis.hits * 100 / total)}%（${number(redis.hits)} / ${number(total)}）` : "暂无样本"],
+      ["累计异常", number(redis.errors)],
+    ]} />
+  );
+}
+
 function Snapshot({ data }) {
   const { api, cf, pool, uptimeSeconds: seconds } = data;
   return (
@@ -109,7 +121,8 @@ function Snapshot({ data }) {
         return [name === "home" ? "首页概览" : "CF 资料", total
           ? `${number(hits * 100 / total)}%（${number(hits)} / ${number(total)}）` : "暂无样本"];
       })} />
-      <p className="ops-note">资源按 JVM 可见范围统计。RSS 是后端进程驻留在物理内存中的大小，与 JVM 堆有重叠，不能相加。请求、缓存和队列耗时从本次启动起累计，接口统计不含健康检查和监控轮询。</p>
+      {data.redis && <RedisStats redis={data.redis} />}
+      <p className="ops-note">资源按 JVM 可见范围统计。RSS 是后端进程驻留在物理内存中的大小，与 JVM 堆有重叠，不能相加。请求、缓存和队列耗时从本次启动起累计，接口统计不含健康检查和监控轮询。Redis 仅统计本地缓存未命中后发起的榜单查询。</p>
     </>
   );
 }
