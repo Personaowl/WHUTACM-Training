@@ -256,6 +256,11 @@ class WeeklyTrainingServiceTest {
                 new CodeforcesApiService.SubmissionStatus(101L, 123, "A", "OK", java.time.Instant.ofEpochSecond(epoch(week)))));
         var jobs = new DailyCheckInJobService(dailyService, time, Runnable::run);
         var job = jobs.submitMakeup(regular, request);
+        var progress = service.personal(regular, week).members().get(0);
+        assertThat(progress.canExplain()).isFalse();
+        assertThat(progress.dailyCompletedDays()).isEqualTo(1);
+        assertThat(progress.days().get(0).status()).isEqualTo("MAKEUP");
+        assertThat(progress.days().get(0).score()).isZero();
         assertThat(job.status()).isEqualTo("SUCCEEDED");
         assertThat(job.result().score()).isZero();
         assertThat(dailyProblems.findDailyHistoryForUser(regular.getId(), week, week))
@@ -471,12 +476,41 @@ class WeeklyTrainingServiceTest {
     }
 
     @Test
+    void personalWeekDoesNotRequireOrCreateATeamRecord() throws Exception {
+        User regular = createUser("personal", UserRole.USER, MemberType.REGULAR);
+        String bearer = token(regular);
+        mvc.perform(get("/api/weekly-training/me").param("userId", member.getId().toString())
+                        .header("Authorization", bearer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.members.length()").value(1))
+                .andExpect(jsonPath("$.data.members[0].userId").value(regular.getId()))
+                .andExpect(jsonPath("$.data.members[0].days.length()").value(7))
+                .andExpect(jsonPath("$.data.members[0].dailyCompletedDays").value(0))
+                .andExpect(jsonPath("$.data.members[0].days[3].status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.members[0].days[4].status").value("UPCOMING"))
+                .andExpect(jsonPath("$.data.members[0].canExplain").value(false));
+        var monday = WeeklyTrainingService.weekStart(time.today());
+        assertThat(repository.findRecords(monday, regular.getId())).isEmpty();
+        assertThat(service.dashboard(admin, monday).members()).noneMatch(m -> m.userId().equals(regular.getId()));
+        assertThatThrownBy(() -> service.explain(regular, monday,
+                new WeeklyTrainingReport.ExplanationRequest("无考核", 0L)))
+                .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getCode()).isEqualTo(404));
+    }
+
+    @Test
     void capturedRosterKeepsHistoricalRecordsAfterMemberRetires() {
         service.captureCurrentRoster();
         member.setMemberType(MemberType.REGULAR);
         users.save(member);
-        assertThat(service.personal(member, LocalDate.of(2026, 10, 12)).members()).hasSize(1);
-        assertThat(service.personal(member, week).members()).isEmpty();
+        assertThat(service.personal(member, LocalDate.of(2026, 10, 12)).members().get(0).canExplain()).isTrue();
+        daily(week, "mid", 81L);
+        daily(week, "easy", 82L);
+        var personal = personal();
+        assertThat(personal.dailyCompletedDays()).isEqualTo(1);
+        assertThat(personal.days().get(0).easyCompleted()).isTrue();
+        assertThat(personal.days().get(0).midCompleted()).isTrue();
+        assertThat(personal.canExplain()).isFalse();
+        assertThat(personal.contests()).isEmpty();
+        assertThat(service.dashboard(admin, week).members()).noneMatch(m -> m.userId().equals(member.getId()));
         assertThatThrownBy(() -> service.explain(member, week,
                 new WeeklyTrainingReport.ExplanationRequest("不存在的周", 0L)))
                 .isInstanceOfSatisfying(BusinessException.class, ex -> assertThat(ex.getCode()).isEqualTo(404));

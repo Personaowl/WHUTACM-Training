@@ -28,16 +28,27 @@ export default function WeeklyTrainingDetails({ member }) {
   const explanation = member.explanation;
   return (
     <div className="stack-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tone-blue p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <strong className="text-base text-text-primary">本周训练状态</strong>
-          <TrainingStatus status={member.effectiveStatus} />
+      {member.canExplain ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-tone-blue p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <strong className="text-base text-text-primary">本周训练状态</strong>
+            <TrainingStatus status={member.effectiveStatus} />
+          </div>
+          <span className="text-xs text-text-secondary">
+            {member.manualStatus === "AUTO" ? "自动判定" : "管理员调整"} ·
+            自动结果：{TRAINING_STATUS[member.automaticStatus]?.label || "待确认"}
+          </span>
         </div>
-        <span className="text-xs text-text-secondary">
-          {member.manualStatus === "AUTO" ? "自动判定" : "管理员调整"} ·
-          自动结果：{TRAINING_STATUS[member.automaticStatus]?.label || "待确认"}
-        </span>
-      </div>
+      ) : (
+        <div className="rounded-xl bg-tone-blue p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong className="text-base text-text-primary">个人周进度</strong>
+            <span className="text-sm text-text-secondary">本周不计入团队考核</span>
+          </div>
+          <progress className="mt-3 block h-2 w-full accent-current" aria-label="每日一题完成天数"
+            value={member.dailyCompletedDays} max={7} />
+        </div>
+      )}
 
       <section>
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -139,7 +150,7 @@ export default function WeeklyTrainingDetails({ member }) {
         </p>
       </section>}
 
-      <section className="rounded-xl border border-border p-4">
+      {member.canExplain && <section className="rounded-xl border border-border p-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="m-0 text-base font-bold text-text-primary">
             情况说明与处理
@@ -202,7 +213,7 @@ export default function WeeklyTrainingDetails({ member }) {
             </ol>
           </details>
         )}
-      </section>
+      </section>}
     </div>
   );
 }

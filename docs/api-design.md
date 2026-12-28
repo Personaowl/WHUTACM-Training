@@ -215,7 +215,7 @@ redraw 的 confirm 当前不改变补记行为，不代表确认后重算历史�
 
 | 方法与路径 | 权限 / 请求 |
 | --- | --- |
-| GET /api/weekly-training/me | 已登录；可选 query week=YYYY-MM-DD，仅本人 |
+| GET /api/weekly-training/me | 已登录；可选 query week=YYYY-MM-DD，仅本人。所有成员均返回七天进度，未纳入该周名册时 canExplain=false、abcEnabled=false，个人查询不创建考核记录 |
 | POST /api/weekly-training/me/explanation | 该周名册成员；必填 query week；JSON：content（1～2000）、version（非负） |
 | GET /api/admin/weekly-training | 管理员；可选 query week |
 | POST /api/admin/weekly-training/{userId}/review | 管理员；必填 query week；JSON：action、status、note、version |
@@ -226,7 +226,7 @@ week 归一到上海时区该周周一，不能选未来周。返回 WeeklyTrain
 - 说明审核状态：NONE / PENDING / APPROVED / REJECTED。
 - action 为 APPROVE / REJECT / ADJUST；note 必填 1～2000 字。APPROVE、ADJUST 需提供有效 status，AUTO 表示恢复自动判定。
 - APPROVE / REJECT 只处理待审核说明；有待审核说明时不能直接 ADJUST。过期 version 或重复处理返回 409，先刷新再操作。
-- 本人查询无对应名册时 members 可为空；管理员查全体。权限与统计细则见功能文档，不公开他人说明。
+- 个人查询的 members 仅含本人，不以当周名册为前提；管理查询和周报仍按考核名册汇总。权限与统计细则见功能文档，不公开他人说明。
 
 ## 9. 开发能力探测与已移除接口
 

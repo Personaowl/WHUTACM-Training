@@ -49,7 +49,20 @@ public class WeeklyTrainingService {
         if (week.equals(weekStart(time.today())) && actor.getMemberType() == MemberType.ACTIVE_TEAM) {
             repository.ensureRecord(week, actor.getId(), time.now().toString());
         }
-        return report(week, actor.getId());
+        var roster = repository.findRoster(week, epoch(week), epoch(week.plusDays(7)), actor.getId());
+        if (!roster.isEmpty()) return teamReport(week, actor.getId(), roster);
+
+        // Personal progress is read-only. A weekly_training_record would enroll this user in team reports.
+        var activity = repository.findDaily(week, actor.getId()).stream()
+                .collect(Collectors.toMap(WeeklyTrainingRepository.DailyRow::date, Function.identity()));
+        var days = dailyProgress(week, activity);
+        int completed = (int) days.stream().filter(WeeklyTrainingReport.Day::completed).count();
+        String status = automaticStatus(week, completed);
+        var progress = new WeeklyTrainingReport.Member(actor.getId(), actor.getUsername(), actor.getDisplayName(),
+                null, null, null, actor.getAvatarUrl(), MemberType.REGULAR.name(),
+                status, status, "AUTO", completed, days, null, List.of(), noExplanation(), 0, false, List.of());
+        return new WeeklyTrainingReport(week.toString(), week.plusDays(6).toString(), time.today().toString(),
+                false, List.of(progress));
     }
 
     public WeeklyTrainingReport dashboard(User actor, LocalDate date) {
@@ -108,9 +121,12 @@ public class WeeklyTrainingService {
     }
 
     private WeeklyTrainingReport report(LocalDate week, Long userId) {
+        return teamReport(week, userId, repository.findRoster(week, epoch(week), epoch(week.plusDays(7)), userId));
+    }
+
+    private WeeklyTrainingReport teamReport(LocalDate week, Long userId, List<WeeklyTrainingRepository.Roster> roster) {
         long start = epoch(week);
         long end = epoch(week.plusDays(7));
-        var roster = repository.findRoster(week, start, end, userId);
         var daily = repository.findDaily(week, userId).stream().collect(Collectors.groupingBy(
                 WeeklyTrainingRepository.DailyRow::userId, Collectors.toMap(WeeklyTrainingRepository.DailyRow::date, Function.identity())));
         var setting = tracking.getSetting();
@@ -127,17 +143,7 @@ public class WeeklyTrainingService {
         List<WeeklyTrainingReport.Member> members = new ArrayList<>();
         for (var member : roster) {
             var activity = daily.getOrDefault(member.userId(), Map.of());
-            List<WeeklyTrainingReport.Day> days = new ArrayList<>();
-            for (int offset = 0; offset < 7; offset++) {
-                LocalDate date = week.plusDays(offset);
-                var row = activity.get(date);
-                boolean completed = row != null && !date.isAfter(time.today());
-                String status = completed ? (row.makeup() ? "MAKEUP" : "COMPLETED") : date.isAfter(time.today()) ? "UPCOMING"
-                        : date.equals(time.today()) ? "IN_PROGRESS" : "INCOMPLETE";
-                days.add(new WeeklyTrainingReport.Day(date.toString(), completed,
-                        completed && row.easy(), completed && row.mid(), completed && row.hard(),
-                        completed ? row.score() : 0, status, completed ? row.makeupCount() : 0));
-            }
+            var days = dailyProgress(week, activity);
             var results = participation.getOrDefault(member.userId(), Map.of());
             List<WeeklyTrainingReport.Contest> races = new ArrayList<>();
             for (var contest : contests) {
@@ -156,17 +162,38 @@ public class WeeklyTrainingService {
             String automatic = automaticStatus(week, completedDays);
             var record = records.get(member.userId());
             String manual = record == null || record.manualStatus() == null ? "AUTO" : record.manualStatus();
-            var explanation = record == null ? new WeeklyTrainingReport.Explanation(null, null, "NONE", null, null, null)
+            var explanation = record == null ? noExplanation()
                     : new WeeklyTrainingReport.Explanation(record.explanation(), record.submittedAt(), record.reviewStatus(),
                         record.reviewNote(), record.reviewer(), record.reviewedAt());
             members.add(new WeeklyTrainingReport.Member(member.userId(), member.username(), member.displayName(),
                     member.realName(), member.college(), member.className(), member.avatarUrl(), member.memberType(),
-                    automatic, "AUTO".equals(manual) ? automatic : manual, manual, completedDays, List.copyOf(days), raceStatus,
+                    automatic, "AUTO".equals(manual) ? automatic : manual, manual, completedDays, days, raceStatus,
                     List.copyOf(races), explanation, record == null ? 0 : record.version(), true,
                     history.getOrDefault(member.userId(), List.of())));
         }
         return new WeeklyTrainingReport(week.toString(), week.plusDays(6).toString(), time.today().toString(),
                 setting.enabled(), List.copyOf(members));
+    }
+
+    private WeeklyTrainingReport.Explanation noExplanation() {
+        return new WeeklyTrainingReport.Explanation(null, null, "NONE", null, null, null);
+    }
+
+    private List<WeeklyTrainingReport.Day> dailyProgress(LocalDate week,
+            Map<LocalDate, WeeklyTrainingRepository.DailyRow> activity) {
+        LocalDate today = time.today();
+        List<WeeklyTrainingReport.Day> days = new ArrayList<>(7);
+        for (int offset = 0; offset < 7; offset++) {
+            LocalDate date = week.plusDays(offset);
+            var row = activity.get(date);
+            boolean completed = row != null && !date.isAfter(today);
+            String status = completed ? (row.makeup() ? "MAKEUP" : "COMPLETED") : date.isAfter(today) ? "UPCOMING"
+                    : date.equals(today) ? "IN_PROGRESS" : "INCOMPLETE";
+            days.add(new WeeklyTrainingReport.Day(date.toString(), completed,
+                    completed && row.easy(), completed && row.mid(), completed && row.hard(),
+                    completed ? row.score() : 0, status, completed ? row.makeupCount() : 0));
+        }
+        return List.copyOf(days);
     }
 
     private String automaticStatus(LocalDate week, int days) {
@@ -207,7 +234,7 @@ public class WeeklyTrainingService {
     private long epoch(LocalDate date) { return date.atStartOfDay(ZONE).toEpochSecond(); }
 
     private void requireUser(User actor) {
-        if (actor == null) throw new BusinessException(401, "请先登录");
+        if (actor == null || actor.getId() == null) throw new BusinessException(401, "请先登录");
     }
 
     private void requireAdmin(User actor) {

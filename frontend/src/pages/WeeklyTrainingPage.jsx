@@ -55,7 +55,7 @@ export default function WeeklyTrainingPage() {
           </div>
         ) : (
           <EmptyState
-            title="所选周暂无现役训练记录"
+            title="暂时无法获取本周进度，请刷新重试"
           />
         ))
       )}
