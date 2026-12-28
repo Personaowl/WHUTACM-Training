@@ -70,6 +70,7 @@ public class AtCoderContestService implements ContestService {
     private final Clock clock;
     private final ContestSnapshotRepository snapshots;
     private final boolean warmupEnabled;
+    private final ScheduleGuard guard;
     private final Object refreshLock = new Object();
     private boolean snapshotsLoaded;
     private record Refresh(CompletableFuture<List<UpcomingContestItem>> items,
@@ -99,10 +100,10 @@ public class AtCoderContestService implements ContestService {
             @Value("${contests.luogu-url:https://www.luogu.com.cn/contest/list}") String luoguUrl,
             @Qualifier("contestFetchExecutor") Executor contestFetchExecutor,
             ContestSnapshotRepository snapshots,
-            @Value("${contests.warmup-enabled:true}") boolean warmupEnabled
+            @Value("${contests.warmup-enabled:true}") boolean warmupEnabled, ScheduleGuard guard
     ) {
         this(atCoderUrl, cacheMinutes, codeforcesUrl, nowcoderUrl, luoguUrl, contestFetchExecutor,
-                Clock.systemUTC(), snapshots, warmupEnabled);
+                Clock.systemUTC(), snapshots, warmupEnabled, guard);
     }
 
     AtCoderContestService(String atCoderUrl, long cacheMinutes, String codeforcesUrl, String nowcoderUrl,
@@ -113,6 +114,14 @@ public class AtCoderContestService implements ContestService {
     AtCoderContestService(String atCoderUrl, long cacheMinutes, String codeforcesUrl, String nowcoderUrl,
                          String luoguUrl, Executor contestFetchExecutor, Clock clock,
                          ContestSnapshotRepository snapshots, boolean warmupEnabled) {
+        this(atCoderUrl, cacheMinutes, codeforcesUrl, nowcoderUrl, luoguUrl, contestFetchExecutor,
+                clock, snapshots, warmupEnabled, new ScheduleGuard());
+    }
+
+    private AtCoderContestService(String atCoderUrl, long cacheMinutes, String codeforcesUrl, String nowcoderUrl,
+                         String luoguUrl, Executor contestFetchExecutor, Clock clock,
+                         ContestSnapshotRepository snapshots, boolean warmupEnabled, ScheduleGuard guard) {
+        this.guard = guard;
         this.atCoderUrl = atCoderUrl;
         this.codeforcesUrl = codeforcesUrl;
         this.nowcoderUrl = nowcoderUrl;
@@ -313,7 +322,7 @@ public class AtCoderContestService implements ContestService {
 
     private SourceResult fetchSource(String platform, Supplier<List<UpcomingContestItem>> fetcher) {
         try {
-            return new SourceResult(platform, fetcher.get(), null);
+            return new SourceResult(platform, guard.fetch(platform, fetcher), null);
         } catch (Exception ex) {
             return new SourceResult(platform, List.of(), ex);
         }

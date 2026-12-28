@@ -1,6 +1,9 @@
 package com.whut.training.service;
 
 import jakarta.annotation.PostConstruct;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.Counter;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +46,17 @@ public class CodeforcesRequestCoordinator {
     private volatile boolean running = true;
     private volatile long nextRequestAllowedAtNanos;
     private Thread worker;
+    private Timer queueTime;
+    private Timer executionTime;
+    private Counter timeouts;
+
+    @Autowired
+    void bindMetrics(MeterRegistry meters) {
+        queueTime = meters.timer("training.cf.wait");
+        executionTime = meters.timer("training.cf.execution");
+        timeouts = meters.counter("training.cf.timeouts");
+        meters.gauge("training.cf.pending", this, CodeforcesRequestCoordinator::pendingRequests);
+    }
 
     CodeforcesRequestCoordinator(long requestIntervalMillis) {
         this(requestIntervalMillis, 200);
@@ -92,6 +106,7 @@ public class CodeforcesRequestCoordinator {
         try {
             return result.get(Math.max(1, Math.min(timeoutMillis, requestTimeoutMillis)), TimeUnit.MILLISECONDS);
         } catch (TimeoutException ex) {
+            if (timeouts != null) timeouts.increment();
             cancel(request);
             throw new IOException("Codeforces request timed out while queued or executing", ex);
         } catch (InterruptedException ex) {
@@ -129,7 +144,9 @@ public class CodeforcesRequestCoordinator {
                 if (waitNanos > 0) TimeUnit.NANOSECONDS.sleep(waitNanos);
                 if (request.result.isCancelled()) continue;
                 nextRequestAllowedAtNanos = System.nanoTime() + requestIntervalNanos;
-                request.run();
+                if (queueTime != null) queueTime.record(System.nanoTime() - request.queuedAt, TimeUnit.NANOSECONDS);
+                if (executionTime != null) executionTime.record(request::run);
+                else request.run();
             } catch (InterruptedException ex) {
                 if (request != null) {
                     request.fail(new IOException("Codeforces request interrupted before execution", ex));
@@ -156,6 +173,7 @@ public class CodeforcesRequestCoordinator {
     }
 
     private static final class QueuedRequest<T> implements Comparable<QueuedRequest<?>> {
+        private final long queuedAt = System.nanoTime();
         private final Priority priority;
         private final long sequence;
         private final Callable<T> action;

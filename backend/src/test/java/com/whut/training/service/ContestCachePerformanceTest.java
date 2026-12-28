@@ -12,6 +12,18 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class ContestCachePerformanceTest {
+    @Test void failedScheduleSourceStopsCallingUpstreamWithoutBlockingOtherPlatforms() {
+        var guard = new ScheduleGuard();
+        for (int i = 0; i < 3; i++) {
+            assertThatThrownBy(() -> guard.fetch("ATCODER", () -> { throw new IllegalStateException(); }))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+        assertThatThrownBy(() -> guard.fetch("ATCODER", () -> "unexpected"))
+                .isInstanceOf(io.github.resilience4j.circuitbreaker.CallNotPermittedException.class);
+        assertThat(guard.fetch("CODEFORCES", () -> "ok")).isEqualTo("ok");
+        assertThat(guard.snapshot()).contains(new ScheduleGuard.Source("ATCODER", "OPEN", 3, 3));
+    }
+
     static class TestClock extends Clock {
         Instant now=Instant.parse("2026-10-23T00:00:00Z");
         public ZoneId getZone(){return ZoneOffset.UTC;}

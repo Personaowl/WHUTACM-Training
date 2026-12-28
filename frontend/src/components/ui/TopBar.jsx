@@ -26,6 +26,7 @@ const PAGE_NAMES = {
   "/admin/training/records": "训练看板 / 周训练记录",
   "/admin/daily": "题目与题单管理",
   "/admin/users": "用户管理",
+  "/admin/system": "系统监控",
 };
 
 export default function TopBar({ onMenuToggle, menuOpen }) {

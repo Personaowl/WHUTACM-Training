@@ -25,6 +25,7 @@ const TrainingDashboardLayout = lazy(() => import("./pages/admin/TrainingDashboa
 const AdminWeeklyTrainingPage = lazy(() => import("./pages/admin/AdminWeeklyTrainingPage"));
 const AdminWeeklyRecordsPage = lazy(() => import("./pages/admin/AdminWeeklyRecordsPage"));
 const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
+const AdminSystemPage = lazy(() => import("./pages/admin/AdminSystemPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function AuthGuard({ children }) {
@@ -44,12 +45,12 @@ function AuthGuard({ children }) {
   return children;
 }
 
-function AdminGuard({ children }) {
-  const { isAdmin } = useAuth();
-  if (!isAdmin) {
+function AdminGuard({ children, superOnly = false }) {
+  const { isAdmin, isSuperAdmin } = useAuth();
+  if (superOnly ? !isSuperAdmin : !isAdmin) {
     return (
       <div className="flex items-center justify-center h-64">
-        <p className="text-text-secondary">权限不足，需要管理员角色</p>
+        <p className="text-text-secondary">权限不足，需要{superOnly ? "超级管理员" : "管理员"}角色</p>
       </div>
     );
   }
@@ -98,6 +99,7 @@ export default function App() {
         </Route>
         <Route path="/admin/daily" element={<AdminGuard><AdminDailyPage /></AdminGuard>} />
         <Route path="/admin/users" element={<AdminGuard><AdminUsersPage /></AdminGuard>} />
+        <Route path="/admin/system" element={<AdminGuard superOnly><AdminSystemPage /></AdminGuard>} />
         <Route path="/admin/team-training" element={<AdminGuard><AdminTeamTrainingPage /></AdminGuard>} />
       </Route>
 

@@ -1,0 +1,65 @@
+package com.whut.training.controller;
+
+import com.whut.training.domain.entity.User;
+import com.whut.training.domain.enums.UserRole;
+import com.whut.training.repository.AuthTokenSessionRepository;
+import com.whut.training.repository.UserRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.concurrent.TimeUnit;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@AutoConfigureObservability
+@Transactional
+class AdminSystemIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired UserRepository users;
+    @Autowired AuthTokenSessionRepository sessions;
+    @Autowired MeterRegistry meters;
+
+    @Test void requiresSuperAdminAndOnlyReturnsAggregateData() throws Exception {
+        String path = "/api/admin/system";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        for (var role : new UserRole[]{UserRole.USER, UserRole.ADMIN}) {
+            mvc.perform(get(path).header("Authorization", token(role))).andExpect(status().isForbidden());
+        }
+        meters.timer("http.server.requests", "uri", "/api/private-fixture", "status", "503")
+                .record(45, TimeUnit.MILLISECONDS);
+        mvc.perform(get(path).header("Authorization", token(UserRole.SUPER_ADMIN)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$.data.heap.used").isNumber())
+                .andExpect(jsonPath("$.data.pool.max").isNumber())
+                .andExpect(jsonPath("$.data.api.errors").value(1))
+                .andExpect(jsonPath("$.data.cf.pending").isNumber())
+                .andExpect(jsonPath("$.data.caches[0].hits").isNumber())
+                .andExpect(jsonPath("$.data.schedules.length()").value(4))
+                .andExpect(content().string(not(containsString("private-fixture"))))
+                .andExpect(content().string(not(containsString("monitor-token"))));
+        for (String endpoint : new String[]{"metrics", "env", "beans", "configprops"}) {
+            mvc.perform(get("/actuator/" + endpoint)).andExpect(status().isNotFound());
+        }
+    }
+
+    private String token(UserRole role) {
+        var user = users.save(new User(null, "monitor" + role, null, "hash", role));
+        long now = Instant.now().getEpochSecond();
+        String value = "monitor-token-" + user.getId();
+        sessions.save(new AuthTokenSessionRepository.AuthTokenSession(
+                user.getId(), value, value + "-refresh", now + 300, now + 300, now));
+        return "Bearer " + value;
+    }
+}

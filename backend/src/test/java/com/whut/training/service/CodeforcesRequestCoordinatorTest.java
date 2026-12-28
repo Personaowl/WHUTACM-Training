@@ -1,6 +1,7 @@
 package com.whut.training.service;
 
 import org.junit.jupiter.api.Test;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import java.io.IOException;
 import java.util.List;
@@ -18,6 +19,8 @@ class CodeforcesRequestCoordinatorTest {
     @Test
     void timedOutQueuedWorkIsRemovedAndReleasesCapacity() throws Exception {
         CodeforcesRequestCoordinator coordinator = new CodeforcesRequestCoordinator(0, 1, 500);
+        var meters = new SimpleMeterRegistry();
+        coordinator.bindMetrics(meters);
         var executed = new java.util.concurrent.atomic.AtomicBoolean();
         try {
             // No worker yet: the request must expire in the queue, without executing its action.
@@ -26,10 +29,14 @@ class CodeforcesRequestCoordinatorTest {
                 return "expired";
             })).isInstanceOf(IOException.class).hasMessageContaining("timed out");
             assertThat(coordinator.pendingRequests()).isZero();
+            assertThat(meters.get("training.cf.timeouts").counter().count()).isEqualTo(1);
+            assertThat(meters.get("training.cf.wait").timer().count()).isZero();
+            assertThat(meters.get("training.cf.execution").timer().count()).isZero();
             coordinator.start();
             assertThat(coordinator.execute(CodeforcesRequestCoordinator.Priority.CHECK_IN, () -> "next"))
                     .isEqualTo("next");
             assertThat(executed).isFalse();
+            assertThat(meters.get("training.cf.wait").timer().count()).isEqualTo(1);
         } finally {
             coordinator.shutdown();
         }

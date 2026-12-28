@@ -1,5 +1,10 @@
 package com.whut.training.service.impl;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.whut.training.common.TimeProvider;
 import com.whut.training.domain.dto.HomeOverview;
 import com.whut.training.domain.dto.LeaderboardItem;
@@ -20,9 +25,8 @@ public class HomeServiceImpl implements HomeService {
     private final DailyProblemRepository dailyProblemRepository;
     private final DailyProblemService dailyProblemService;
     private final TimeProvider timeProvider;
-    private final long cacheDurationNanos;
-    private final Object cacheLock = new Object();
-    private volatile OverviewCache cache = OverviewCache.empty();
+    private record OverviewKey(LocalDate date, int limit) {}
+    private final Cache<OverviewKey, HomeOverview> cache;
 
     public HomeServiceImpl(LeaderboardService leaderboardService,
                            DailyProblemRepository dailyProblemRepository,
@@ -33,35 +37,29 @@ public class HomeServiceImpl implements HomeService {
         this.dailyProblemRepository = dailyProblemRepository;
         this.dailyProblemService = dailyProblemService;
         this.timeProvider = timeProvider;
-        this.cacheDurationNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(
-                Math.max(0, cacheDurationMillis)
-        );
+        cache = Caffeine.newBuilder().maximumSize(4).recordStats()
+                .expireAfterWrite(java.time.Duration.ofMillis(Math.max(0, cacheDurationMillis))).build();
+    }
+
+    @Autowired
+    void bindMetrics(MeterRegistry meters) {
+        CaffeineCacheMetrics.monitor(meters, cache, "home");
     }
 
     @Override
     public HomeOverview getOverview(int topLimit) {
         int normalizedLimit = Math.max(1, Math.min(50, topLimit));
-        long now = System.nanoTime();
-        OverviewCache current = cache;
-        if (current.matches(normalizedLimit, now)) return current.value();
-
-        synchronized (cacheLock) {
-            current = cache;
-            if (current.matches(normalizedLimit, now)) return current.value();
-            HomeOverview overview = loadOverview(normalizedLimit);
-            cache = new OverviewCache(normalizedLimit, overview, now + cacheDurationNanos);
-            return overview;
-        }
+        return cache.get(new OverviewKey(timeProvider.today(), normalizedLimit),
+                key -> loadOverview(key.limit(), key.date()));
     }
 
-    private HomeOverview loadOverview(int topLimit) {
+    private HomeOverview loadOverview(int topLimit, LocalDate today) {
         HomeOverview o = new HomeOverview();
         o.setTotalUsers(dailyProblemRepository.countActiveUsers(7));
 
         List<LeaderboardItem> top = leaderboardService.getTop(topLimit, 0);
         o.setTopUsers(top);
 
-        LocalDate today = timeProvider.today();
         boolean problemPoolReady = dailyProblemService.ensureTodaySlots();
         o.setProblemPoolInitializing(!problemPoolReady);
         var slots = dailyProblemRepository.findCurrentDailySlotsByDate(today);
@@ -91,13 +89,4 @@ public class HomeServiceImpl implements HomeService {
         return o;
     }
 
-    private record OverviewCache(int topLimit, HomeOverview value, long expiresAtNanos) {
-        private static OverviewCache empty() {
-            return new OverviewCache(-1, null, Long.MIN_VALUE);
-        }
-
-        private boolean matches(int requestedLimit, long nowNanos) {
-            return value != null && topLimit == requestedLimit && nowNanos < expiresAtNanos;
-        }
-    }
 }

@@ -1,5 +1,9 @@
 package com.whut.training.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import com.whut.training.domain.dto.CodeforcesOverview;
 import com.whut.training.domain.dto.PlatformProfileInfo;
 import com.whut.training.domain.entity.User;
@@ -49,8 +53,9 @@ public class CodeforcesProfileService {
     private final CodeforcesRatingHistoryRepository ratingHistoryRepository;
     private final Duration cacheDuration;
     private final Executor backgroundExecutor;
-    private final Map<Long, CacheEntry> memoryCache = new ConcurrentHashMap<>();
-    private final Map<Long, Object> refreshLocks = new ConcurrentHashMap<>();
+    private final Cache<Long, CacheEntry> memoryCache;
+    // Keep a single lock while any caller still owns or is waiting for it.
+    private final Cache<Long, Object> refreshLocks = Caffeine.newBuilder().weakValues().build();
     private final Set<Long> refreshingUsers = ConcurrentHashMap.newKeySet();
     private final Map<Long, Long> backgroundRetryAfter = new ConcurrentHashMap<>();
 
@@ -69,6 +74,12 @@ public class CodeforcesProfileService {
         this.ratingHistoryRepository = ratingHistoryRepository;
         this.cacheDuration = Duration.ofMinutes(Math.max(1, cacheMinutes));
         this.backgroundExecutor = backgroundExecutor;
+        memoryCache = Caffeine.newBuilder().maximumSize(256).expireAfterWrite(cacheDuration).recordStats().build();
+    }
+
+    @Autowired
+    void bindMetrics(MeterRegistry meters) {
+        CaffeineCacheMetrics.monitor(meters, memoryCache, "cf-profile");
     }
 
     CodeforcesProfileService(
@@ -89,7 +100,7 @@ public class CodeforcesProfileService {
             return emptyOverview();
         }
 
-        CacheEntry cached = memoryCache.get(userId);
+        CacheEntry cached = memoryCache.getIfPresent(userId);
         if (cached != null && handle.equalsIgnoreCase(cached.handle()) && isFresh(cached.syncedAt())) {
             if (cached.overview().ratingStats() == null || cached.overview().activity() == null || cached.overview().ratingHistory() == null || cached.overview().profileInfo() == null) {
                 refreshInBackground(userId);
@@ -116,7 +127,7 @@ public class CodeforcesProfileService {
     }
 
     public CodeforcesOverview refresh(Long userId) {
-        synchronized (refreshLocks.computeIfAbsent(userId, ignored -> new Object())) {
+        synchronized (refreshLocks.get(userId, ignored -> new Object())) {
             User user = requireUser(userId);
             String handle = normalizeHandle(user.getCodeforcesHandle());
             if (handle == null) {
@@ -135,7 +146,7 @@ public class CodeforcesProfileService {
         if (ratingHistoryRepository.existsByUserId(userId)) {
             return;
         }
-        synchronized (refreshLocks.computeIfAbsent(userId, ignored -> new Object())) {
+        synchronized (refreshLocks.get(userId, ignored -> new Object())) {
             if (ratingHistoryRepository.existsByUserId(userId)) {
                 return;
             }

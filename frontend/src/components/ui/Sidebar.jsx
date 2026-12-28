@@ -17,6 +17,7 @@ import {
   Flag,
   UserRound,
   Users,
+  Activity,
   PanelLeftClose,
   PanelLeftOpen,
   Link2,
@@ -47,6 +48,7 @@ const ADMIN_ITEMS = [
   { to: "/admin/team-training", label: "训练赛管理", icon: Flag },
   { to: "/admin/daily", label: "题目与题单管理", icon: Settings2 },
   { to: "/admin/users", label: "用户管理", icon: Users },
+  { to: "/admin/system", label: "系统监控", icon: Activity, superOnly: true },
 ];
 
 const GROUPS = [
@@ -93,7 +95,7 @@ export default function Sidebar({
   onClose,
   onToggle,
 }) {
-  const { isAuthenticated, isAdmin } = useAuth();
+  const { isAuthenticated, isAdmin, isSuperAdmin } = useAuth();
   const location = useLocation();
   const sidebarRef = useRef(null);
   const filteredItems = NAV_ITEMS.filter(
@@ -179,7 +181,8 @@ export default function Sidebar({
 
         {isAdmin && (
           <div className="sidebar-admin">
-            <NavigationGroup key={location.pathname} name="管理后台" icon={ShieldCheck} items={ADMIN_ITEMS}
+            <NavigationGroup key={location.pathname} name="管理后台" icon={ShieldCheck}
+              items={ADMIN_ITEMS.filter(item => !item.superOnly || isSuperAdmin)}
               pathname={location.pathname} compact={collapsed && !mobileOpen} onClose={onClose} />
           </div>
         )}

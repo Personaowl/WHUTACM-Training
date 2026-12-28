@@ -46,5 +46,8 @@ class HomeServiceImplTest {
         assertThat(first.getTotalUsers()).isEqualTo(12);
         verify(leaderboardService, times(1)).getTop(50, 0);
         verify(dailyProblemRepository, times(1)).countActiveUsers(7);
+        when(timeProvider.today()).thenReturn(today.plusDays(1));
+        assertThat(service.getOverview(999)).isNotSameAs(first);
+        verify(dailyProblemRepository).findCurrentDailySlotsByDate(today.plusDays(1));
     }
 }
