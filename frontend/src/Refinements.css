@@ -27,9 +27,6 @@
 .upsolve-page .upsolve-quick { background: linear-gradient(110deg, var(--panel-tint), var(--paper)); padding: 24px; }
 .upsolve-page .upsolve-row { margin: 0 20px; padding: 22px 4px; border-color: light-dark(#eef1f4, var(--line)); }
 .upsolve-page .upsolve-row:hover { background: light-dark(#f8fafc, var(--surface-subtle)); }
-.upsolve-page .upsolve-checkbox { appearance: none; border: 1.5px solid light-dark(#bac8d5, var(--line)); border-radius: 7px; background: var(--paper); display: grid; place-content: center; }
-.upsolve-page .upsolve-checkbox:checked { background: #244865; border-color: #244865; }
-.upsolve-page .upsolve-checkbox:checked::after { content: ""; width: 5px; height: 9px; border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg) translateY(-1px); }
 .upsolve-page .upsolve-title { font-size: var(--ui-item); }
 .upsolve-page .upsolve-url { max-width: 48ch; }
 @media (max-width: 760px) {

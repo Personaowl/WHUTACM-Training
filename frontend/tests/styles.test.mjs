@@ -35,8 +35,14 @@ test("upsolve actions keep comfortable spacing and consistent control targets", 
   assert.match(styles, /\.upsolve-actions\s*\{[^}]*gap: 8px/);
   assert.match(styles, /\.upsolve-icon-button\s*\{[^}]*min-width: 44px; min-height: 44px/);
   assert.match(styles, /\.upsolve-pagination button\s*\{[^}]*width: 44px; height: 44px/);
-  assert.match(styles, /\.upsolve-checkbox\s*\{[^}]*width: 24px; height: 24px/);
-  assert.match(styles, /\.upsolve-actions\s*\{[^}]*grid-column: 1 \/ -1/);
+  assert.match(styles, /\.upsolve-completion\s*\{[^}]*min-height: 44px/);
+  assert.match(styles, /\.upsolve-completion\s*\{[^}]*flex: 1 0 100%/);
+  const page = await readFile(new URL("../src/pages/UpsolvePlanPage.jsx", import.meta.url), "utf8");
+  const toggle = page.match(/<button[^>]+className="upsolve-completion"[\s\S]*?<\/button>/)?.[0];
+  assert.ok(toggle);
+  assert.match(toggle, />标记完成</);
+  assert.match(toggle, />撤销完成</);
+  assert.doesNotMatch(page, /upsolve-checkbox/);
 });
 
 test("home training shortcuts follow the library in the lower left column", async () => {

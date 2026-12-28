@@ -17,6 +17,7 @@ export default function UpsolvePlanPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
   const [error, setError] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState("");
@@ -52,6 +53,16 @@ export default function UpsolvePlanPage() {
       after?.(); setNotice(message); setReload(v => v + 1);
     } catch (e) { setError(e.message || "操作失败，请重试"); }
     finally { setBusy(false); }
+  }
+  async function toggleCompletion(item) {
+    if (busy) return;
+    setTogglingId(item.id);
+    try {
+      await mutate(() => completeUpsolvePlan(item.id, !item.completed),
+        item.completed ? "已恢复到待完成" : "已标记完成，可在「已完成」中撤销");
+    } finally {
+      setTogglingId(null);
+    }
   }
   function openEditor(item = null) {
     setEditor({ id: item?.id ?? null });
@@ -103,9 +114,6 @@ export default function UpsolvePlanPage() {
           {loading ? <div className="upsolve-empty" role="status"><LoaderCircle className="animate-spin" size={24} /><p>正在读取补题计划</p></div>
             : loadFailed ? null : !data?.items.length ? <div className="upsolve-empty"><span className="upsolve-empty-icon">{completed ? <CheckCheck size={30} /> : <ListTodo size={30} />}</span><h2>{completed ? "还没有完成记录" : "待补清单是空的"}</h2><p>{completed ? "完成一题后，记录会保留在这里。" : "添加一道想补的题目，从这一题开始。"}</p>{!completed && <button type="button" className="button-ghost" onClick={() => openEditor()}><Plus size={16} />添加第一道题</button>}</div>
               : <ul className="upsolve-list">{data.items.map(item => <li key={item.id} className={`upsolve-row ${item.completed ? "is-completed" : ""}`}>
-                <input type="checkbox" className="upsolve-checkbox" checked={item.completed} disabled={busy}
-                  aria-label={`${item.completed ? "撤销完成" : "完成"}：${item.title}`}
-                  onChange={e => { const next=e.target.checked; mutate(() => completeUpsolvePlan(item.id,next),next ? "已移到已完成，可随时加入题单" : "已恢复到待完成"); }} />
                 <div className="upsolve-problem">
                   <a href={item.link} target="_blank" rel="noopener noreferrer" className="upsolve-title">{item.title}<ExternalLink size={14} /></a>
                   <div className="upsolve-meta"><span>{problemHost(item.link)}</span><span>加入于 {upsolveDate(item.createdAt)}</span>{item.completedAt && <span>完成于 {upsolveDate(item.completedAt)}</span>}</div>
@@ -113,8 +121,14 @@ export default function UpsolvePlanPage() {
                   <a href={item.link} target="_blank" rel="noopener noreferrer" className="upsolve-url" title={item.link}>{item.link}</a>
                 </div>
                 <div className="upsolve-actions">
+                  <button type="button" className="upsolve-completion" disabled={busy}
+                    aria-label={`${item.completed ? "撤销完成" : "标记完成"}：${item.title}`}
+                    aria-busy={togglingId === item.id} onClick={() => toggleCompletion(item)}>
+                    {togglingId === item.id ? <><LoaderCircle className="motion-safe:animate-spin" size={17} aria-hidden="true" />处理中…</>
+                      : item.completed ? <><RotateCcw size={16} aria-hidden="true" />撤销完成</>
+                      : <><Check size={18} strokeWidth={2.6} aria-hidden="true" />标记完成</>}
+                  </button>
                   <AddToProblemListButton problem={item} initialNote={item.note || ""} />
-                  {item.completed && <button type="button" className="upsolve-icon-button" title="撤销完成" aria-label={`恢复：${item.title}`} disabled={busy} onClick={() => mutate(() => completeUpsolvePlan(item.id,false),"已恢复到待完成")}><RotateCcw size={16} /></button>}
                   <button type="button" className="upsolve-icon-button" aria-label={`编辑：${item.title}`} title="编辑" disabled={busy} onClick={() => openEditor(item)}><Pencil size={16} /></button>
                   <button type="button" className="upsolve-icon-button is-danger" aria-label={`删除：${item.title}`} title="删除" disabled={busy} onClick={() => {
                     if (window.confirm(`确定删除“${item.title}”的补题记录吗？此操作不会删除题单中的题目。`)) mutate(() => deleteUpsolvePlan(item.id),"已删除补题记录");
