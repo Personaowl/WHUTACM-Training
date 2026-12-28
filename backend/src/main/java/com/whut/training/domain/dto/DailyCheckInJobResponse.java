@@ -5,6 +5,7 @@ public record DailyCheckInJobResponse(
         String jobId,
         String status,
         String message,
+        Integer ahead,
         Integer errorCode,
         CheckInResultResponse result
 ) {

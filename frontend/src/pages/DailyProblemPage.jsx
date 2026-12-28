@@ -46,6 +46,7 @@ export default function DailyProblemPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [checkInLoading, setCheckInLoading] = useState(false);
+  const [checkInProgress, setCheckInProgress] = useState("");
   const [checkInResult, setCheckInResult] = useState(null);
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [makeup, setMakeup] = useState(null);
@@ -112,9 +113,16 @@ export default function DailyProblemPage() {
     const controller = new AbortController();
     activeCheck.current = controller;
     const previousDayScore = Number(todayData?.score) || 0;
+    setCheckInProgress("正在提交校验请求");
     setCheckInLoading(true);
     try {
-      const resp = await checkInToday(submissionId, { signal: controller.signal, makeup });
+      const resp = await checkInToday(submissionId, {
+        signal: controller.signal,
+        makeup,
+        onProgress(message) {
+          if (!controller.signal.aborted && activeCheck.current === controller) setCheckInProgress(message);
+        },
+      });
       if (controller.signal.aborted || activeCheck.current !== controller) return;
       if (resp.code === 200) {
         const currentDayScore = Number(resp.data?.score) || 0;
@@ -373,6 +381,7 @@ export default function DailyProblemPage() {
         onOpenChange={handleModalClose}
         onCheckIn={handleCheckIn}
         loading={checkInLoading}
+        progress={checkInProgress}
         result={checkInResult}
         makeup={!!makeup}
         title={makeup ? `补交 ${makeup.date} · ${makeup.name}` : selectedSlot ? `${TEXT.checkIn} ${selectedSlot.name}` : TEXT.submitCheckIn}

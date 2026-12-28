@@ -77,6 +77,22 @@ test("makeup selects a historical problem and only polls the existing check-in j
   assert.equal(result.data.score, 0);
 });
 
+test("queue progress slows polling when busy and resumes fast checks near the front", async (t) => {
+  const delays = immediateTimers(t);
+  const progress = [];
+  const states = [
+    { status: "PENDING", ahead: 8, message: "前方还有 8 个校验任务" },
+    { status: "PENDING", ahead: 2, message: "前方还有 2 个校验任务" },
+    { status: "RUNNING", message: "正在核对 Codeforces 提交记录" },
+    { status: "SUCCEEDED", result: { accepted: true } },
+  ];
+  http.defaults.adapter = async config => response(config, { jobId: "queued", ...states.shift() });
+  const result = await checkInToday(123, { onProgress: message => progress.push(message) });
+  assert.equal(result.data.accepted, true);
+  assert.deepEqual(delays, [5000, 2000, 500]);
+  assert.deepEqual(progress, ["前方还有 8 个校验任务", "前方还有 2 个校验任务", "正在核对 Codeforces 提交记录"]);
+});
+
 test("cancelling a check-in stops subsequent status requests", async (t) => {
   immediateTimers(t);
   const controller = new AbortController();

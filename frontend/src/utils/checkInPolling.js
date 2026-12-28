@@ -1,5 +1,6 @@
-export function checkInPollDelay(attempt, hidden = false) {
-  if (hidden) return 5000;
+export function checkInPollDelay(attempt, hidden = false, ahead = 0) {
+  if (hidden || ahead >= 5) return 5000;
+  if (ahead >= 2) return 2000;
   if (attempt === 0) return 250;
   if (attempt < 4) return 500;
   return attempt < 10 ? 1000 : 2000;

@@ -106,11 +106,11 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 | GET /api/practice/history | limit 默认 20；个人抽题记录 |
 | DELETE /api/practice/{drawId} | 删除自己的抽题记录 |
 
-任务字段为 `jobId, status, message, errorCode, result`。状态为 `PENDING / RUNNING / SUCCEEDED / FAILED`；失败任务通常仍由任务查询接口成功返回，必须检查 status/errorCode。成功 result 为 `type, accepted, submissionId, verdict, score`，其中 score 是**当前当天总分**，不是此次新增积分。
+任务字段为 `jobId, status, message, ahead, errorCode, result`。状态为 `PENDING / RUNNING / SUCCEEDED / FAILED`；仅 PENDING 返回数值 ahead，表示更早入队且尚未结束的打卡和补交任务数（含执行中），不是全局 CF 请求数或预计秒数。失败任务通常仍由任务查询接口成功返回，必须检查 status/errorCode。成功 result 为 `type, accepted, submissionId, verdict, score`，其中 score 是**当前当天总分**，不是此次新增积分。
 
 正常打卡固定入队日期，校验绑定账号最近 30 条提交中的有效题目与 OK 判定，不额外比较提交创建时间。补交仅限今天前 29 天内尚未完成的有效题目，核对本人的最近 500 条提交、所选题目、OK 判定和北京时间出题当日零点至今的提交时间。补交成功 score 为 0，历史行 makeup 标明补交，checkedIn 表示该题是否完成；dayCompleted 表示当日已有完成记录（含重抽前的题），不限制其他题补交。周记录每天的 makeupCount 为补交题数；只有补交时 status=MAKEUP，有按时完成记录则为 COMPLETED，两者均只计一天。计分和重抽规则见 [功能说明](features.md)。
 
-任务存在于单进程内存中；进行中同一用户/日期/提交请求合并，成功结果 10 分钟内复用，失败可重试。已结束任务保留约 1 小时，定时清理；重启后任务 ID 失效，数据库已完成的计分不受影响。
+任务存在于单进程内存中；同一用户、日期、提交 ID 和补交题目键的进行中请求合并，成功结果自入队起 10 分钟内复用，失败可重试。去重后每人同时最多 3 个排队或执行中的任务（含补交），超限 HTTP 429；全局容量不足返回 HTTP 503，被拒请求不分配可查询任务。已结束任务保留约 1 小时，定时清理；重启后任务 ID 失效，数据库已完成的计分不受影响。
 
 练习页面提供 800～3500、步长 100 的选项，这是**前端选项范围**，不是后端严格百位枚举校验。省略上下限时后端默认 1200～2000；tags 最多 5 个、同时匹配。练习不校验提交、不计积分，没有 practice check-in 接口。
 
@@ -185,7 +185,7 @@ ICPC 榜单使用原始 rank、points（通过数）、penalty、problemPoints �
 
 | 方法与路径 | 权限 / 参数 |
 | --- | --- |
-| GET /api/admin/system | 仅 SUPER_ADMIN；实例资源、连接池、接口汇总、CF 队列、本地缓存与赛程熔断状态。redis 含 state（UP、DISABLED、BYPASS）、hits、misses 和 errors。memory 含 used、total、available、cached、processRss 和 swap（used、total），均为字节，不可用的字段为 null；[内存口径](performance.md#内存读数)。未登录 401，越权 403，禁止缓存 |
+| GET /api/admin/system | 仅 SUPER_ADMIN；实例资源、连接池、接口汇总、CF 队列、打卡与补交队列（checkIns：pending、running、succeeded、failed、reused、rejected）、本地缓存与赛程熔断状态。redis 含 state（UP、DISABLED、BYPASS）、hits、misses 和 errors。memory 含 used、total、available、cached、processRss 和 swap（used、total），均为字节，不可用的字段为 null；[内存口径](performance.md#内存读数)。未登录 401，越权 403，禁止缓存 |
 | GET /api/admin/users | 管理员；返回用户目录、校内资料、站内身份和四平台已绑定账号 bindings；bindingNames.nowcoder 和 bindingNames.luogu 为当前绑定账号已同步的昵称，缺失时显示 UID；不返回密码、验证码或头像原图 |
 | GET /api/admin/users/avatars | 管理员；按逗号分隔的 ids 查询当前页头像，每次最多 20 个用户；仅返回存在的头像 |
 | POST /api/admin/users | 管理员；username、email、password、role 必填；普通 ADMIN 只能创建 USER，超管可创建高权限账号 |

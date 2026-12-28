@@ -85,7 +85,7 @@ function RedisStats({ redis }) {
 }
 
 function Snapshot({ data }) {
-  const { api, cf, pool, uptimeSeconds: seconds } = data;
+  const { api, cf, checkIns, pool, uptimeSeconds: seconds } = data;
   return (
     <>
       <div className="ops-resources">
@@ -111,6 +111,12 @@ function Snapshot({ data }) {
           ["当前排队", number(cf.pending)], ["平均等待", millis(cf.waitMs)],
           ["平均执行", millis(cf.executionMs)], ["累计超时", number(cf.timeouts)],
         ]} />
+        {checkIns && <Stats title="打卡与补交队列" rows={[
+          ["排队 / 处理中", number(checkIns.pending) + " / " + number(checkIns.running)],
+          ["任务成功 / 失败", number(checkIns.succeeded) + " / " + number(checkIns.failed)],
+          ["复用已有任务", number(checkIns.reused)],
+          ["拒绝入队", number(checkIns.rejected)],
+        ]} />}
       </div>
       <section className="ops-sources">
         <h2>赛程同步 <small>各平台最近至多 5 次抓取</small></h2>

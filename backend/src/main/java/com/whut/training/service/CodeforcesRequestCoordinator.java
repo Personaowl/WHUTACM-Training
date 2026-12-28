@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -27,6 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 @Service
 public class CodeforcesRequestCoordinator {
+    private static final int CHECK_IN_BURST = 4;
     public enum Priority {
         CHECK_IN(0), NORMAL(10), BACKGROUND(20);
 
@@ -134,15 +136,29 @@ public class CodeforcesRequestCoordinator {
         if (queue.remove(request)) queueSlots.release();
     }
 
+    private QueuedRequest<?> takeNext(int consecutiveCheckIns) throws InterruptedException {
+        // Only the worker removes for execution. A concurrent timeout/shutdown may remove the candidate first.
+        if (consecutiveCheckIns >= CHECK_IN_BURST) {
+            var waiting = queue.stream()
+                    .filter(item -> item.priority != Priority.CHECK_IN)
+                    .min(Comparator.comparingLong(item -> item.sequence));
+            if (waiting.isPresent() && queue.remove(waiting.get())) return waiting.get();
+        }
+        return queue.take();
+    }
+
     private void runLoop() {
+        int consecutiveCheckIns = 0;
         while (running) {
             QueuedRequest<?> request = null;
             try {
-                request = queue.take();
-                if (request.result.isCancelled()) continue;
+                // Keep waiting requests eligible for priority ordering throughout the cooldown.
                 long waitNanos = nextRequestAllowedAtNanos - System.nanoTime();
                 if (waitNanos > 0) TimeUnit.NANOSECONDS.sleep(waitNanos);
+                request = takeNext(consecutiveCheckIns);
                 if (request.result.isCancelled()) continue;
+                consecutiveCheckIns = request.priority == Priority.CHECK_IN
+                        ? Math.min(CHECK_IN_BURST, consecutiveCheckIns + 1) : 0;
                 nextRequestAllowedAtNanos = System.nanoTime() + requestIntervalNanos;
                 if (queueTime != null) queueTime.record(System.nanoTime() - request.queuedAt, TimeUnit.NANOSECONDS);
                 if (executionTime != null) executionTime.record(request::run);

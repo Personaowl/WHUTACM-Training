@@ -16,6 +16,57 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CodeforcesRequestCoordinatorTest {
 
+    private static void awaitPending(CodeforcesRequestCoordinator coordinator, int count) throws InterruptedException {
+        long start = System.nanoTime();
+        while (coordinator.pendingRequests() < count && System.nanoTime() - start < TimeUnit.SECONDS.toNanos(2)) {
+            Thread.sleep(2);
+        }
+        assertThat(coordinator.pendingRequests()).isEqualTo(count);
+    }
+
+    @Test
+    void checkInArrivingDuringCooldownCanStillOvertake() throws Exception {
+        var coordinator = new CodeforcesRequestCoordinator(500);
+        var callers = Executors.newSingleThreadExecutor();
+        List<String> order = new CopyOnWriteArrayList<>();
+        coordinator.start();
+        try {
+            coordinator.execute(CodeforcesRequestCoordinator.Priority.NORMAL, () -> order.add("first"));
+            var sync = callers.submit(() -> coordinator.execute(
+                    CodeforcesRequestCoordinator.Priority.BACKGROUND, () -> order.add("sync")));
+            awaitPending(coordinator, 1);
+            coordinator.execute(CodeforcesRequestCoordinator.Priority.CHECK_IN, () -> order.add("check-in"));
+            sync.get(3, TimeUnit.SECONDS);
+            assertThat(order).containsExactly("first", "check-in", "sync");
+        } finally {
+            coordinator.shutdown();
+            callers.shutdownNow();
+        }
+    }
+
+    @Test
+    void sustainedCheckInsLeaveASlotForTheOldestSync() throws Exception {
+        var coordinator = new CodeforcesRequestCoordinator(0);
+        var callers = Executors.newFixedThreadPool(6);
+        List<Integer> order = new CopyOnWriteArrayList<>();
+        try {
+            for (int i = 0; i < 6; i++) {
+                int index = i;
+                var priority = i == 0 ? CodeforcesRequestCoordinator.Priority.BACKGROUND
+                        : CodeforcesRequestCoordinator.Priority.CHECK_IN;
+                callers.submit(() -> coordinator.execute(priority, () -> order.add(index)));
+                awaitPending(coordinator, i + 1);
+            }
+            coordinator.start();
+            callers.shutdown();
+            assertThat(callers.awaitTermination(3, TimeUnit.SECONDS)).isTrue();
+            assertThat(order).containsExactly(1, 2, 3, 4, 0, 5);
+        } finally {
+            coordinator.shutdown();
+            callers.shutdownNow();
+        }
+    }
+
     @Test
     void timedOutQueuedWorkIsRemovedAndReleasesCapacity() throws Exception {
         CodeforcesRequestCoordinator coordinator = new CodeforcesRequestCoordinator(0, 1, 500);
@@ -99,12 +150,12 @@ class CodeforcesRequestCoordinatorTest {
                     CodeforcesRequestCoordinator.Priority.BACKGROUND,
                     () -> { order.add("background"); return "background"; }
             ));
-            while (coordinator.pendingRequests() < 1) Thread.onSpinWait();
+            awaitPending(coordinator, 1);
             var checkIn = callers.submit(() -> coordinator.execute(
                     CodeforcesRequestCoordinator.Priority.CHECK_IN,
                     () -> { order.add("check-in"); return "check-in"; }
             ));
-            while (coordinator.pendingRequests() < 2) Thread.onSpinWait();
+            awaitPending(coordinator, 2);
 
             releaseFirst.countDown();
             assertThat(first.get(2, TimeUnit.SECONDS)).isEqualTo("first");

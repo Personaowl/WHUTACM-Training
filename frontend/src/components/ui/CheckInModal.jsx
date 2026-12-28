@@ -2,7 +2,7 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as VisuallyHidden from "@radix-ui/react-visually-hidden";
 
-export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, result, title, makeup = false }) {
+export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, progress, result, title, makeup = false }) {
   const [submissionId, setSubmissionId] = useState("");
   const earnedScore = result?.earnedScore ?? result?.score ?? 0;
 
@@ -41,6 +41,7 @@ export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, r
                 inputMode="numeric"
                 className="w-full px-3 py-2 text-sm border border-border rounded-ui bg-bg-primary text-text-primary outline-hidden focus:border-ink-blue"
                 value={submissionId}
+                readOnly={loading}
                 onChange={(e) => setSubmissionId(e.target.value)}
                 placeholder="输入 submission ID"
                 autoFocus
@@ -50,21 +51,22 @@ export default function CheckInModal({ open, onOpenChange, onCheckIn, loading, r
                   className="px-3 py-1.5 text-nav border border-border rounded-ui bg-bg-primary text-text-primary hover:bg-bg-secondary"
                   onClick={handleClose}
                 >
-                  取消
+                  {loading ? "关闭" : "取消"}
                 </button>
                 <button
                   className="px-3 py-1.5 text-nav rounded-ui bg-action text-white hover:bg-action-hover disabled:opacity-50"
                   onClick={handleSubmit}
                   disabled={loading || !/^[1-9]\d*$/.test(submissionId.trim()) || !Number.isSafeInteger(Number(submissionId))}
                 >
-                  {loading ? "排队校验中..." : "提交校验"}
+                  {loading ? "处理中…" : "提交校验"}
                 </button>
               </div>
-              {loading && (
-                <p className="m-0 mt-3 text-xs text-text-secondary">
-                  Codeforces 官方接口有限流，任务会在后台按顺序完成，请保持页面打开。
-                </p>
-              )}
+              <div role="status" aria-atomic="true" className="text-sm text-text-primary">
+                {loading && <p className="m-0 mt-3">{progress || "正在校验提交记录"}</p>}
+              </div>
+              {loading && <p className="m-0 mt-1 text-xs leading-5 text-text-secondary">
+                无需重复提交。关闭后，已排队的任务仍会继续，可稍后刷新查看记录。
+              </p>}
             </div>
           ) : (
             <div className="text-center">

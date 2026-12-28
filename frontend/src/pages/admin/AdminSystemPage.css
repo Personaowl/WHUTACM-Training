@@ -47,7 +47,7 @@
 }
 .ops-groups, .ops-resources, .ops-sources > div { display: grid; gap: 12px; }
 .ops-resources, .ops-sources > div, .ops-memory dl { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.ops-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ops-groups { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ops-monitor .ops-resource {
   --meter: var(--accent);
   background: linear-gradient(135deg, var(--panel-tint), var(--paper) 75%);
@@ -74,13 +74,16 @@
 .ops-source { padding: 12px; background: var(--surface-subtle); border-radius: 10px; }
 .ops-source span { display: block; font-size: .875rem; margin: 6px 0 2px; color: var(--accent-strong); }
 .ops-source [data-alert="true"] { color: var(--danger-ink); font-weight: 700; }
+@container (max-width: 1050px) {
+  .ops-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container (max-width: 850px) {
-  .ops-groups { grid-template-columns: 1fr; }
   .ops-resources, .ops-sources > div, .ops-memory dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ops-memory dl > div:nth-child(odd) { padding-left: 0; border: 0; }
   .ops-memory dl > div:nth-child(even) { padding-right: 0; }
 }
 @container (max-width: 500px) {
+  .ops-groups { grid-template-columns: 1fr; }
   .ops-monitor section, .ops-source { padding: 12px; }
   .ops-resource h2 { font-size: .875rem; }
   .ops-resource strong { font-size: 1.375rem; }

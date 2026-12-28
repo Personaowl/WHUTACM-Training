@@ -7,7 +7,7 @@ export async function getTodayProblem() {
   return res.data;
 }
 
-export async function checkInToday(submissionId, { signal, makeup } = {}) {
+export async function checkInToday(submissionId, { signal, makeup, onProgress } = {}) {
   const res = await http.post(
     makeup ? "/api/daily-problem/makeup" : "/api/daily-problem/check-in",
     makeup ? { submissionId, date: makeup.date, problemKey: makeup.problemKey } : { submissionId },
@@ -24,10 +24,9 @@ export async function checkInToday(submissionId, { signal, makeup } = {}) {
       return { code: job.errorCode || 400, message: job.message || "校验失败", data: null };
     }
     if (attempt === 60) break;
-    // The first request is normally a fresh Codeforces submission. Poll quickly
-    // at first so a fast check-in does not feel delayed, then back off to avoid
-    // unnecessary requests while Codeforces is rate-limited or busy.
-    const delayMs = checkInPollDelay(attempt, typeof document !== "undefined" && document.visibilityState === "hidden");
+    onProgress?.(job.message);
+    const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+    const delayMs = checkInPollDelay(attempt, hidden, job.ahead);
     await waitForCheckInPoll(delayMs, signal);
     const statusResponse = await http.get(
       `/api/daily-problem/check-in/${encodeURIComponent(job.jobId)}`,
