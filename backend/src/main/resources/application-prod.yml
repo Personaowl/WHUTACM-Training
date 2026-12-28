@@ -16,6 +16,8 @@ superAdmin:
   password: "${SUPERADMIN_PASSWORD}"
 
 app:
+  monitoring:
+    history-enabled: ${WHUT_MONITORING_HISTORY_ENABLED:true}
   cors:
     allowed-origins: "${CORS_ALLOWED_ORIGINS}"
   logging:

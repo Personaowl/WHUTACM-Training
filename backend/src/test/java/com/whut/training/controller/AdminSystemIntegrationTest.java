@@ -31,6 +31,23 @@ class AdminSystemIntegrationTest {
     @Autowired AuthTokenSessionRepository sessions;
     @Autowired MeterRegistry meters;
 
+    @Test void historyRequiresSuperAdminAndValidatesRangeBeforeQuerying() throws Exception {
+        String path = "/api/admin/system/history";
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        for (var role : new UserRole[]{UserRole.USER, UserRole.ADMIN}) {
+            mvc.perform(get(path).header("Authorization", token(role))).andExpect(status().isForbidden());
+        }
+        String superAdmin = token(UserRole.SUPER_ADMIN);
+        mvc.perform(get(path).param("range", "1y").header("Authorization", superAdmin))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).header("Authorization", superAdmin))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
+        meters.timer("http.server.requests", "uri", path, "status", "503").record(40, TimeUnit.MILLISECONDS);
+        mvc.perform(get("/api/admin/system").header("Authorization", superAdmin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.memory.total").isNumber());
+    }
+
     @Test void requiresSuperAdminAndOnlyReturnsAggregateData() throws Exception {
         String path = "/api/admin/system";
         mvc.perform(get(path)).andExpect(status().isUnauthorized());

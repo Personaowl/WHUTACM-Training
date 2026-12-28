@@ -1,6 +1,8 @@
 import { Activity, Cpu, HardDrive, MemoryStick, Microchip, Pause, Play, RefreshCw } from "lucide-react";
 import PageHeading from "../../components/ui/PageHeading";
 import useSystemSnapshot from "./useSystemSnapshot";
+import SystemHistory from "./SystemHistory";
+import { useState } from "react";
 import "./AdminSystemPage.css";
 
 const names = { CODEFORCES: "Codeforces", ATCODER: "AtCoder", NOWCODER: "牛客", LUOGU: "洛谷" };
@@ -84,7 +86,7 @@ function RedisStats({ redis }) {
   );
 }
 
-function Snapshot({ data }) {
+function Snapshot({ data, paused, refreshKey }) {
   const { api, cf, checkIns, pool, uptimeSeconds: seconds } = data;
   return (
     <>
@@ -95,6 +97,7 @@ function Snapshot({ data }) {
         <Resource title="应用所在磁盘" icon={HardDrive} space={data.disk} />
       </div>
       {data.memory && <MemoryDetails memory={data.memory} />}
+      <SystemHistory paused={paused} refreshKey={refreshKey} />
       <div className="ops-groups">
         <Stats title="应用与数据库" rows={[
           ["运行时长", `${Math.floor(seconds / 86400)} 天 ${Math.floor(seconds / 3600) % 24} 时 ${Math.floor(seconds / 60) % 60} 分`],
@@ -135,6 +138,7 @@ function Snapshot({ data }) {
 
 export default function AdminSystemPage() {
   const { snapshot, busy, error, paused, setPaused, refresh } = useSystemSnapshot();
+  const [refreshKey, setRefreshKey] = useState(0);
   const Toggle = paused ? Play : Pause;
   return (
     <div className="ops-monitor">
@@ -142,7 +146,7 @@ export default function AdminSystemPage() {
         <div>
           <PageHeading title="系统监控" icon={Activity} />
           <p className="ops-note">
-            {paused ? "已暂停自动刷新" : "每 15 秒自动刷新"}
+            {paused ? "已暂停自动刷新" : "实时指标每 15 秒刷新"}
             {snapshot && " · 采样于 " + new Date(snapshot.sampledAt).toLocaleString("zh-CN", { hour12: false })}
           </p>
         </div>
@@ -150,13 +154,13 @@ export default function AdminSystemPage() {
           <button type="button" onClick={() => setPaused(!paused)}>
             <Toggle size={16} aria-hidden="true" />{paused ? "恢复刷新" : "暂停刷新"}
           </button>
-          <button type="button" disabled={busy} onClick={refresh}>
+          <button type="button" disabled={busy} onClick={() => { refresh(); setRefreshKey(key => key + 1); }}>
             <RefreshCw size={16} aria-hidden="true" />{busy ? "刷新中…" : "立即刷新"}
           </button>
         </div>
       </header>
       {error && <p role="alert">{error}{snapshot && " 当前保留上一次采样，数据可能过期。"}</p>}
-      {snapshot ? <Snapshot data={snapshot} /> : !error && <p role="status">正在读取运行指标…</p>}
+      {snapshot ? <Snapshot data={snapshot} paused={paused} refreshKey={refreshKey} /> : !error && <p role="status">正在读取运行指标…</p>}
     </div>
   );
 }

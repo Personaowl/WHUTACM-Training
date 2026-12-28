@@ -1,0 +1,88 @@
+name: whut-monitoring
+x-service: &service
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  read_only: true
+  pids_limit: 100
+  logging:
+    driver: local
+    options: {max-size: "5m", max-file: "2"}
+
+services:
+  node:
+    <<: *service
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    mem_limit: 48m
+    cpus: 0.15
+    command:
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.meminfo
+      - --collector.loadavg
+      - --collector.stat
+      - --web.disable-exporter-metrics
+
+  probe:
+    <<: *service
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
+    user: "65534:65534"
+    mem_limit: 48m
+    cpus: 0.15
+    volumes:
+      - ./blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    command: ["--config.file=/etc/blackbox_exporter/config.yml"]
+
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    mem_limit: 256m
+    ports: ["127.0.0.1:19090:9090"]
+    cpus: 0.40
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=14d
+      - --storage.tsdb.retention.size=1GB
+      - --query.max-concurrency=4
+      - --query.max-samples=1000000
+    depends_on: [node, probe]
+
+  grafana:
+    <<: *service
+    image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+    mem_limit: 320m
+    pids_limit: 256
+    cpus: 0.50
+    ports: ["127.0.0.1:13000:3000"]
+    tmpfs: ["/tmp:size=32m,noexec,nosuid,nodev"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana-password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-azure-monitor-datasource,grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin
+      GOMAXPROCS: "2"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/whut-dashboards/training.json
+      GF_USERS_DEFAULT_LANGUAGE: zh-Hans
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./datasource.yaml:/etc/grafana/provisioning/datasources/whut.yaml:ro
+      - ./provider.yaml:/etc/grafana/provisioning/dashboards/whut.yaml:ro
+      - ./training.json:/etc/whut-dashboards/training.json:ro
+      - type: bind
+        source: /etc/whut-acm/monitoring/grafana-password
+        target: /run/secrets/grafana-password
+        read_only: true
+        bind: {create_host_path: false}
+    depends_on: [prometheus]
+
+volumes:
+  metrics:
+  grafana-data:

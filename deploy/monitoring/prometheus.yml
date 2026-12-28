@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 30s
+  scrape_timeout: 12s
+scrape_configs:
+  - job_name: host
+    static_configs:
+      - targets: ["node:9100"]
+  - job_name: training
+    metrics_path: /probe
+    params:
+      module: [training_health]
+      target: ["https://whutacm-training.top/api/health"]
+    static_configs:
+      - targets: ["probe:9115"]
+        labels:
+          instance: whutacm-training.top
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'process_resident_memory_bytes|prometheus_tsdb_head_series|prometheus_tsdb_storage_blocks_bytes'
+        action: keep

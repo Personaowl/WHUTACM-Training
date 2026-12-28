@@ -93,7 +93,7 @@ public class SystemMonitor {
         for (Timer timer : meters.find("http.server.requests").timers()) {
             String uri = timer.getId().getTag("uri");
             if (uri == null || !uri.startsWith("/api/") || uri.equals("/api/health")
-                    || uri.equals("/api/admin/system")) continue;
+                    || uri.equals("/api/admin/system") || uri.equals("/api/admin/system/history")) continue;
             long calls = timer.count();
             count += calls;
             ms += timer.totalTime(TimeUnit.MILLISECONDS);

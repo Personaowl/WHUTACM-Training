@@ -1,0 +1,13 @@
+modules:
+  training_health:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      method: GET
+      valid_status_codes: [200]
+      follow_redirects: false
+      fail_if_not_ssl: true
+      fail_if_body_not_matches_regexp:
+        - '"status"\s*:\s*"UP"'
+        - '"database"\s*:\s*"UP"'

@@ -186,6 +186,7 @@ ICPC 榜单使用原始 rank、points（通过数）、penalty、problemPoints �
 | 方法与路径 | 权限 / 参数 |
 | --- | --- |
 | GET /api/admin/system | 仅 SUPER_ADMIN；实例资源、连接池、接口汇总、CF 队列、打卡与补交队列（checkIns：pending、running、succeeded、failed、reused、rejected）、本地缓存与赛程熔断状态。redis 含 state（UP、DISABLED、BYPASS）、hits、misses 和 errors。memory 含 used、total、available、cached、processRss 和 swap（used、total），均为字节，不可用的字段为 null；[内存口径](performance.md#内存读数)。未登录 401，越权 403，禁止缓存 |
+| GET /api/admin/system/history | 仅 SUPER_ADMIN；range 为 1h、24h（接口默认）或 7d。end、step 为 Unix 截止秒、时段秒数；values 含 cpu、memory（百分数）、load、latency（毫秒）、probes 和 passed（探测总数、成功数）等长数组，按时段升序，缺测为 null。400 非法范围，401 未登录，403 越权，503 未启用或暂不可用。不接收自定义查询或上游地址。 |
 | GET /api/admin/users | 管理员；返回用户目录、校内资料、站内身份和四平台已绑定账号 bindings；bindingNames.nowcoder 和 bindingNames.luogu 为当前绑定账号已同步的昵称，缺失时显示 UID；不返回密码、验证码或头像原图 |
 | GET /api/admin/users/avatars | 管理员；按逗号分隔的 ids 查询当前页头像，每次最多 20 个用户；仅返回存在的头像 |
 | POST /api/admin/users | 管理员；username、email、password、role 必填；普通 ADMIN 只能创建 USER，超管可创建高权限账号 |

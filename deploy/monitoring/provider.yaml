@@ -1,0 +1,8 @@
+apiVersion: 1
+providers:
+  - name: whut-training
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/whut-dashboards

@@ -7,6 +7,10 @@ export async function getSystemSnapshot(signal) {
   return (await http.get("/api/admin/system", { headers: authHeaders(), signal })).data;
 }
 
+export async function getSystemHistory(range, signal) {
+  return (await http.get("/api/admin/system/history", { params: { range }, headers: authHeaders(), signal })).data;
+}
+
 export async function syncContests() {
   return (await http.post(CONTEST_SYNC, null, { headers: authHeaders() })).data;
 }
