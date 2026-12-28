@@ -4,6 +4,7 @@ import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.AuthTokenSessionRepository;
+import com.whut.training.repository.DailyCheckInJobRepository;
 import com.whut.training.repository.DailyProblemRepository;
 import com.whut.training.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.doThrow;
 @SpringBootTest
 class ProductionConsistencyTest {
     @Autowired private DailyCheckInRecorder recorder;
+    @Autowired private DailyCheckInJobRepository jobs;
     @Autowired private DailyProblemRepository daily;
     @Autowired private AuthService auth;
     @Autowired private UserService userService;
@@ -39,6 +41,7 @@ class ProductionConsistencyTest {
 
     @AfterEach
     void cleanup() {
+        jdbc.update("DELETE FROM daily_check_in_job WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'prod-audit-%')");
         jdbc.update("DELETE FROM user_daily_slot_status WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'prod-audit-%')");
         jdbc.update("DELETE FROM user_daily_status WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'prod-audit-%')");
         jdbc.update("DELETE FROM auth_token_session WHERE user_id IN (SELECT id FROM users WHERE username LIKE 'prod-audit-%')");
@@ -47,6 +50,27 @@ class ProductionConsistencyTest {
 
     private User createUser(String suffix) {
         return users.save(new User(null, "prod-audit-" + suffix, null, "hash", UserRole.USER));
+    }
+
+    @Test
+    void lostJobClaimRollsBackLedgerAndOnlyCurrentWorkerCanFinish() {
+        User user = createUser("job");
+        user.setCodeforcesHandle("audit-queue");
+        users.save(user);
+        var job = new DailyCheckInJobRepository.Job(java.util.UUID.randomUUID().toString(), user.getId(),
+                user.getCodeforcesHandle(), 101L, date, null, 0);
+        jobs.insert(job, Long.MAX_VALUE);
+        assertThat(jobs.claim(job, Long.MAX_VALUE)).isTrue();
+        jdbc.update("UPDATE daily_check_in_job SET attempts=2 WHERE job_id=?", job.id());
+        java.util.function.Supplier<com.whut.training.domain.dto.CheckInResultResponse> record =
+                () -> recorder.record(user.getId(), date, "easy", "audit-queue", 101L, "OK", 1200);
+        assertThatThrownBy(() -> jobs.complete(job, record)).isInstanceOf(IllegalStateException.class);
+        assertThat(daily.findUserDailySlotStatus(user.getId(), date, "audit-queue")).isEmpty();
+        assertThat(users.findById(user.getId()).orElseThrow().getTotalPoints()).isZero();
+        var current = new DailyCheckInJobRepository.Job(job.id(), user.getId(), job.handle(), 101L, date, null, 1);
+        jobs.complete(current, record);
+        assertThat(jobs.get(job.id(), user.getId()).result().score()).isEqualTo(1200);
+        assertThat(users.findById(user.getId()).orElseThrow().getTotalPoints()).isEqualTo(1200);
     }
 
     @Test

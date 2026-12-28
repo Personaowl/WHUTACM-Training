@@ -1,0 +1,23 @@
+CREATE TABLE daily_check_in_job (
+    seq BIGINT AUTO_INCREMENT PRIMARY KEY,
+    job_id VARCHAR(36) NOT NULL UNIQUE,
+    user_id BIGINT NOT NULL,
+    cf_handle VARCHAR(64),
+    submission_id BIGINT NOT NULL,
+    target_date DATE NOT NULL,
+    makeup_key VARCHAR(64),
+    status VARCHAR(16) NOT NULL,
+    created_ms BIGINT NOT NULL,
+    next_ms BIGINT NOT NULL,
+    finished_ms BIGINT,
+    attempts INT NOT NULL DEFAULT 0,
+    error_code INT,
+    message VARCHAR(512),
+    result_type VARCHAR(32),
+    accepted TINYINT,
+    verdict VARCHAR(64),
+    score INT,
+    INDEX idx_job_ready (status, next_ms, seq),
+    INDEX idx_job_user (user_id, status, submission_id),
+    INDEX idx_job_finished (finished_ms)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

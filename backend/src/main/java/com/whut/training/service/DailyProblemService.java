@@ -5,6 +5,7 @@ import com.whut.training.domain.entity.User;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * 每日题服务。
@@ -32,9 +33,17 @@ public interface DailyProblemService {
     /**
      * 校验指定日期的每日题提交。异步任务在入队时固定日期，避免排队跨过零点后误校验下一日题目。
      */
-    CheckInResultResponse checkIn(User user, Long submissionId, LocalDate targetDate);
+    default CheckInResultResponse checkIn(User user, Long submissionId, LocalDate targetDate) {
+        return verifyCheckIn(user, submissionId, targetDate).get();
+    }
 
-    CheckInResultResponse makeup(User user, DailyMakeupRequest request);
+    default CheckInResultResponse makeup(User user, DailyMakeupRequest request) {
+        return verifyMakeup(user, request).get();
+    }
+
+    /** Verify against CF outside the transaction; the returned action only writes local results. */
+    Supplier<CheckInResultResponse> verifyCheckIn(User user, Long submissionId, LocalDate targetDate);
+    Supplier<CheckInResultResponse> verifyMakeup(User user, DailyMakeupRequest request);
 
     /**
      * 获取每日题历史。

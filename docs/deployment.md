@@ -106,7 +106,7 @@ GRANT ALL PRIVILEGES ON whut_training.* TO 'whut_acm'@'127.0.0.1';
 EXIT;
 ~~~
 
-只授权本项目数据库。启动会自动建表/补结构，因此应用需要库内 DDL 权限，无需全局管理员权限。上面用于新服务器；已有同名库时先核实用途。
+只授权本项目数据库。启动时 Flyway 执行迁移，因此应用需要库内 DDL 权限，无需全局管理员权限。已有库先备份并确认用途，首次接入见[基线检查](db-design.md)。发布后核对 flyway_schema_history 的 version、type、success；失败先检查实际结构和日志，不要直接 clean、repair 或删除历史记录。
 
 **迁移数据时先停在这里：新后端不要启动，先按 [数据库恢复步骤](migration.md#restore) 完成恢复，再继续。**
 

@@ -1,20 +1,15 @@
 package com.whut.training.config;
 
-import jakarta.annotation.PostConstruct;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.ConnectionCallback;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 /**
- * MySQL 表结构初始化器。
+ * Frozen schema used only by Flyway V1. Put all future changes in new migrations.
  *
  * <p>项目不再迁移旧 SQLite 数据；连接到空的 MySQL 数据库后会自动创建所需表和索引。
  */
-@Component
-@ConditionalOnProperty(name = "app.database.type", havingValue = "mysql", matchIfMissing = true)
 public class MySqlInitializer implements DatabaseInitializer {
 
     private final JdbcTemplate jdbcTemplate;
@@ -24,7 +19,6 @@ public class MySqlInitializer implements DatabaseInitializer {
     }
 
     @Override
-    @PostConstruct
     public void init() {
         jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS team_training_contest (

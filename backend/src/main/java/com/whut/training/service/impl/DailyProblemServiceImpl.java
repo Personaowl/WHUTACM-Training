@@ -14,6 +14,7 @@ import com.whut.training.service.ProblemPoolService;
 import com.whut.training.service.CodeforcesApiService;
 import com.whut.training.service.DailyProblemService;
 import com.whut.training.service.DailyCheckInRecorder;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -172,7 +173,7 @@ public class DailyProblemServiceImpl implements DailyProblemService {
     }
 
     @Override
-    public CheckInResultResponse checkIn(User user, Long submissionId, LocalDate targetDate) {
+    public Supplier<CheckInResultResponse> verifyCheckIn(User user, Long submissionId, LocalDate targetDate) {
         String codeforcesHandle = requireCodeforcesHandle(user);
         LocalDate today = targetDate == null ? timeProvider.today() : targetDate;
         // Match the submission against active daily slots before the legacy fallback.
@@ -225,12 +226,12 @@ public class DailyProblemServiceImpl implements DailyProblemService {
 
         String slot = matchedSlot == null ? "daily" : matchedSlot.slot();
         String problemKey = matchedSlot == null ? single.problemKey() : matchedSlot.problemKey();
-        return checkInRecorder.record(user.getId(), today, slot, problemKey, submissionId,
+        return () -> checkInRecorder.record(user.getId(), today, slot, problemKey, submissionId,
                 submissionStatus.verdict(), newScore);
     }
 
     @Override
-    public CheckInResultResponse makeup(User user, DailyMakeupRequest request) {
+    public Supplier<CheckInResultResponse> verifyMakeup(User user, DailyMakeupRequest request) {
         String handle = requireCodeforcesHandle(user);
         LocalDate date = request.date();
         LocalDate today = timeProvider.today();
@@ -258,7 +259,7 @@ public class DailyProblemServiceImpl implements DailyProblemService {
                 || submission.creationTime().getEpochSecond() > timeProvider.nowEpochSecond()) {
             throw new BusinessException(400, "仅接受题目当日零点（北京时间）至今的提交");
         }
-        return checkInRecorder.recordMakeup(user.getId(), handle, request);
+        return () -> checkInRecorder.recordMakeup(user.getId(), handle, request);
     }
 
     /**

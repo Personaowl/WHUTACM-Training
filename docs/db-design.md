@@ -2,14 +2,14 @@
 
 [文档索引](README.md) · [接口参考](api-design.md) · [数据迁移](migration.md)
 
-按 2026-10-28 当前 [MySqlInitializer](../backend/src/main/java/com/whut/training/config/MySqlInitializer.java) 和 [Repository](../backend/src/main/java/com/whut/training/repository/) 核对。下文说明表用途、关键字段及约束；完整类型、默认值和建表 SQL 以初始化器为准，避免在文档复制一份容易失效的 DDL。
+结构以 [V1 初始化器](../backend/src/main/java/com/whut/training/config/MySqlInitializer.java) 和[版本化迁移脚本](../backend/src/main/resources/db/migration/)为准，下面列出主要表及数据流。
 
 ## 1. 存储与初始化
 
 - 业务库默认名 whut_training，可通过 MYSQL_URL 修改。使用 MySQL、InnoDB、utf8mb4_unicode_ci 和 JdbcTemplate。可选 Redis 只缓存排行榜分页，不保存业务主数据。
 - 推荐服务器 MySQL 8.0；开发用 compose.yaml 实际固定 mysql:8.4。迁移时优先同版本恢复演练，不能把二者当作相同版本或直接复制数据目录。
-- 启动创建缺失表，并执行代码中列出的补字段、补索引和修正 SQL；**CREATE TABLE IF NOT EXISTS 不代表自动对齐任意旧表结构**，当前没有 Flyway/Liquibase 的版本化迁移体系。
-- 当前初始化器创建下列 **27 张表**；旧库可能还有已废弃的表，数量不能作为迁移成功的唯一判据。
+- Flyway 在空库执行 V1 建立 30 张基础表。没有迁移历史的已有库须先通过 [V1 表和列名检查](../backend/src/main/resources/db/legacy-v1.columns)，再登记基线，不重新执行初始化器。该检查不验证字段类型、索引或约束。
+- V2 新增 daily_check_in_job，记录任务 ID、用户及 CF 绑定、提交、日期、补交题目键、状态、执行次数、下次执行或超时时间及结果。成功状态与打卡、积分在同一事务提交。flyway_schema_history 记录已应用的版本，旧库还可能有历史表。
 - ID 通常为 BIGINT 自增，周记录及 ABC 关系表使用复合主键。代码未声明外键级联约束，关联完整性与删除流程由应用维护，不能假设删父记录会自动删子记录。
 - date / week_start 等业务日期为 VARCHAR(10) 的 YYYY-MM-DD；多数过程时间为 VARCHAR(64) 的 ISO 字符串；部分创建时间为 TIMESTAMP，外部平台时间为 BIGINT Unix 秒。恢复必须保留这些语义，业务周按 Asia/Shanghai 计算。
 
@@ -76,7 +76,7 @@ cf_problem 另有 idx_cf_practice_filter (is_interactive,source_contest_id,ratin
 4. 只将新旧当天分的正差额累加到 users.total_points，避免各档分数重复累加。
 5. 历史页面仅呈现每个日期/题位的当前有效题，不把旧重抽行展开成更多每日题；旧完成数据保留用于积分与审计。
 
-初始化器会将重复有效题位中较旧的行标为已重抽，保留最大 id 的有效行。当前有效题位约束由应用选择、锁和修正 SQL 维护，**不是数据库唯一约束**；多实例部署不能仅依赖进程锁保证它。
+V1 初始化器中的重复题位修正不再每次启动运行。当前有效题位约束由应用选择、锁和修正 SQL 维护，**不是数据库唯一约束**；多实例部署不能仅依赖进程锁保证它。
 
 热力图读取 user_daily_status 的每日 score，色阶 0～4 按请求区间的最高分换算；不是独立签到记录，也不是 CF 全部提交数据。历史数据不会随默认 historyRetentionDays=0 自动删除。
 
@@ -93,7 +93,7 @@ cf_problem 另有 idx_cf_practice_filter (is_interactive,source_contest_id,ratin
 | 表 | 主要字段 | 约束与用途 |
 | --- | --- | --- |
 | cf_profile_snapshot | user_id、codeforces_handle、payload_json LONGTEXT、synced_at | user_id 主键、Handle 索引；持久化统计快照，配合进程内缓存先读后后台刷新 |
-| platform_statistics_snapshot | user_id、platform、account_id、display_name、rating、max_rating、solved_count、profile_info_json、synced_at、partial | (user_id,platform,account_id) 主键；AtCoder / 洛谷 / Nowcoder 本地快照。display_name 为可空 VARCHAR(128)，profile_info_json 为可空 TEXT，保存白名单公开资料，单个文本最多 128 个 Unicode 字符；旧表启动时自动补列，不清空原统计。UID 仍为账号标识，账号隔离，未知指标为 NULL，不存验证码、联系邮箱或网页源码 |
+| platform_statistics_snapshot | user_id、platform、account_id、display_name、rating、max_rating、solved_count、profile_info_json、synced_at、partial | (user_id,platform,account_id) 主键；AtCoder / 洛谷 / Nowcoder 本地快照。display_name 为可空 VARCHAR(128)，profile_info_json 为可空 TEXT，保存白名单公开资料，单个文本最多 128 个 Unicode 字符；UID 仍为账号标识，账号隔离，未知指标为 NULL，不存验证码、联系邮箱或网页源码 |
 | cf_rating_change | id、user_id、contest_id、contest_name、contest_rank、old_rating、new_rating、rating_change、rating_update_time_seconds、contest_url | (user_id,contest_id) 唯一；时间和 (user_id,时间) 索引；支持 Rated 比赛查询和导出 |
 | contest_source_snapshot | platform、payload_json MEDIUMTEXT、synced_at | platform 主键；四平台最近一次成功公开赛程，空的成功列表也会保存，失败不覆盖。重启仅恢复一天内且尚未结束的比赛，并在后台重新验证 |
 
@@ -113,7 +113,7 @@ CF 概览统计最多读取最近 10000 条提交，不能宣称覆盖任意大�
 
 ### platform_detail_snapshot（另新增 1 表）
 
-非 CF 的平台详情 JSON 快照，字段 user_id、platform、account_id、payload_json MEDIUMTEXT、synced_at，三元组为主键；应用写入限制 256 KiB。保存已公开的难度分布、近期 Rated 比赛和按日活动，缺失分区为 null。升级自动建表、不覆盖已有业务数据；换绑后按新账号键读取，不混入旧账号快照。CF 活动沿用 cf_profile_snapshot 的 JSON，无需补列。完整数据库备份会一并迁移此表。
+非 CF 的平台详情 JSON 快照，字段 user_id、platform、account_id、payload_json MEDIUMTEXT、synced_at，三元组为主键；应用写入限制 256 KiB。保存已公开的难度分布、近期 Rated 比赛和按日活动，缺失分区为 null。换绑后按新账号键读取，不混入旧账号快照。CF 活动沿用 cf_profile_snapshot 的 JSON，无需补列。完整数据库备份会一并迁移此表。
 
 | 表 | 主要字段 | 约束与用途 |
 | --- | --- | --- |
@@ -151,5 +151,5 @@ review_status 默认 NONE，可为 PENDING / APPROVED / REJECTED；manual_status
 - 旧 user_fun_check_in 表若存在只作历史存档；当前不创建、不读写，也不会自动删除。不应将它写为现行签到模块。
 - daily_problem 与练习历史中的旧校验字段仍有兼容意义，不因页面删减就直接删表/列。
 - 库内头像、说明、会话摘要和所有业务数据都随完整业务库备份迁移；没有单独的头像 uploads 目录。备份包含私人信息与认证材料，须限制权限、异机保存。
-- 进程内校验任务、请求队列和排行榜缓存不在数据库里，重启/迁移后重建。平台统计与赛事来源的持久快照则随整库备份迁移。
+- 每日打卡与补交任务、平台统计与赛事快照随库迁移。进程内的请求队列和缓存重启后重建；目前按单后端实例设计。
 - 不要在生产手工按本文重建表，也不要清库“修复结构”。准确操作见 [部署](deployment.md) 与 [停写迁移](migration.md)；上线前备份，在演练库验证目标版本的初始化修正。

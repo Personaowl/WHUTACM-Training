@@ -1,210 +1,162 @@
 package com.whut.training.service;
 
 import com.whut.training.common.TimeProvider;
-import com.whut.training.domain.dto.CheckInResultResponse;
 import com.whut.training.domain.dto.DailyCheckInJobResponse;
 import com.whut.training.domain.dto.DailyMakeupRequest;
 import com.whut.training.domain.entity.User;
 import com.whut.training.exception.BusinessException;
+import com.whut.training.repository.DailyCheckInJobRepository;
+import com.whut.training.repository.DailyCheckInJobRepository.Job;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.LongAdder;
 
-/** Asynchronous facade that prevents Codeforces rate-limit waiting from occupying HTTP request threads. */
+/** MySQL owns the jobs; the bounded local executor only holds dispatches for this instance. */
 @Service
 public class DailyCheckInJobService {
     private static final Logger log = LoggerFactory.getLogger(DailyCheckInJobService.class);
     private static final long DEDUPLICATION_MILLIS = 10 * 60 * 1000L;
     private static final long RETENTION_MILLIS = 60 * 60 * 1000L;
     private static final int MAX_RETAINED_JOBS = 2000;
-    private static final int MAX_ACTIVE_PER_USER = 3;
+    private static final int MAX_ATTEMPTS = 3;
 
-    private final DailyProblemService dailyProblemService;
-    private final TimeProvider timeProvider;
+    private final DailyProblemService daily;
+    private final TimeProvider time;
     private final Executor executor;
-    // Guard all indexes and transitions with the same lock, never the external check itself.
-    private final Map<String, Job> jobs = new HashMap<>();
-    private final Map<JobKey, String> jobIdsByRequest = new HashMap<>();
-    private final Set<Job> active = new LinkedHashSet<>();
-    private long succeeded, failed, reused, rejected;
+    private final DailyCheckInJobRepository jobs;
+    private final Set<String> dispatched = ConcurrentHashMap.newKeySet();
+    private final LongAdder succeeded = new LongAdder(), failed = new LongAdder();
+    private final LongAdder reused = new LongAdder(), rejected = new LongAdder();
+
+    public DailyCheckInJobService(DailyProblemService daily, TimeProvider time,
+            @Qualifier("dailyCheckInExecutor") Executor executor, DailyCheckInJobRepository jobs) {
+        this.daily = daily;
+        this.time = time;
+        this.executor = executor;
+        this.jobs = jobs;
+    }
 
     public record Stats(int pending, int running, long succeeded, long failed, long reused, long rejected) {}
 
-    public synchronized Stats stats() {
-        int running = (int) active.stream().filter(job -> "RUNNING".equals(job.status)).count();
-        return new Stats(active.size() - running, running, succeeded, failed, reused, rejected);
-    }
-
-    public DailyCheckInJobService(
-            DailyProblemService dailyProblemService,
-            TimeProvider timeProvider,
-            @Qualifier("dailyCheckInExecutor") Executor executor
-    ) {
-        this.dailyProblemService = dailyProblemService;
-        this.timeProvider = timeProvider;
-        this.executor = executor;
+    public Stats stats() {
+        return new Stats(jobs.count("PENDING"), jobs.count("RUNNING"), succeeded.sum(), failed.sum(),
+                reused.sum(), rejected.sum());
     }
 
     public DailyCheckInJobResponse submit(User user, Long submissionId) {
-        return enqueue(user, submissionId, timeProvider.today(), null);
+        return enqueue(user, submissionId, time.today(), null);
     }
 
     public DailyCheckInJobResponse submitMakeup(User user, DailyMakeupRequest request) {
         return enqueue(user, request.submissionId(), request.date(), request.problemKey());
     }
 
-    private synchronized DailyCheckInJobResponse enqueue(User user, Long submissionId, LocalDate targetDate, String makeupKey) {
+    private synchronized DailyCheckInJobResponse enqueue(User user, Long submissionId, LocalDate date, String key) {
         long now = System.currentTimeMillis();
-        JobKey key = new JobKey(user.getId(), submissionId, targetDate, makeupKey);
-        String existingId = jobIdsByRequest.get(key);
-        Job existing = existingId == null ? null : jobs.get(existingId);
-        if (existing != null && (existing.isActive()
-                || ("SUCCEEDED".equals(existing.status) && now - existing.createdAtMillis < DEDUPLICATION_MILLIS))) {
-            reused++;
-            return response(existing);
+        var job = new Job(UUID.randomUUID().toString(), user.getId(), user.getCodeforcesHandle(), submissionId,
+                date, key, 0);
+        var existing = jobs.existing(job, now - DEDUPLICATION_MILLIS);
+        if (existing.isPresent()) {
+            reused.increment();
+            return get(existing.get(), user.getId());
         }
-        if (active.stream().filter(job -> job.key.userId.equals(key.userId)).count() >= MAX_ACTIVE_PER_USER) {
-            rejected++;
+        if (jobs.activeFor(user.getId()) >= 3) {
+            rejected.increment();
             throw new BusinessException(429, "已有 3 个打卡或补交任务在处理中，请等其中一个完成后再提交");
         }
-
-        if (jobs.size() >= MAX_RETAINED_JOBS) {
+        if (jobs.count(null) >= MAX_RETAINED_JOBS) {
             cleanupExpiredJobs();
-            if (jobs.size() >= MAX_RETAINED_JOBS) {
-                rejected++;
+            if (jobs.count(null) >= MAX_RETAINED_JOBS) {
+                rejected.increment();
                 throw new BusinessException(503, "校验请求较多，请稍后重试");
             }
         }
+        jobs.insert(job, now);
+        if (!dispatch(job)) {
+            jobs.discardRejected(job.id());
+            rejected.increment();
+            throw new BusinessException(503, "打卡校验队列暂时已满，请稍后重试");
+        }
+        return get(job.id(), user.getId());
+    }
 
-        Job job = new Job(UUID.randomUUID().toString(), key, now);
-        jobs.put(job.id, job);
-        jobIdsByRequest.put(key, job.id);
-        active.add(job);
+    public DailyCheckInJobResponse get(String jobId, Long requesterId) {
+        return jobs.get(jobId, requesterId);
+    }
+
+    private boolean dispatch(Job job) {
+        if (!dispatched.add(job.id())) return true;
         try {
-            executor.execute(() -> run(job, user));
-        } catch (RuntimeException ex) {
-            active.remove(job);
-            jobs.remove(job.id);
-            jobIdsByRequest.remove(key, job.id);
-            rejected++;
-            if (ex instanceof RejectedExecutionException) {
-                throw new BusinessException(503, "打卡校验队列暂时已满，请稍后重试");
-            }
-            throw ex;
+            executor.execute(() -> {
+                try {
+                    run(job);
+                } finally {
+                    dispatched.remove(job.id());
+                }
+            });
+            return true;
+        } catch (RejectedExecutionException ex) {
+            dispatched.remove(job.id());
+            return false;
         }
-        return response(job);
     }
 
-    public synchronized DailyCheckInJobResponse get(String jobId, Long requesterId) {
-        Job job = jobs.get(jobId);
-        if (job == null) throw new BusinessException(404, "打卡校验任务不存在或已过期");
-        if (!job.key.userId.equals(requesterId)) throw new BusinessException(403, "forbidden");
-        return response(job);
-    }
-
-    private DailyCheckInJobResponse response(Job job) {
-        Integer ahead = null;
-        String message = job.message;
-        if ("PENDING".equals(job.status)) {
-            int earlier = 0;
-            for (Job other : active) {
-                if (other == job) break;
-                earlier++;
-            }
-            ahead = earlier;
-            if (earlier > 0) message = "前方还有 " + earlier + " 个校验任务";
-        }
-        return new DailyCheckInJobResponse(job.id, job.status, message, ahead, job.errorCode, job.result);
-    }
-
-    private void run(Job job, User user) {
-        synchronized (this) {
-            job.running();
-        }
+    private void run(Job job) {
+        if (!jobs.claim(job, System.currentTimeMillis() + 120_000)) return;
         try {
-            JobKey key = job.key;
-            var result = key.makeupKey == null
-                    ? dailyProblemService.checkIn(user, key.submissionId, key.targetDate)
-                    : dailyProblemService.makeup(user, new DailyMakeupRequest(key.targetDate, key.makeupKey, key.submissionId));
-            synchronized (this) {
-                job.succeed(result);
-                active.remove(job);
-                succeeded++;
-            }
+            var user = jobs.currentUser(job);
+            var record = job.makeupKey() == null
+                    ? daily.verifyCheckIn(user, job.submissionId(), job.date())
+                    : daily.verifyMakeup(user, new DailyMakeupRequest(job.date(), job.makeupKey(), job.submissionId()));
+            jobs.complete(job, record);
+            succeeded.increment();
         } catch (BusinessException ex) {
-            fail(job, ex.getCode(), ex.getMessage());
+            if (ex.getCode() == 503 && job.attempts() + 1 < MAX_ATTEMPTS) {
+                jobs.retry(job, System.currentTimeMillis() + (job.attempts() == 0 ? 5_000 : 15_000));
+            } else {
+                fail(job, ex.getCode(), ex.getMessage());
+            }
         } catch (Exception ex) {
-            log.error("Asynchronous daily check-in failed jobId={} userId={}", job.id, job.key.userId, ex);
+            log.error("Asynchronous daily check-in failed jobId={}", job.id(), ex);
             fail(job, 500, "打卡校验失败，请稍后重试");
         }
     }
 
-    private synchronized void fail(Job job, int code, String message) {
-        job.fail(code, message);
-        active.remove(job);
-        failed++;
+    private void fail(Job job, int code, String message) {
+        String safe = message == null || message.isBlank() ? "校验失败" : message;
+        if (jobs.fail(job, code, safe.substring(0, Math.min(safe.length(), 512)))) failed.increment();
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public synchronized void resume() {
+        cleanupExpiredJobs();
+        failed.add(jobs.recover(System.currentTimeMillis(), true, MAX_ATTEMPTS));
+        dispatchReady();
+    }
+
+    @Scheduled(initialDelay = 5000, fixedDelay = 5000)
+    public synchronized void dispatchReady() {
+        long now = System.currentTimeMillis();
+        failed.add(jobs.recover(now, false, MAX_ATTEMPTS));
+        for (Job job : jobs.ready(now)) {
+            if (!dispatch(job)) break;
+        }
     }
 
     @Scheduled(fixedDelayString = "${app.daily-check-in.cleanup-delay-ms:600000}")
-    public synchronized void cleanupExpiredJobs() {
-        long cutoff = System.currentTimeMillis() - RETENTION_MILLIS;
-        jobs.entrySet().removeIf(entry -> {
-            Job job = entry.getValue();
-            if (job.isActive() || job.createdAtMillis >= cutoff) return false;
-            jobIdsByRequest.remove(job.key, job.id);
-            return true;
-        });
-    }
-
-    private record JobKey(Long userId, Long submissionId, LocalDate targetDate, String makeupKey) {
-    }
-
-    private static final class Job {
-        private final String id;
-        private final JobKey key;
-        private final long createdAtMillis;
-        private String status = "PENDING";
-        private String message = "校验任务已进入队列";
-        private Integer errorCode;
-        private CheckInResultResponse result;
-
-        private Job(String id, JobKey key, long createdAtMillis) {
-            this.id = id;
-            this.key = key;
-            this.createdAtMillis = createdAtMillis;
-        }
-
-        private void running() {
-            status = "RUNNING";
-            message = "正在核对 Codeforces 提交记录";
-        }
-
-        private boolean isActive() {
-            return "PENDING".equals(status) || "RUNNING".equals(status);
-        }
-
-        private void succeed(CheckInResultResponse value) {
-            result = value;
-            message = "校验完成";
-            status = "SUCCEEDED";
-        }
-
-        private void fail(int code, String value) {
-            errorCode = code;
-            message = value == null || value.isBlank() ? "校验失败" : value;
-            status = "FAILED";
-        }
-
+    public void cleanupExpiredJobs() {
+        jobs.cleanup(System.currentTimeMillis() - RETENTION_MILLIS);
     }
 }

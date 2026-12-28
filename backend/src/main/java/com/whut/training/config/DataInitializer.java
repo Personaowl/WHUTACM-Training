@@ -5,7 +5,7 @@ import com.whut.training.domain.enums.UserRole;
 import com.whut.training.repository.UserRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.DependsOn;
+import org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization;
 import org.springframework.stereotype.Component;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -16,7 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * 普通 ADMIN 账号需用户自行注册后由超管提升权限。
  */
 @Component
-@DependsOn("mySqlInitializer")
+@DependsOnDatabaseInitialization
 public class DataInitializer {
 
     private final UserRepository userRepository;

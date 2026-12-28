@@ -53,6 +53,7 @@ class WeeklyTrainingServiceTest {
     @Autowired MockMvc mvc;
     @Autowired TimeProvider time;
     @Autowired DailyProblemService dailyService;
+    @Autowired com.whut.training.repository.DailyCheckInJobRepository jobStore;
     @Autowired com.whut.training.repository.DailyProblemRepository dailyProblems;
     @Autowired com.whut.training.repository.TrainingDashboardRepository dashboard;
     @org.springframework.boot.test.mock.mockito.MockBean CodeforcesApiService cf;
@@ -254,7 +255,7 @@ class WeeklyTrainingServiceTest {
         var request = new com.whut.training.domain.dto.DailyMakeupRequest(week, problem.problemKey(), 101L);
         when(cf.getMakeupSubmission("regular-makeup", 101L)).thenReturn(java.util.Optional.of(
                 new CodeforcesApiService.SubmissionStatus(101L, 123, "A", "OK", java.time.Instant.ofEpochSecond(epoch(week)))));
-        var jobs = new DailyCheckInJobService(dailyService, time, Runnable::run);
+        var jobs = new DailyCheckInJobService(dailyService, time, Runnable::run, jobStore);
         var job = jobs.submitMakeup(regular, request);
         var progress = service.personal(regular, week).members().get(0);
         assertThat(progress.canExplain()).isFalse();
