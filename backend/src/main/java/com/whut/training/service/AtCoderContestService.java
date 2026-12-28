@@ -235,6 +235,7 @@ public class AtCoderContestService implements ContestService {
     private List<UpcomingContestItem> combine(Map<String, List<UpcomingContestItem>> sources) {
         return sources.values().stream()
                 .flatMap(List::stream)
+                .filter(item -> item.endSeconds() > clock.instant().getEpochSecond())
                 .collect(java.util.stream.Collectors.toMap(
                         item -> item.platform() + ":" + item.contestId(),
                         item -> item,
@@ -300,7 +301,9 @@ public class AtCoderContestService implements ContestService {
     }
 
     List<UpcomingContestItem> fetchAtCoder() {
-        return parseUpcomingContests(fetchDocument(atCoderUrl));
+        return parseAtCoderContests(fetchDocument(atCoderUrl),
+                "#contest-table-upcoming tbody tr, #contest-table-active tbody tr, #contest-table-recent tbody tr")
+                .stream().filter(c -> c.endSeconds() > clock.instant().minus(Duration.ofDays(14)).getEpochSecond()).toList();
     }
 
     /** Returns recent and upcoming AtCoder contests for persistent ABC requirement tracking. */
@@ -313,11 +316,11 @@ public class AtCoderContestService implements ContestService {
     }
 
     List<UpcomingContestItem> fetchNowcoder() {
-        return parseNowcoderContests(fetchDocument(nowcoderUrl), Instant.now());
+        return parseNowcoderContests(fetchDocument(nowcoderUrl), clock.instant().minus(Duration.ofDays(14)));
     }
 
     List<UpcomingContestItem> fetchLuogu() {
-        return parseLuoguContests(fetchDocument(luoguUrl), Instant.now());
+        return parseLuoguContests(fetchDocument(luoguUrl), clock.instant().minus(Duration.ofDays(14)));
     }
 
     List<UpcomingContestItem> fetchCodeforces() {
@@ -328,7 +331,7 @@ public class AtCoderContestService implements ContestService {
                     .timeout(8_000)
                     .execute()
                     .body();
-            return parseCodeforcesContests(json);
+            return parseCodeforcesContests(json, clock.instant().minus(Duration.ofDays(14)));
         } catch (Exception ex) {
             throw new IllegalStateException("Codeforces request failed", ex);
         }
@@ -377,6 +380,10 @@ public class AtCoderContestService implements ContestService {
     }
 
     List<UpcomingContestItem> parseCodeforcesContests(String json) {
+        return parseCodeforcesContests(json, null);
+    }
+
+    List<UpcomingContestItem> parseCodeforcesContests(String json, Instant since) {
         try {
             JsonNode root = objectMapper.readTree(json);
             if (!"OK".equals(root.path("status").asText())) {
@@ -384,11 +391,12 @@ public class AtCoderContestService implements ContestService {
             }
             List<UpcomingContestItem> items = new ArrayList<>();
             for (JsonNode contest : root.path("result")) {
-                if (!"BEFORE".equals(contest.path("phase").asText())) {
+                if (since == null && !"BEFORE".equals(contest.path("phase").asText())) {
                     continue;
                 }
                 long startSeconds = contest.path("startTimeSeconds").asLong(0);
-                if (startSeconds <= 0) {
+                if (startSeconds <= 0 || (since != null &&
+                        startSeconds + contest.path("durationSeconds").asLong() <= since.getEpochSecond())) {
                     continue;
                 }
                 String id = contest.path("id").asText();

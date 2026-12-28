@@ -22,4 +22,7 @@ public record UpcomingContestItem(
         String ratedRange,
         String url
 ) {
+    public long endSeconds() {
+        return java.time.OffsetDateTime.parse(startTime).toEpochSecond() + durationMinutes * 60L;
+    }
 }

@@ -37,6 +37,9 @@ public final class UpsolveProblemLink {
                     && path.matches("/problem/[A-Za-z0-9_-]+/?")) {
                 return "https://www.luogu.com.cn" + path.replaceAll("/$", "");
             }
+            if (standardPort && host.equals("ac.nowcoder.com") && path.matches("/acm/contest/[0-9]+/[A-Za-z0-9]+/?")) {
+                return "https://ac.nowcoder.com" + path.replaceAll("/$", "");
+            }
             if (standardPort && host.equals("atcoder.jp") && path.matches("/contests/[^/]+/tasks/[^/]+/?")) {
                 return "https://atcoder.jp" + path.replaceAll("/$", "");
             }

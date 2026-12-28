@@ -1,7 +1,8 @@
 import { themeInk, themeTint } from "../utils/themeColor";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarClock, Clock3, ExternalLink, Radio, RefreshCw } from "lucide-react";
-import { getUpcomingContests } from "../api/contests";
+import { getUpcomingContests, getEndedContests } from "../api/contests";
+import ContestReview from "../components/training/ContestReview";
 import EmptyState from "../components/ui/EmptyState";
 import { ListSkeleton } from "../components/ui/Skeleton";
 import PageHeading from "../components/ui/PageHeading";
@@ -24,19 +25,25 @@ const PLATFORM_META = {
 };
 
 export default function ContestsPage() {
+  const [ended, setEnded] = useState(false);
+  const [platformFilter, setPlatformFilter] = useState("ALL");
+  return <ContestList key={String(ended)} ended={ended} setEnded={setEnded}
+    platformFilter={platformFilter} setPlatformFilter={setPlatformFilter} />;
+}
+
+function ContestList({ ended, setEnded, platformFilter, setPlatformFilter }) {
   const [contests, setContests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => Date.now());
-  const [platformFilter, setPlatformFilter] = useState("ALL");
 
   const loadContests = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
     else setLoading(true);
     setError("");
     try {
-      const resp = await getUpcomingContests();
+      const resp = await (ended ? getEndedContests() : getUpcomingContests());
       if (resp.code === 200) {
         setContests(resp.data || []);
       } else {
@@ -48,7 +55,7 @@ export default function ContestsPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [ended]);
 
   useEffect(() => {
     loadContests();
@@ -60,8 +67,10 @@ export default function ContestsPage() {
   }, []);
 
   const sortedContests = useMemo(
-    () => [...contests].sort((a, b) => new Date(a.startTime) - new Date(b.startTime)),
-    [contests]
+    () => ended ? contests : contests
+      .filter(c => !c.durationMinutes || Date.parse(c.startTime) + c.durationMinutes * 60000 > now)
+      .sort((a, b) => new Date(a.startTime) - new Date(b.startTime)),
+    [contests, ended, now]
   );
   const visibleContests = useMemo(
     () => platformFilter === "ALL"
@@ -91,7 +100,17 @@ export default function ContestsPage() {
       </div>
 
 
-      <h2 className="text-lg font-bold text-text-primary m-0">各平台赛程</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="比赛状态" className="inline-flex rounded-xl bg-bg-secondary p-1">
+          {["近期赛程", "已结束的比赛"].map((label, i) => (
+            <button type="button" key={label} aria-pressed={ended === !!i} onClick={() => setEnded(!!i)}
+              className="rounded-lg px-4 py-2 text-sm font-bold text-text-secondary aria-pressed:bg-bg-primary aria-pressed:text-text-primary aria-pressed:shadow-sm">
+              {label}
+            </button>
+          ))}
+        </div>
+        {ended && <span className="text-xs text-text-secondary">近 14 天 · 每日 05:00 更新赛后数据</span>}
+      </div>
 
       {error && (
         <p className="text-sm text-error bg-tone-danger rounded-ui px-3 py-2 m-0">{error}</p>
@@ -121,11 +140,11 @@ export default function ContestsPage() {
       {loading ? (
         <ListSkeleton rows={6} />
       ) : visibleContests.length === 0 ? (
-        <EmptyState title={sortedContests.length === 0 ? "暂时没有公布的近期比赛" : "该平台暂时没有近期比赛"} />
+        <EmptyState title={ended ? "近 14 天暂无符合条件的已结束比赛" : sortedContests.length === 0 ? "暂时没有公布的近期比赛" : "该平台暂时没有近期比赛"} />
       ) : (
         <div className="grid gap-3">
           {visibleContests.map((contest, index) => {
-            const status = getContestStatus(contest, now);
+            const status = ended ? { label: "已结束" } : getContestStatus(contest, now);
             const platform = PLATFORM_META[contest.platform] || {
               label: contest.platform || "Contest",
               color: "#3f4650",
@@ -143,7 +162,7 @@ export default function ContestsPage() {
                   >
                     {status.live ? <Radio size={20} /> : <CalendarClock size={20} />}
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 break-words">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className="text-[10px] font-extrabold tracking-[0.12em] px-2 py-1 rounded-full"
@@ -154,7 +173,7 @@ export default function ContestsPage() {
                       <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
                         status.live
                           ? "bg-tone-mint text-success"
-                          : index === 0
+                          : !ended && index === 0
                             ? "bg-tone-amber text-warning"
                             : "bg-bg-secondary text-text-secondary"
                       }`}>
@@ -167,13 +186,14 @@ export default function ContestsPage() {
                     <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs text-text-secondary">
                       <span className="inline-flex items-center gap-1.5">
                         <CalendarClock size={14} />
-                        {SHANGHAI_TIME.format(new Date(contest.startTime))}
+                        {SHANGHAI_TIME.format(Date.parse(contest.startTime) + (ended ? contest.durationMinutes * 60000 : 0))}
+                        {ended && " 结束"}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <Clock3 size={14} />
                         {formatDuration(contest.durationMinutes)}
                       </span>
-                      <span>Rated: {contest.ratedRange || "-"}</span>
+                      {contest.ratedRange && contest.ratedRange !== "-" && <span>Rated: {contest.ratedRange}</span>}
                     </div>
                   </div>
                   <a
@@ -182,10 +202,11 @@ export default function ContestsPage() {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    前往比赛
+                    {ended ? "比赛链接" : "前往比赛"}
                     <ExternalLink size={14} />
                   </a>
                 </div>
+                {ended && contest.platform !== "LUOGU" && !refreshing && <ContestReview contest={contest} />}
               </article>
             );
           })}

@@ -19,9 +19,12 @@ public class ContestSnapshotRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
 
-    public ContestSnapshotRepository(JdbcTemplate jdbc, ObjectMapper mapper) {
+    private final ContestArchiveRepository archive;
+
+    public ContestSnapshotRepository(JdbcTemplate jdbc, ObjectMapper mapper, ContestArchiveRepository archive) {
         this.jdbc = jdbc;
         this.mapper = mapper;
+        this.archive = archive;
     }
 
     public List<Snapshot> findAll() {
@@ -43,6 +46,7 @@ public class ContestSnapshotRepository {
                     INSERT INTO contest_source_snapshot(platform, payload_json, synced_at) VALUES (?, ?, ?)
                     ON DUPLICATE KEY UPDATE payload_json = VALUES(payload_json), synced_at = VALUES(synced_at)
                     """, platform, payload, syncedAt.toString());
+            archive.remember(items, syncedAt);
         } catch (com.fasterxml.jackson.core.JsonProcessingException error) {
             throw new IllegalStateException("Cannot serialize contest snapshot", error);
         }

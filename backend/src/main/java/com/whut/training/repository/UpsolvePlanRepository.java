@@ -13,6 +13,18 @@ public class UpsolvePlanRepository {
     private final JdbcTemplate jdbc;
     public UpsolvePlanRepository(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
+    public java.util.Map<String, Boolean> statuses(long userId, List<String> links) {
+        var states = new java.util.HashMap<String, Boolean>();
+        if (links.isEmpty()) return states;
+        var args = new java.util.ArrayList<Object>();
+        args.add(userId);
+        args.addAll(links);
+        String placeholders = String.join(",", java.util.Collections.nCopies(links.size(), "?"));
+        jdbc.query("SELECT link, completed FROM upsolve_plan WHERE user_id=? AND link IN (" + placeholders + ")",
+                rs -> { states.put(rs.getString(1), rs.getBoolean(2)); }, args.toArray());
+        return states;
+    }
+
     public Counts counts(long userId) {
         return jdbc.queryForObject("""
                 SELECT COALESCE(SUM(CASE WHEN completed=0 THEN 1 ELSE 0 END),0) AS pending,

@@ -72,6 +72,19 @@ public class MySqlInitializer implements DatabaseInitializer {
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
                 """);
         jdbcTemplate.execute("""
+                CREATE TABLE IF NOT EXISTS contest_archive (
+                    platform VARCHAR(16) NOT NULL,
+                    contest_id VARCHAR(100) NOT NULL,
+                    ends_at BIGINT NOT NULL,
+                    schedule_json TEXT NOT NULL,
+                    problems_json MEDIUMTEXT,
+                    results_json MEDIUMTEXT,
+                    attempted_at BIGINT,
+                    PRIMARY KEY (platform, contest_id),
+                    KEY idx_archive_end (ends_at)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+                """);
+        jdbcTemplate.execute("""
                 CREATE TABLE IF NOT EXISTS contest_source_snapshot (
                     platform VARCHAR(16) PRIMARY KEY,
                     payload_json MEDIUMTEXT NOT NULL,

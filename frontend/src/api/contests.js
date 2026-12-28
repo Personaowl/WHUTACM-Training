@@ -10,6 +10,16 @@ export async function getUpcomingContests() {
 
 const TEAM_CONTESTS = "/api/team-training-contests";
 
+export async function getEndedContests() {
+  return (await http.get("/api/contests/ended", { headers: authHeaders() })).data;
+}
+
+export async function getContestReview(platform, id, signal) {
+  return (await http.get(`/api/contests/ended/${platform}/${encodeURIComponent(id)}`, {
+    headers: authHeaders(), signal,
+  })).data;
+}
+
 export async function getTeamTrainingContests(page, signal) {
   const res = await http.get(TEAM_CONTESTS, { headers: authHeaders(), params: { page }, signal });
   return res.data;

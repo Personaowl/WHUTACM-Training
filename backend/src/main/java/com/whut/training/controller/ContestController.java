@@ -24,6 +24,8 @@ public class ContestController {
 
     @GetMapping("/upcoming")
     public ApiResponse<List<UpcomingContestItem>> upcoming() {
-        return ApiResponse.ok(contestService.getUpcomingContests());
+        long now = java.time.Instant.now().getEpochSecond();
+        return ApiResponse.ok(contestService.getUpcomingContests().stream()
+                .filter(item -> item.endSeconds() > now).toList());
     }
 }
