@@ -42,6 +42,17 @@ class ContestCachePerformanceTest {
         @Override List<UpcomingContestItem> fetchNowcoder(){return items("NOWCODER");}
         @Override List<UpcomingContestItem> fetchLuogu(){return items("LUOGU");}
     }
+    @Test void manualRefreshBypassesCacheAndReportsUnpersistedSources() {
+        var snapshots=mock(ContestSnapshotRepository.class);
+        var service=new Service(new ControlledExecutor(),new TestClock(),snapshots);
+        service.getUpcomingContests();
+        service.version=2;
+        doThrow(new IllegalStateException("offline")).when(snapshots).save(eq("NOWCODER"),anyList(),any());
+        assertThat(service.refreshSchedules()).containsExactly("NOWCODER");
+        verify(snapshots,times(8)).save(anyString(),anyList(),any());
+        assertThat(service.getUpcomingContests()).extracting(UpcomingContestItem::contestId).containsOnly("v2");
+    }
+
     @Test void fortyExpiredCacheReadersReturnOldDataWithoutWaitingAndShareOneRefresh() throws Exception {
         var clock=new TestClock();var executor=new ControlledExecutor();var service=new Service(executor,clock);
         assertThat(service.getUpcomingContests()).hasSize(4);

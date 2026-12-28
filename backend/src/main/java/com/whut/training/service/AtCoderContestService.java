@@ -72,7 +72,9 @@ public class AtCoderContestService implements ContestService {
     private final boolean warmupEnabled;
     private final Object refreshLock = new Object();
     private boolean snapshotsLoaded;
-    private CompletableFuture<List<UpcomingContestItem>> refreshing;
+    private record Refresh(CompletableFuture<List<UpcomingContestItem>> items,
+                           CompletableFuture<List<String>> persisted) {}
+    private Refresh refreshing;
     private volatile Instant retryAfter = Instant.EPOCH;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private volatile CacheSnapshot cacheSnapshot = new CacheSnapshot(List.of(), Instant.EPOCH);
@@ -156,20 +158,31 @@ public class AtCoderContestService implements ContestService {
         }
     }
 
+    @Override
+    public List<String> refreshSchedules() {
+        restoreSnapshots();
+        return refresh(true).persisted().join();
+    }
+
     private CompletableFuture<List<UpcomingContestItem>> refreshIfNeeded() {
+        return refresh(false).items();
+    }
+
+    private Refresh refresh(boolean force) {
         synchronized (refreshLock) {
             Instant now = clock.instant();
             CacheSnapshot current = cacheSnapshot;
-            if (now.isBefore(current.expiresAt())) {
-                return CompletableFuture.completedFuture(current.items());
+            if (!force && now.isBefore(current.expiresAt())) {
+                return new Refresh(CompletableFuture.completedFuture(current.items()), CompletableFuture.completedFuture(List.of()));
             }
             if (refreshing != null) {
                 return refreshing;
             }
-            if (now.isBefore(retryAfter)) {
-                return CompletableFuture.failedFuture(new BusinessException(503, "近期比赛暂时无法获取，请稍后重试"));
+            if (!force && now.isBefore(retryAfter)) {
+                var error = new BusinessException(503, "近期比赛暂时无法获取，请稍后重试");
+                return new Refresh(CompletableFuture.failedFuture(error), CompletableFuture.failedFuture(error));
             }
-            CompletableFuture<List<UpcomingContestItem>> result = new CompletableFuture<>();
+            var result = new Refresh(new CompletableFuture<>(), new CompletableFuture<>());
             refreshing = result;
             List<CompletableFuture<SourceResult>> tasks = List.of(
                     submitSource("CODEFORCES", this::fetchCodeforces),
@@ -183,12 +196,13 @@ public class AtCoderContestService implements ContestService {
                         throw new BusinessException(503, "近期比赛暂时无法获取，请稍后重试");
                     }
                     List<SourceResult> sources = tasks.stream().map(CompletableFuture::join).toList();
-                    result.complete(mergeSources(sources));
+                    result.items().complete(mergeSources(sources));
                     // Complete waiting requests before writing the durable cache.
-                    persistSuccessfulSources(sources);
+                    result.persisted().complete(persistSuccessfulSources(sources));
                 } catch (RuntimeException error) {
                     retryAfter = clock.instant().plusSeconds(30);
-                    result.completeExceptionally(error);
+                    result.items().completeExceptionally(error);
+                    result.persisted().completeExceptionally(error);
                 } finally {
                     synchronized (refreshLock) {
                         if (refreshing == result) refreshing = null;
@@ -279,17 +293,22 @@ public class AtCoderContestService implements ContestService {
         }
     }
 
-    private void persistSuccessfulSources(List<SourceResult> sources) {
-        if (snapshots == null) return;
+    private List<String> persistSuccessfulSources(List<SourceResult> sources) {
+        var failed = new ArrayList<String>();
         for (var source : sources) {
-            if (source.error() != null) continue;
+            if (source.error() != null || snapshots == null) {
+                failed.add(source.platform());
+                continue;
+            }
             try {
                 snapshots.save(source.platform(), source.items(), clock.instant());
             } catch (RuntimeException error) {
+                failed.add(source.platform());
                 log.warn("Contest snapshot save unavailable platform={} cause={}",
                         source.platform(), error.getClass().getSimpleName());
             }
         }
+        return List.copyOf(failed);
     }
 
     private SourceResult fetchSource(String platform, Supplier<List<UpcomingContestItem>> fetcher) {

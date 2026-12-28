@@ -1,6 +1,16 @@
 import http from "./http";
 import { authHeaders } from "./auth";
 
+const CONTEST_SYNC = "/api/admin/contests/sync";
+
+export async function syncContests() {
+  return (await http.post(CONTEST_SYNC, null, { headers: authHeaders() })).data;
+}
+
+export async function contestSyncStatus(signal) {
+  return (await http.get(CONTEST_SYNC, { headers: authHeaders(), signal })).data;
+}
+
 export async function getUserDirectory() {
   return (await http.get("/api/admin/users", { headers: authHeaders() })).data;
 }

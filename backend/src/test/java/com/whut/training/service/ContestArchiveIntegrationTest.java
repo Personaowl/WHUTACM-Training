@@ -58,6 +58,29 @@ class ContestArchiveIntegrationTest {
         assertThat(plans.list(member.getId(),false,1,20).items()).containsExactly(plan);
     }
 
+    @Test void manualSyncForcesFreshSchedulesBeforeAllRecentDetailsAndRejectsOverlap() throws Exception {
+        var time = Instant.now();
+        var c = item("10005", time.getEpochSecond()-600);
+        var schedules = mock(ContestService.class);
+        when(schedules.refreshSchedules()).thenAnswer(call -> {
+            archive.remember(List.of(c), time);
+            archive.update(c, new Snapshot(List.of(new Problem("A","test", c.url()+"/problem/A",null)), List.of()), time.getEpochSecond());
+            return List.of("LUOGU");
+        });
+        var client = mock(PublicContestClient.class);
+        when(client.fetch(eq("CODEFORCES"),eq("10005"),anySet())).thenThrow(new java.io.IOException());
+        var tasks = new java.util.ArrayDeque<Runnable>();
+        var job = new ContestArchiveJob(archive,client,tasks::add,schedules,true);
+        assertThat(job.syncNow().phase()).isEqualTo("SCHEDULES");
+        assertThatThrownBy(job::syncNow).isInstanceOf(com.whut.training.exception.BusinessException.class);
+        job.schedule();
+        assertThat(tasks).hasSize(1);
+        tasks.remove().run();
+        assertThat(job.status()).isEqualTo(new ContestArchiveJob.Status("DONE",1,1,1,List.of("LUOGU")));
+        verify(client).fetch(eq("CODEFORCES"),eq("10005"),anySet());
+        assertThat(service.detail("CODEFORCES","10005",-1).problems()).hasSize(1);
+    }
+
     @Test void catchUpThenOnceAtFiveShanghaiEvenAfterRestart() throws Exception {
         var time = Instant.parse("2026-12-20T20:52:00Z");
         var c = item("10004",time.getEpochSecond()-600);
@@ -65,11 +88,11 @@ class ContestArchiveIntegrationTest {
         var client = mock(PublicContestClient.class);
         when(client.fetch(eq("CODEFORCES"),eq("10004"),anySet()))
                 .thenReturn(new Snapshot(List.of(new Problem("A","test", c.url()+"/problem/A",null)), List.of()));
-        var job = new ContestArchiveJob(archive,client,Runnable::run);
-        job.refresh(time);
-        job.refresh(time.plusSeconds(100));
-        job.refresh(time.plusSeconds(480));
-        job.refresh(time.plusSeconds(3600));
+        var job = new ContestArchiveJob(archive,client,Runnable::run,mock(ContestService.class),true);
+        job.refresh(time,false);
+        job.refresh(time.plusSeconds(100),false);
+        job.refresh(time.plusSeconds(480),false);
+        job.refresh(time.plusSeconds(3600),false);
         verify(client,times(2)).fetch(eq("CODEFORCES"),eq("10004"),anySet());
     }
 }

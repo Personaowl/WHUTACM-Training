@@ -144,6 +144,8 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 | GET /api/leaderboard | 已登录 | page 默认 1、limit 默认 10（最大 100）；data：items、total、page、limit |
 | GET /api/contests/upcoming | 已登录 | CF / AtCoder / 牛客 / 洛谷的比赛聚合列表 |
 | GET /api/contests/ended | 已登录 | 结束时间在最近 14 天的比赛，按结束时间倒序 |
+| POST /api/admin/contests/sync | 管理员 | 后台刷新四站赛程，重拉近 14 天 CF、AtCoder、牛客的赛后数据；与自动任务互斥，重复启动返回 409 |
+| GET /api/admin/contests/sync | 管理员 | 当前服务实例最近一次手动任务：phase（IDLE/SCHEDULES/DETAILS/DONE/FAILED）、processed、total、incomplete 和 failedPlatforms |
 | GET /api/contests/ended/{platform}/{id} | 已登录 | problems 题目与链接；plans 按题号标记当前用户计划（缺失表示未加入，false 待做、true 已完成）；rows 本站成员原榜成绩，standingsReady 区分未同步与无人匹配，myHandle 为本人账号。加入计划复用 POST /api/upsolve-plans |
 
 首页字段：`totalUsers, topUsers, todayProblem, dailySubmissionSummary, problemPoolInitializing, currentUserId, currentUserPoints`。历史命名 totalUsers 表示**过去 7 天有每日题记录的活跃用户数**，不是全部注册数。dailySubmissionSummary 包含 todaySubmissions、todayCheckedInUsers。currentUserPoints 为当前认证用户的数据库积分，不混入共享概览缓存。

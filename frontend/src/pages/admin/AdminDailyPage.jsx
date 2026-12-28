@@ -7,6 +7,7 @@ import ProblemCard from "../../components/ui/ProblemCard";
 import { CardSkeleton } from "../../components/ui/Skeleton";
 import PageHeading from "../../components/ui/PageHeading";
 import ProblemListReview from "../../components/admin/ProblemListReview";
+import ContestSyncPanel from "../../components/admin/ContestSyncPanel";
 
 export default function AdminDailyPage() {
   const [params] = useSearchParams();
@@ -46,6 +47,7 @@ export default function AdminDailyPage() {
           </Link>
         </nav>
       </header>
+      <ContestSyncPanel />
       {reviewing ? <ProblemListReview queue={queue} error={queueError} refresh={refresh} /> : <DailyPanel />}
     </div>
   );
