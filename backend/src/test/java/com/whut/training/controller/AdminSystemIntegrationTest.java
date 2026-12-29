@@ -51,6 +51,32 @@ class AdminSystemIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.memory.total").isNumber());
     }
 
+    @Test void monitorSeparatesOperationalPollingFromBusinessRequestsAndHidesRawData() throws Exception {
+        String auth = token(UserRole.SUPER_ADMIN);
+        var actor = users.save(new User(null, "metrics-fixture", null, "hash", UserRole.ADMIN));
+        long now = System.currentTimeMillis();
+        var op = auditLog.begin(actor, "成员", "fixture-action", "fixture-target");
+        auditLog.finish(op, 400, "fixture-private");
+        jdbc.update("""
+                INSERT INTO managed_task_run (task_key, source_type, state, started_ms, detail)
+                VALUES('pool','AUTO','FAILED',?,'fixture-error'),('archive','AUTO','PARTIAL',?,'fixture-error'),
+                      ('archive','AUTO','FAILED',?,'expired')
+                """, now, now, now - 90_000_000);
+        for (String path : new String[]{"/api/admin/system/tasks", "/api/admin/system/audit", "/api/admin/contests/sync"}) {
+            meters.timer("http.server.requests", "uri", path, "method", "GET", "status", "503").record(20, TimeUnit.MILLISECONDS);
+        }
+        mvc.perform(get("/api/admin/system").header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.api.errors").value(org.hamcrest.Matchers.lessThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.operations.workers.length()").value(6))
+                .andExpect(jsonPath("$.data.operations.tasks.failed").value(1))
+                .andExpect(jsonPath("$.data.operations.tasks.partial").value(1))
+                .andExpect(jsonPath("$.data.operations.audit.failed").value(1))
+                .andExpect(jsonPath("$.data.operations.briefingEnabled").value(false))
+                .andExpect(content().string(not(containsString("fixture-"))));
+    }
+
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
     @Test void requiresSuperAdminAndOnlyReturnsAggregateData() throws Exception {
         String path = "/api/admin/system";
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
@@ -123,6 +149,17 @@ class AdminSystemIntegrationTest {
                 .andExpect(jsonPath("$.data.entries[2].target").value("用户 #" + member.getId()))
                 .andExpect(content().string(not(containsString("Private"))))
                 .andExpect(content().string(not(containsString("monitor-token"))));
+    }
+
+    @Test void weeklyDownloadIsAuditedWithoutWorkbookContents() throws Exception {
+        String admin = token(UserRole.ADMIN);
+        mvc.perform(get("/api/admin/training-dashboard/weekly-export").param("week", "2026-12-30")
+                        .header("Authorization", admin))
+                .andExpect(status().isOk());
+        var rows = auditLog.read("训练", null, null, null).entries();
+        org.assertj.core.api.Assertions.assertThat(rows.get(0).action()).isEqualTo("导出周训练");
+        org.assertj.core.api.Assertions.assertThat(rows.get(0).target()).isEqualTo("2026-12-28");
+        org.assertj.core.api.Assertions.assertThat(rows.get(0).summary()).isEqualTo("请求成功");
     }
 
     @Test void auditPaginatesByIdAndFiltersByActorAndDay() {

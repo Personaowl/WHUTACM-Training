@@ -62,3 +62,14 @@
 .audit-records li > div { display: grid; gap: 5px; }
 .audit-records a { color: var(--accent-strong); font-weight: 650; }
 .audit-records a:hover { text-decoration: underline; }
+.admin-operations .ops-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--control-line);
+  font-weight: 650;
+  color: var(--accent-strong);
+}
+.admin-operations .ops-action:hover { background: var(--surface-hover); }

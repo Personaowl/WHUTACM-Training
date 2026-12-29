@@ -65,6 +65,8 @@ public class AdminAuditInterceptor implements HandlerInterceptor, WebMvcConfigur
             case "PATCH /api/admin/atcoder-abc/{contestId}/members/{userId}/exemption" ->
                     new Action("训练", "修改 ABC 豁免", user + " · " + safe(vars, "contestId", "abc[0-9]{1,8}"));
             case "POST /api/admin/atcoder-abc/refresh" -> new Action("训练", "刷新 ABC", "ABC");
+            case "GET /api/admin/training-dashboard/weekly-export" ->
+                    new Action("训练", "导出周训练", date(request, "week"));
             case "POST /api/admin/training-dashboard/export" -> new Action("训练", "导出训练统计", "训练看板");
             case "POST /api/team-training-contests" -> new Action("训练赛", "创建训练赛", "新比赛");
             case "PUT /api/team-training-contests/{id}" -> new Action("训练赛", "编辑训练赛", contest);

@@ -145,7 +145,7 @@ Nowcoder 新挑战使用 24 字符的 `W-` + 无填充 Base64URL 编码，底层
 | GET /api/contests/upcoming | 已登录 | CF / AtCoder / 牛客 / 洛谷的比赛聚合列表 |
 | GET /api/contests/ended | 已登录 | 结束时间在最近 14 天的比赛，按结束时间倒序 |
 | POST /api/admin/contests/sync | 管理员 | 后台刷新四站赛程，重拉近 14 天 CF、AtCoder、牛客的赛后数据；与自动任务互斥，重复启动返回 409 |
-| GET /api/admin/contests/sync | 管理员 | 当前服务实例最近一次手动任务：phase（IDLE/SCHEDULES/DETAILS/DONE/FAILED）、processed、total、incomplete 和 failedPlatforms |
+| GET /api/admin/contests/sync | 管理员 | 自动归档中返回 AUTO，其他时间返回当前实例最近一次手动任务：phase（IDLE/SCHEDULES/DETAILS/DONE/FAILED）、processed、total、incomplete 和 failedPlatforms |
 | GET /api/contests/ended/{platform}/{id} | 已登录 | problems 题目与链接；plans 按题号标记当前用户计划（缺失表示未加入，false 待做、true 已完成）；rows 本站成员原榜成绩，standingsReady 区分未同步与无人匹配，myHandle 为本人账号。加入计划复用 POST /api/upsolve-plans |
 
 首页字段：`totalUsers, topUsers, todayProblem, dailySubmissionSummary, problemPoolInitializing, currentUserId, currentUserPoints`。历史命名 totalUsers 表示**过去 7 天有每日题记录的活跃用户数**，不是全部注册数。dailySubmissionSummary 包含 todaySubmissions、todayCheckedInUsers。currentUserPoints 为当前认证用户的数据库积分，不混入共享概览缓存。
@@ -185,7 +185,10 @@ ICPC 榜单使用原始 rank、points（通过数）、penalty、problemPoints �
 
 | 方法与路径 | 权限 / 参数 |
 | --- | --- |
-| GET /api/admin/system | 仅 SUPER_ADMIN；实例资源、连接池、接口汇总、CF 队列、打卡与补交队列（checkIns：pending、running、succeeded、failed、reused、rejected）、本地缓存与赛程熔断状态。redis 含 state（UP、DISABLED、BYPASS）、hits、misses 和 errors。memory 含 used、total、available、cached、processRss 和 swap（used、total），均为字节，不可用的字段为 null；[内存口径](performance.md#内存读数)。未登录 401，越权 403，禁止缓存 |
+| GET /api/admin/system | 仅 SUPER_ADMIN；operations 含最近 24 小时的任务与审计汇总、线程池实时占用和周报发布开关；另含实例资源、连接池、接口汇总、CF 队列、打卡与补交队列（checkIns：pending、running、succeeded、failed、reused、rejected）、本地缓存与赛程熔断状态。redis 含 state（UP、DISABLED、BYPASS）、hits、misses 和 errors。memory 含 used、total、available、cached、processRss 和 swap（used、total），均为字节，不可用的字段为 null；[内存口径](performance.md#内存读数)。未登录 401，越权 403，禁止缓存 |
+| GET /api/admin/system/tasks | 仅 SUPER_ADMIN；每项任务的调度配置、启用与运行状态、最近 10 次记录 |
+| POST /api/admin/system/tasks/{key}/run | 仅 SUPER_ADMIN；key 为 daily、pool、archive、roster 或 abc；受理不代表完成。任务已运行或 ABC 关闭时返回 409 |
+| GET /api/admin/system/audit | 仅 SUPER_ADMIN；可按 category、actor（ID）、day（YYYY-MM-DD）筛选，before 为向前翻页的记录 ID，每页最多 25 条 |
 | GET /api/admin/system/history | 仅 SUPER_ADMIN；range 为 1h、24h（接口默认）或 7d。end、step 为 Unix 截止秒、时段秒数；values 含 cpu、memory（百分数）、load、latency（毫秒）、probes 和 passed（探测总数、成功数）等长数组，按时段升序，缺测为 null。400 非法范围，401 未登录，403 越权，503 未启用或暂不可用。不接收自定义查询或上游地址。 |
 | GET /api/admin/users | 管理员；返回用户目录、校内资料、站内身份和四平台已绑定账号 bindings；bindingNames.nowcoder 和 bindingNames.luogu 为当前绑定账号已同步的昵称，缺失时显示 UID；不返回密码、验证码或头像原图 |
 | GET /api/admin/users/avatars | 管理员；按逗号分隔的 ids 查询当前页头像，每次最多 20 个用户；仅返回存在的头像 |
@@ -217,6 +220,7 @@ redraw 的 confirm 当前不改变补记行为，不代表确认后重算历史�
 | 方法与路径 | 权限 / 请求 |
 | --- | --- |
 | GET /api/weekly-training/me | 已登录；可选 query week=YYYY-MM-DD，仅本人。所有成员均返回七天进度，未纳入该周名册时 canExplain=false、abcEnabled=false，个人查询不创建考核记录 |
+| GET /api/weekly-training/me/review | 仅本人；可选 week=YYYY-MM-DD。practice / previous 为 CF 该周及上周同期统计，contests / priorContests 为 CF 和 AtCoder 的公开榜单匹配结果，plans 为补题状态。时间戳单位秒。refreshing 表示后台正在刷新，缺失快照返回 null，不写入考核记录 |
 | POST /api/weekly-training/me/explanation | 该周名册成员；必填 query week；JSON：content（1～2000）、version（非负） |
 | GET /api/admin/weekly-training | 管理员；可选 query week |
 | POST /api/admin/weekly-training/{userId}/review | 管理员；必填 query week；JSON：action、status、note、version |

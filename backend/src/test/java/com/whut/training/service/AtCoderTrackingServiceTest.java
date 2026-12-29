@@ -55,7 +55,7 @@ class AtCoderTrackingServiceTest {
     @Test
     void pauseBlocksDiscoverySnapshotsAndManualAndScheduledSync() {
         when(repository.getSetting()).thenReturn(new AtCoderAbcDashboard.TrackingSetting(1, 24, null));
-        service.scheduledSynchronization();
+        service.synchronize(false);
         service.synchronize(true);
         var dashboard = service.refreshAndGet("abc460");
         org.assertj.core.api.Assertions.assertThat(dashboard.setting().enabled()).isFalse();

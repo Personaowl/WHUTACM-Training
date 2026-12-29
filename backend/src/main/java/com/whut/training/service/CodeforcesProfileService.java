@@ -11,8 +11,7 @@ import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.CodeforcesProfileSnapshotRepository;
 import com.whut.training.repository.CodeforcesRatingHistoryRepository;
 import com.whut.training.repository.UserRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.whut.training.repository.WeeklyActivityRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -29,10 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ForkJoinPool;
+
 
 /**
  * 汇总并缓存 Codeforces 用户公开统计。
@@ -43,7 +40,6 @@ import java.util.concurrent.ForkJoinPool;
 @Service
 public class CodeforcesProfileService {
 
-    private static final Logger log = LoggerFactory.getLogger(CodeforcesProfileService.class);
     private static final int SUBMISSION_LIMIT = 10000;
     private static final int RECENT_CONTEST_LIMIT = 8;
 
@@ -52,12 +48,11 @@ public class CodeforcesProfileService {
     private final CodeforcesProfileSnapshotRepository snapshotRepository;
     private final CodeforcesRatingHistoryRepository ratingHistoryRepository;
     private final Duration cacheDuration;
-    private final Executor backgroundExecutor;
+    private final WeeklyActivityRepository activity;
+    private final RefreshGate<Long> background;
     private final Cache<Long, CacheEntry> memoryCache;
     // Keep a single lock while any caller still owns or is waiting for it.
     private final Cache<Long, Object> refreshLocks = Caffeine.newBuilder().weakValues().build();
-    private final Set<Long> refreshingUsers = ConcurrentHashMap.newKeySet();
-    private final Map<Long, Long> backgroundRetryAfter = new ConcurrentHashMap<>();
 
     @Autowired
     public CodeforcesProfileService(
@@ -66,31 +61,22 @@ public class CodeforcesProfileService {
             CodeforcesProfileSnapshotRepository snapshotRepository,
             CodeforcesRatingHistoryRepository ratingHistoryRepository,
             @Value("${codeforces.profile-cache-minutes:30}") long cacheMinutes,
-            @Qualifier("codeforcesBackgroundExecutor") Executor backgroundExecutor
+            @Qualifier("codeforcesBackgroundExecutor") Executor backgroundExecutor,
+            WeeklyActivityRepository activity
     ) {
+        this.activity = activity;
         this.userRepository = userRepository;
         this.codeforcesApiService = codeforcesApiService;
         this.snapshotRepository = snapshotRepository;
         this.ratingHistoryRepository = ratingHistoryRepository;
         this.cacheDuration = Duration.ofMinutes(Math.max(1, cacheMinutes));
-        this.backgroundExecutor = backgroundExecutor;
+        this.background = new RefreshGate<>("cf-profile", backgroundExecutor, 60, 60);
         memoryCache = Caffeine.newBuilder().maximumSize(256).expireAfterWrite(cacheDuration).recordStats().build();
     }
 
     @Autowired
     void bindMetrics(MeterRegistry meters) {
         CaffeineCacheMetrics.monitor(meters, memoryCache, "cf-profile");
-    }
-
-    CodeforcesProfileService(
-            UserRepository userRepository,
-            CodeforcesApiService codeforcesApiService,
-            CodeforcesProfileSnapshotRepository snapshotRepository,
-            CodeforcesRatingHistoryRepository ratingHistoryRepository,
-            long cacheMinutes
-    ) {
-        this(userRepository, codeforcesApiService, snapshotRepository, ratingHistoryRepository,
-                cacheMinutes, ForkJoinPool.commonPool());
     }
 
     public CodeforcesOverview getOverview(Long userId) {
@@ -167,33 +153,23 @@ public class CodeforcesProfileService {
         }
     }
 
-    public void refreshInBackground(Long userId) {
-        if (System.nanoTime() < backgroundRetryAfter.getOrDefault(userId, Long.MIN_VALUE)) return;
-        if (!refreshingUsers.add(userId)) {
-            return;
-        }
-        try {
-            CompletableFuture.runAsync(() -> {
-                try {
-                    refresh(userId);
-                    backgroundRetryAfter.remove(userId);
-                } catch (RuntimeException ex) {
-                    backgroundRetryAfter.put(userId, System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60));
-                    log.warn("Background Codeforces profile refresh failed for userId={}: {}", userId, ex.getMessage());
-                } finally {
-                    refreshingUsers.remove(userId);
-                }
-            }, backgroundExecutor);
-        } catch (RuntimeException rejected) {
-            backgroundRetryAfter.put(userId, System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(60));
-            refreshingUsers.remove(userId);
-            log.warn("Background Codeforces profile refresh queue is full for userId={}", userId);
-        }
+    public boolean refreshInBackground(Long userId) {
+        background.submit(userId, () -> refresh(userId));
+        return background.running(userId);
     }
 
     private CodeforcesOverview refreshNow(User user, String handle) {
         Optional<List<CodeforcesApiService.CodeforcesSubmission>> submissionsResult =
                 codeforcesApiService.getUserSubmissions(handle, SUBMISSION_LIMIT);
+        submissionsResult.ifPresent(rows -> {
+            // The optional personal review must neither depend on user.rating nor block a profile refresh.
+            try {
+                activity.save(user.getId(), handle, Instant.now(), rows, rows.size() >= SUBMISSION_LIMIT);
+            } catch (RuntimeException failure) {
+                org.slf4j.LoggerFactory.getLogger(CodeforcesProfileService.class)
+                        .warn("Weekly activity snapshot failed: {}", failure.getClass().getSimpleName());
+            }
+        });
         Optional<List<CodeforcesApiService.CodeforcesRatingChange>> ratingResult =
                 codeforcesApiService.getUserRatingHistory(handle);
         Optional<CodeforcesApiService.CodeforcesUserProfile> profileResult =

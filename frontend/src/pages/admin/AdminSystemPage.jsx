@@ -1,5 +1,5 @@
-import { Activity, Cpu, HardDrive, MemoryStick, Microchip, Pause, Play, RefreshCw } from "lucide-react";
-import PageHeading from "../../components/ui/PageHeading";
+import { Link } from "react-router-dom";
+import { Cpu, HardDrive, MemoryStick, Microchip, Pause, Play, RefreshCw } from "lucide-react";
 import useSystemSnapshot from "./useSystemSnapshot";
 import SystemHistory from "./SystemHistory";
 import { useState } from "react";
@@ -139,9 +139,53 @@ function Runtime({ host }) {
   );
 }
 
+const workerNames = {
+  codeforcesBackgroundExecutor: "CF 资料刷新", contestFetchExecutor: "赛程与归档",
+  dailyCheckInExecutor: "每日打卡", opsExecutor: "运维任务",
+  platformDetailExecutor: "平台详情", platformStatisticsExecutor: "平台统计",
+};
+
+function OperationsSummary({ operations }) {
+  if (!operations) return null;
+  const { tasks, audit, workers } = operations;
+  return (
+    <section className="ops-summary">
+      <header>
+        <h2>后台运行概览 <small>近 24 小时</small></h2>
+        <small>按任务开始、操作发起时间统计</small>
+      </header>
+      <div className="ops-digest">
+        <Link to="/admin/tasks" data-warn={tasks.failed + tasks.partial > 0}>
+          <strong>任务 {number(tasks.total)} 次 · {number(tasks.succeeded)} 成功</strong>
+          <span>失败或中断 {tasks.failed} · 部分完成 {tasks.partial} · 跳过 {tasks.skipped} · 执行中 {tasks.running}</span>
+          <b>查看任务中心 →</b>
+        </Link>
+        <Link to="/admin/audit" data-warn={audit.failed + audit.unconfirmed > 0}>
+          <strong>管理操作 {number(audit.total)} 次</strong>
+          <span>请求失败 {audit.failed} · 结果未确认 {audit.unconfirmed}</span>
+          <b>查看操作审计 →</b>
+        </Link>
+      </div>
+      <details>
+        <summary>实时线程池 · {workers.reduce((sum, row) => sum + row.queued, 0)} 项排队</summary>
+        <div className="ops-fleet">
+          {workers.map(row => <div key={row.name}>
+            <strong>{workerNames[row.name] || row.name}</strong>
+            <span className="ops-state" data-warn={row.queued >= row.queueCapacity}>
+              {row.queued >= row.queueCapacity ? "队列已满" : row.queued ? "排队中" : row.active ? "运行中" : "空闲"}
+            </span>
+            <small>忙碌线程 {row.active} / {row.capacity} · 排队 {row.queued} / {row.queueCapacity}</small>
+          </div>)}
+        </div>
+      </details>
+    </section>
+  );
+}
+
 function Snapshot({ data, paused, refreshKey }) {
   const { api, cf, checkIns, pool, host, uptimeSeconds: seconds } = data;
-  const queue = host?.queue;
+  const queue = host?.stale ? null : host?.queue;
+  const mysql = host?.stale ? null : host?.mysql;
   const physical = host?.availableBytes != null && host.totalBytes > 0 && !host.stale
     ? { total: host.totalBytes, used: host.totalBytes - host.availableBytes } : null;
   return (
@@ -153,6 +197,7 @@ function Snapshot({ data, paused, refreshKey }) {
         <Resource title="应用所在磁盘" icon={HardDrive} space={data.disk} />
       </div>
       {data.memory && <MemoryDetails memory={data.memory} />}
+      <OperationsSummary operations={data.operations} />
       <Runtime host={host} />
       <div className="ops-groups">
         <Stats title="JVM · 垃圾回收" rows={[
@@ -160,16 +205,17 @@ function Snapshot({ data, paused, refreshKey }) {
           ["JVM 可见内存", bytes(data.memory?.used) + " / " + bytes(data.memory?.total)],
         ]} />
         <Stats title="MySQL · 性能" rows={[
-          ["累计语句数", number(host?.mysql?.statements)], ["平均执行", millis(host?.mysql?.meanMs)],
+          ["累计语句数", number(mysql?.statements)], ["平均执行", millis(mysql?.meanMs)],
           ["平均取连接", millis(data.acquireMs)],
         ]} />
         {data.redis && <RedisStats redis={data.redis} />}
         <Stats title="RabbitMQ · 周报" rows={[
-          ["待消费", number(queue?.ready)], ["待确认", number(queue?.unacked)],
+          ["周报发布", data.operations?.briefingEnabled ? "已启用" : "未启用"],
+          ["待消费", number(queue?.ready)], ["消费者未确认", number(queue?.unacked)],
           ["消费者", queue?.consumers === 0 ? "0 · 暂未接入" : number(queue?.consumers)],
         ]} />
       </div>
-      <p className="ops-note">容器 CPU 以单核为 100%。MySQL 为性能摘要中的业务库语句均值，连接耗时由应用单独统计。队列未采集时显示「—」。</p>
+      <p className="ops-note">容器 CPU 以单核为 100%。MySQL 为性能摘要中的业务库语句均值，连接耗时由应用单独统计。宿主机采集缺失或过期时，队列及 MySQL 性能数据显示「—」。</p>
       <SystemHistory paused={paused} refreshKey={refreshKey} />
       <div className="ops-groups">
         <Stats title="应用与数据库" rows={[
@@ -216,10 +262,9 @@ export default function AdminSystemPage() {
     <div className="ops-monitor">
       <header>
         <div>
-          <PageHeading title="系统监控" icon={Activity} />
           <p className="ops-note">
             {paused ? "已暂停自动刷新" : "实时指标每 15 秒刷新"}
-            {snapshot && " · 采样于 " + new Date(snapshot.sampledAt).toLocaleString("zh-CN", { hour12: false })}
+            {snapshot && " · 采样于 " + localTime(snapshot.sampledAt) + " 北京时间"}
           </p>
         </div>
         <div className="ops-controls">

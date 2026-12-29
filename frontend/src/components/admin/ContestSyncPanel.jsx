@@ -7,6 +7,7 @@ const platforms = { CODEFORCES: "Codeforces", ATCODER: "AtCoder", NOWCODER: "牛
 function describe(status) {
   if (!status) return "正在读取同步状态…";
   switch (status.phase) {
+    case "AUTO": return "正在自动归档近期比赛，完成后可手动同步。";
     case "SCHEDULES": return "正在刷新四个平台的赛程，可离开此页。";
     case "DETAILS": return `正在同步题目和榜单 · ${status.processed} / ${status.total} 场，可离开此页。`;
     case "FAILED": return "同步中断，请稍后重试。未更新的比赛保留原有数据。";
@@ -26,12 +27,15 @@ export default function ContestSyncPanel() {
   const [status, setStatus] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const running = status?.phase === "SCHEDULES" || status?.phase === "DETAILS";
+  const running = ["AUTO", "SCHEDULES", "DETAILS"].includes(status?.phase);
 
   useEffect(() => {
-    if (submitting || error || (status && !running)) return;
+    if (submitting || error) return;
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
+    let timer;
+    async function read() {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", resume);
       try {
         const resp = await contestSyncStatus(controller.signal);
         if (resp.code !== 200) throw new Error(resp.message);
@@ -39,8 +43,20 @@ export default function ContestSyncPanel() {
       } catch {
         if (!controller.signal.aborted) setError("暂时无法读取同步状态。");
       }
-    }, running ? 2500 : 0);
-    return () => { clearTimeout(timer); controller.abort(); };
+    }
+    function resume() {
+      if (!document.hidden) {
+        clearTimeout(timer);
+        read();
+      }
+    }
+    if (!status || running) timer = setTimeout(read, running ? 2500 : 0);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, [status, running, submitting, error]);
 
   async function start() {

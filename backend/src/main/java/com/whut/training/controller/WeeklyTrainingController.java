@@ -4,6 +4,7 @@ import com.whut.training.common.ApiResponse;
 import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.WeeklyTrainingReport;
 import com.whut.training.service.WeeklyTrainingService;
+import com.whut.training.service.WeeklyReviewService;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -14,7 +15,18 @@ import org.springframework.web.bind.annotation.*;
 public class WeeklyTrainingController {
     private final WeeklyTrainingService service;
 
-    public WeeklyTrainingController(WeeklyTrainingService service) { this.service = service; }
+    private final WeeklyReviewService reviews;
+
+    public WeeklyTrainingController(WeeklyTrainingService service, WeeklyReviewService reviews) {
+        this.service = service;
+        this.reviews = reviews;
+    }
+
+    @GetMapping("/weekly-training/me/review")
+    public ApiResponse<WeeklyReviewService.Review> review(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate week) {
+        return ApiResponse.ok(reviews.read(UserContext.getCurrentUser(), service.checkedWeek(week)));
+    }
 
     @GetMapping("/weekly-training/me")
     public ApiResponse<WeeklyTrainingReport> personal(

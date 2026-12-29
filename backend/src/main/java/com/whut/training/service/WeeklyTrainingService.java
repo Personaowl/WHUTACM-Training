@@ -223,7 +223,7 @@ public class WeeklyTrainingService {
         return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }
 
-    private LocalDate checkedWeek(LocalDate date) {
+    public LocalDate checkedWeek(LocalDate date) {
         LocalDate week = weekStart(date == null ? time.today() : date);
         if (week.getYear() < 2000 || week.isAfter(weekStart(time.today()))) {
             throw new BusinessException(400, "只能查询本周及过去的训练记录");

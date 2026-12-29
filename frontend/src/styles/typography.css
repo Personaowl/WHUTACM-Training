@@ -57,16 +57,6 @@ body {
 .user-menu-copy strong { font-size: var(--ui-label); }
 .user-menu-copy small { font-size: var(--ui-small); }
 .dropdown-item { min-height: 44px; height: auto; padding-block: 8px; font-size: var(--ui-body); border-radius: 10px; }
-.dashboard-hero { border-radius: 23px; }
-.dashboard-hero > div > p:last-child { font-size: 15px; }
-.dashboard-hero-action { min-height: 48px; border-radius: 14px; font-size: 14px; }
-.dashboard-user-chip { border-radius: 16px; }
-.dashboard-user-chip strong { font-size: 17px; }
-.dashboard-user-chip small { font-size: 13px; }
-.stat-card { border-radius: 17px; }
-.stat-card > p,
-.stat-card-top span { font-size: var(--ui-small); }
-.heatmap-summary-copy span { font-size: var(--ui-small); font-weight: 700; }
 .heatmap-months { font-size: var(--ui-small); }
 .heatmap-days span,
 .heatmap-legend span { font-size: var(--ui-small); }

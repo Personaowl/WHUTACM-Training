@@ -5,6 +5,7 @@ import com.whut.training.domain.enums.UserRole;
 import com.whut.training.repository.CodeforcesProfileSnapshotRepository;
 import com.whut.training.repository.CodeforcesRatingHistoryRepository;
 import com.whut.training.repository.UserRepository;
+import com.whut.training.repository.WeeklyActivityRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CodeforcesProfileServiceTest {
+    private final WeeklyActivityRepository activity = mock(WeeklyActivityRepository.class);
 
     @Test void freshSnapshotsMissingOnlyPublicProfileFactsScheduleOneBackgroundBackfill() {
         var users=mock(UserRepository.class);var api=mock(CodeforcesApiService.class);var repo=mock(CodeforcesProfileSnapshotRepository.class);
@@ -32,7 +34,7 @@ class CodeforcesProfileServiceTest {
                 List.of(),List.of(),List.of(),List.of(),List.of());
         when(repo.find(7L,"sample")).thenReturn(Optional.of(new CodeforcesProfileSnapshotRepository.Snapshot(legacy,legacy.syncedAt())));
         var jobs=new java.util.ArrayList<Runnable>();
-        var service=new CodeforcesProfileService(users,api,repo,mock(CodeforcesRatingHistoryRepository.class),30,jobs::add);
+        var service=new CodeforcesProfileService(users,api,repo,mock(CodeforcesRatingHistoryRepository.class), 30, jobs::add, activity);
         for(int i=0;i<40;i++){assertThat(service.getOverview(7L).solvedCount()).isEqualTo(4);assertThat(service.getOverview(7L).stale()).isTrue();}
         assertThat(jobs).hasSize(1);org.mockito.Mockito.verifyNoInteractions(api);
     }
@@ -46,7 +48,7 @@ class CodeforcesProfileServiceTest {
         User user = new User(8L, "member", null, "password", UserRole.USER);
         user.setCodeforcesHandle("audit-handle");
         when(users.findById(8L)).thenReturn(Optional.of(user));
-        CodeforcesProfileService service = new CodeforcesProfileService(users, api, snapshots, history, 30, Runnable::run);
+        CodeforcesProfileService service = new CodeforcesProfileService(users, api, snapshots, history, 30, Runnable::run, activity);
 
         service.getOverview(8L);
         service.getOverview(8L);
@@ -77,7 +79,7 @@ class CodeforcesProfileServiceTest {
         });
 
         CodeforcesProfileService service =
-                new CodeforcesProfileService(userRepository, apiService, snapshotRepository, ratingHistoryRepository, 30);
+                new CodeforcesProfileService(userRepository, apiService, snapshotRepository, ratingHistoryRepository, 30, java.util.concurrent.ForkJoinPool.commonPool(), activity);
 
         try {
             var overview = assertTimeout(Duration.ofMillis(500), () -> service.getOverview(8L));
@@ -117,7 +119,7 @@ class CodeforcesProfileServiceTest {
         ));
 
         CodeforcesProfileService service =
-                new CodeforcesProfileService(userRepository, apiService, snapshotRepository, ratingHistoryRepository, 30);
+                new CodeforcesProfileService(userRepository, apiService, snapshotRepository, ratingHistoryRepository, 30, java.util.concurrent.ForkJoinPool.commonPool(), activity);
         var overview = service.refresh(7L);
 
         assertThat(overview.solvedCount()).isEqualTo(2);
@@ -156,8 +158,7 @@ class CodeforcesProfileServiceTest {
         when(apiService.getUserRatingHistory("legacy_handle")).thenReturn(Optional.of(changes));
 
         CodeforcesProfileService service = new CodeforcesProfileService(
-                userRepository, apiService, snapshotRepository, ratingHistoryRepository, 30
-        );
+                userRepository, apiService, snapshotRepository, ratingHistoryRepository, 30, java.util.concurrent.ForkJoinPool.commonPool(), activity);
         service.ensureRatingHistory(9L);
 
         verify(ratingHistoryRepository).replaceForUser(9L, changes);
@@ -178,7 +179,7 @@ class CodeforcesProfileServiceTest {
                 ratedSubmission(3L, "B", 1900, "WRONG_ANSWER"), ratedSubmission(4L, "C", 1900, "OK"),
                 ratedSubmission(5L, "D", null, "OK"), ratedSubmission(6L, "E", 4000, "OK")
         )));
-        var service = new CodeforcesProfileService(users, api, snapshots, mock(CodeforcesRatingHistoryRepository.class), 30);
+        var service = new CodeforcesProfileService(users, api, snapshots, mock(CodeforcesRatingHistoryRepository.class), 30, java.util.concurrent.ForkJoinPool.commonPool(), activity);
         var overview = service.refresh(7L);
         assertThat(overview.ratingStats()).extracting(stat -> stat.rating() + ":" + stat.count())
                 .containsExactly("800:1", "1900:1", "4000:1", "null:1");
@@ -216,7 +217,7 @@ class CodeforcesProfileServiceTest {
         when(api.getUserSubmissions("sample", 10000)).thenReturn(Optional.of(List.of()));
         when(api.getUserRatingHistory("sample")).thenReturn(Optional.of(List.of()));
         var jobs = new java.util.ArrayList<Runnable>();
-        var service = new CodeforcesProfileService(users, api, snapshots, mock(CodeforcesRatingHistoryRepository.class), 30, jobs::add);
+        var service = new CodeforcesProfileService(users, api, snapshots, mock(CodeforcesRatingHistoryRepository.class), 30, jobs::add, activity);
         for (int index = 0; index < 30; index++) assertThat(service.getOverview(7L).solvedCount()).isEqualTo(4);
         assertThat(jobs).hasSize(1);
         verify(api, org.mockito.Mockito.never()).getUserSubmissions(any(), org.mockito.ArgumentMatchers.anyInt());
@@ -239,7 +240,7 @@ class CodeforcesProfileServiceTest {
                 new CodeforcesApiService.CodeforcesSubmission(2L,100,"A","A",800,List.of(),"OK",second+1),
                 new CodeforcesApiService.CodeforcesSubmission(3L,100,"B","B",900,List.of(),"WRONG_ANSWER",second+2))));
         when(api.getUserRatingHistory("sample")).thenReturn(Optional.of(List.of()));
-        var service=new CodeforcesProfileService(users,api,mock(CodeforcesProfileSnapshotRepository.class),mock(CodeforcesRatingHistoryRepository.class),30);
+        var service=new CodeforcesProfileService(users,api,mock(CodeforcesProfileSnapshotRepository.class),mock(CodeforcesRatingHistoryRepository.class), 30, java.util.concurrent.ForkJoinPool.commonPool(), activity);
         var result=service.refresh(7L);
         assertThat(result.solvedCount()).isEqualTo(1);
         assertThat(result.activity()).containsExactly(new com.whut.training.domain.dto.PlatformDetails.ActivityDay(today.toString(),2));
@@ -254,7 +255,7 @@ class CodeforcesProfileServiceTest {
         when(api.getUserSubmissions("sample",10000)).thenReturn(Optional.of(List.of()));
         var changes=java.util.stream.LongStream.rangeClosed(1,20).mapToObj(i->rating(i,"Round "+i,1000+(int)i,1001+(int)i,i*100)).toList();
         when(api.getUserRatingHistory("sample")).thenReturn(Optional.of(changes));
-        var service=new CodeforcesProfileService(users,api,mock(CodeforcesProfileSnapshotRepository.class),mock(CodeforcesRatingHistoryRepository.class),30);
+        var service=new CodeforcesProfileService(users,api,mock(CodeforcesProfileSnapshotRepository.class),mock(CodeforcesRatingHistoryRepository.class), 30, java.util.concurrent.ForkJoinPool.commonPool(), activity);
         var result=service.refresh(7L);
         assertThat(result.recentContests()).hasSize(8);assertThat(result.ratingHistory()).hasSize(20);
         verify(api,org.mockito.Mockito.times(1)).getUserRatingHistory("sample");

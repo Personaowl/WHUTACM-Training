@@ -7,6 +7,9 @@ import com.whut.training.domain.enums.UserRole;
 import com.whut.training.repository.DailyProblemRepository;
 import com.whut.training.repository.ProblemCatalogRepository;
 import com.whut.training.service.ProblemPoolService;
+import com.whut.training.service.TaskRunLog;
+import org.springframework.jdbc.core.JdbcTemplate;
+import java.util.concurrent.ForkJoinPool;
 import com.whut.training.repository.UserRepository;
 import com.whut.training.service.CodeforcesApiService;
 import com.whut.training.service.DailyCheckInRecorder;
@@ -54,7 +57,8 @@ class DailyProblemServiceImplTest {
         });
 
         var generator = new DailyProblemGenerator(repository, catalogRepository,
-                new ProblemPoolService(catalogRepository, codeforcesApiService, true), timeProvider,
+                new ProblemPoolService(catalogRepository, codeforcesApiService, true,
+                        new TaskRunLog(mock(JdbcTemplate.class)), ForkJoinPool.commonPool()), timeProvider,
                 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
         var service = new DailyProblemServiceImpl(repository, generator, timeProvider);
 
@@ -97,7 +101,8 @@ class DailyProblemServiceImplTest {
         when(repository.maxUserDailySlotScore(7L, today)).thenReturn(1800);
 
         var generator = new DailyProblemGenerator(repository, catalogRepository,
-                new ProblemPoolService(catalogRepository, codeforcesApiService, true), timeProvider,
+                new ProblemPoolService(catalogRepository, codeforcesApiService, true,
+                        new TaskRunLog(mock(JdbcTemplate.class)), ForkJoinPool.commonPool()), timeProvider,
                 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
         var verifier = new DailySubmissionVerifier(generator, repository, codeforcesApiService, timeProvider,
                 new DailyCheckInRecorder(repository, userRepository));
@@ -152,7 +157,8 @@ class DailyProblemServiceImplTest {
                 .thenReturn(2500);
 
         var generator = new DailyProblemGenerator(repository, catalogRepository,
-                new ProblemPoolService(catalogRepository, codeforcesApiService, true), timeProvider,
+                new ProblemPoolService(catalogRepository, codeforcesApiService, true,
+                        new TaskRunLog(mock(JdbcTemplate.class)), ForkJoinPool.commonPool()), timeProvider,
                 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
         var verifier = new DailySubmissionVerifier(generator, repository, codeforcesApiService, timeProvider,
                 new DailyCheckInRecorder(repository, userRepository));

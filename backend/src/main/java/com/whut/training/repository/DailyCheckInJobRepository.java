@@ -17,7 +17,6 @@ import java.util.function.Supplier;
 
 @Repository
 public class DailyCheckInJobRepository {
-    private static final String TABLE = "daily_check_in_job";
     private final JdbcTemplate jdbc;
     private final UserRepository users;
 
@@ -85,9 +84,17 @@ public class DailyCheckInJobRepository {
                 Integer.class, userId);
     }
 
-    public int count(String status) {
-        return status == null ? jdbc.queryForObject("SELECT COUNT(*) FROM " + TABLE, Integer.class)
-                : jdbc.queryForObject("SELECT COUNT(*) FROM daily_check_in_job WHERE status=?", Integer.class, status);
+    public int count() {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM daily_check_in_job", Integer.class);
+    }
+
+    public record QueueSize(int pending, int running) {}
+
+    public QueueSize queueSize() {
+        return jdbc.queryForObject("""
+                SELECT COUNT(CASE WHEN status='PENDING' THEN 1 END), COUNT(CASE WHEN status='RUNNING' THEN 1 END)
+                FROM daily_check_in_job WHERE finished_ms IS NULL
+                """, (rs, n) -> new QueueSize(rs.getInt(1), rs.getInt(2)));
     }
 
     public List<Job> ready(long now) {

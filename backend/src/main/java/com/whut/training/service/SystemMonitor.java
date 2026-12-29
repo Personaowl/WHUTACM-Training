@@ -19,9 +19,11 @@ public class SystemMonitor {
 
     private final RedisRankingCache redis;
     private final DailyCheckInJobService checkIns;
+    private final OperationsMetrics operations;
 
     public SystemMonitor(MeterRegistry meters, ScheduleGuard schedules, RedisRankingCache redis,
-                         DailyCheckInJobService checkIns) {
+                         DailyCheckInJobService checkIns, OperationsMetrics operations) {
+        this.operations = operations;
         this.checkIns = checkIns;
         this.redis = redis;
         this.meters = meters;
@@ -39,7 +41,7 @@ public class SystemMonitor {
                            Memory memory, Space heap, Space disk, int threads, Pool pool, Api api,
                            Queue cf, List<Cache> caches, List<ScheduleGuard.Source> schedules,
                            RedisRankingCache.Stats redis, DailyCheckInJobService.Stats checkIns, Gc gc, HostStatus host,
-                           Double acquireMs) {}
+                           Double acquireMs, OperationsMetrics.Summary operations) {}
 
     public Snapshot snapshot() {
         var os = ManagementFactory.getOperatingSystemMXBean();
@@ -64,7 +66,7 @@ public class SystemMonitor {
                         timeouts == null ? null : timeouts.count()),
                 List.of(cache("home"), cache("cf-profile"), cache("ranking-pages"), cache("ranking-total"),
                         cache("practice-tags")), schedules.snapshot(), redis.stats(), checkIns.stats(),
-                gc(), HostStatus.read(), mean("hikaricp.connections.acquire"));
+                gc(), HostStatus.read(), mean("hikaricp.connections.acquire"), operations.snapshot());
     }
 
     private Gc gc() {
@@ -106,7 +108,8 @@ public class SystemMonitor {
         for (Timer timer : meters.find("http.server.requests").timers()) {
             String uri = timer.getId().getTag("uri");
             if (uri == null || !uri.startsWith("/api/") || uri.equals("/api/health")
-                    || uri.equals("/api/admin/system") || uri.equals("/api/admin/system/history")) continue;
+                    || (uri.startsWith("/api/admin/system") || uri.equals("/api/admin/contests/sync"))
+                    && !"POST".equals(timer.getId().getTag("method"))) continue;
             long calls = timer.count();
             count += calls;
             ms += timer.totalTime(TimeUnit.MILLISECONDS);

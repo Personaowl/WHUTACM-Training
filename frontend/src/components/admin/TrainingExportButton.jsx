@@ -1,3 +1,4 @@
+import { downloadBlob } from "../../utils/downloadBlob";
 import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Download, FileSpreadsheet, RefreshCw, X } from "lucide-react";
@@ -56,14 +57,7 @@ export default function TrainingExportButton({ defaultType = "daily", week, acti
         range: exportRange,
         ...exportTypes,
       }, week, { activeOnly });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(blob, filename);
       setExportOpen(false);
     } catch (requestError) {
       let message = "导出失败，请稍后重试";

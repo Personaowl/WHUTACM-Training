@@ -18,5 +18,6 @@ app:
   atcoder-tracking:
     initial-delay-ms: 3600000
   weekly-training:
+    review-sync-enabled: false
     roster-initial-delay-ms: 3600000
 

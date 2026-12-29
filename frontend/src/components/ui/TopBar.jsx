@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import UserAvatar from "./UserAvatar";
 import MemberName from "./MemberName";
+import { adminTitle } from "../admin/adminSections";
 import ThemePicker from "./ThemePicker";
 
 const PAGE_NAMES = {
@@ -12,7 +13,6 @@ const PAGE_NAMES = {
   "/weekly-training": "我的周训练",
   "/contests": "近期比赛",
   "/team-training": "校内训练赛",
-  "/admin/team-training": "训练赛管理",
   "/leaderboard": "排行榜",
   "/practice": "自主练习",
   "/upsolve": "补题计划",
@@ -20,15 +20,6 @@ const PAGE_NAMES = {
   "/shared-problem-lists": "共享题单",
   "/profile": "个人中心",
   "/account-binding": "账号绑定",
-  "/admin/training": "训练看板",
-  "/admin/training/daily": "训练看板 / 每日一题",
-  "/admin/training/weekly": "训练看板 / 每周一赛",
-  "/admin/training/records": "训练看板 / 周训练记录",
-  "/admin/daily": "题目与题单管理",
-  "/admin/users": "用户管理",
-  "/admin/system": "系统监控",
-  "/admin/audit": "操作审计",
-  "/admin/tasks": "任务中心",
 };
 
 export default function TopBar({ onMenuToggle, menuOpen }) {
@@ -38,7 +29,7 @@ export default function TopBar({ onMenuToggle, menuOpen }) {
   const location = useLocation();
   const pageName = location.pathname.startsWith("/members/")
     ? "成员主页"
-    : PAGE_NAMES[location.pathname] || "WHUT-ACM";
+    : adminTitle(location) || PAGE_NAMES[location.pathname] || "WHUT-ACM";
 
   return (
     <header className="app-topbar">

@@ -51,7 +51,8 @@ public class DailyCheckInJobService {
     public record Stats(int pending, int running, long succeeded, long failed, long reused, long rejected) {}
 
     public Stats stats() {
-        return new Stats(jobs.count("PENDING"), jobs.count("RUNNING"), succeeded.sum(), failed.sum(),
+        var queue = jobs.queueSize();
+        return new Stats(queue.pending(), queue.running(), succeeded.sum(), failed.sum(),
                 reused.sum(), rejected.sum());
     }
 
@@ -76,9 +77,9 @@ public class DailyCheckInJobService {
             rejected.increment();
             throw new BusinessException(429, "已有 3 个打卡或补交任务在处理中，请等其中一个完成后再提交");
         }
-        if (jobs.count(null) >= MAX_RETAINED_JOBS) {
+        if (jobs.count() >= MAX_RETAINED_JOBS) {
             cleanupExpiredJobs();
-            if (jobs.count(null) >= MAX_RETAINED_JOBS) {
+            if (jobs.count() >= MAX_RETAINED_JOBS) {
                 rejected.increment();
                 throw new BusinessException(503, "校验请求较多，请稍后重试");
             }

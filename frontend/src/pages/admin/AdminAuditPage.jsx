@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw, ScrollText, Search } from "lucide-react";
-import PageHeading from "../../components/ui/PageHeading";
+import { RefreshCw, Search } from "lucide-react";
 import { getAudit } from "../../api/admin";
 import "./AdminOperations.css";
 
@@ -60,7 +59,6 @@ export default function AdminAuditPage() {
     <div className="admin-operations">
       <header className="ops-row">
         <div>
-          <PageHeading title="操作审计" icon={ScrollText} />
           <small>北京时间 · 校内资料仅记录变更字段 · 点击操作人查看主页</small>
         </div>
         <button type="button" onClick={() => setReload(n => n + 1)}><RefreshCw size={16} aria-hidden="true" />刷新</button>

@@ -10,7 +10,10 @@
 - 推荐服务器 MySQL 8.0；开发用 compose.yaml 实际固定 mysql:8.4。迁移时优先同版本恢复演练，不能把二者当作相同版本或直接复制数据目录。
 - Flyway 在空库执行 V1 建立 30 张基础表。没有迁移历史的已有库须先通过 [V1 表和列名检查](../backend/src/main/resources/db/legacy-v1.columns)，再登记基线，不重新执行初始化器。该检查不验证字段类型、索引或约束。
 - V2 新增 daily_check_in_job，记录任务 ID、用户及 CF 绑定、提交、日期、补交题目键、状态、执行次数、下次执行或超时时间及结果。成功状态与打卡、积分在同一事务提交。flyway_schema_history 记录已应用的版本，旧库还可能有历史表。
-- ID 通常为 BIGINT 自增，周记录及 ABC 关系表使用复合主键。代码未声明外键级联约束，关联完整性与删除流程由应用维护，不能假设删父记录会自动删子记录。
+- V3 新增 managed_task_run，按任务键保存手动与自动执行结果。每次启动同类任务时清理其超过 90 天的记录。单实例重启后，未结束的执行标为 INTERRUPTED，不等同于打卡任务重试。
+- V4 新增 admin_audit，记录操作者 ID 和角色、操作类别、目标摘要及 HTTP 结果。尚未写入结果的记录单列为未确认，不计为成功。
+- V5 新增 weekly_cf_activity（用户、CF 账号、自然周、同步时间、截断标记和公开提交元数据）和 weekly_contest_history（由近期比赛过期时事务转存的 CF、AtCoder 赛程及成员榜单，不含题目列表）。两表不参与考核和积分。
+- ID 通常为 BIGINT 自增，周记录及 ABC 关系表使用复合主键。训练赛榜单和题解随训练赛级联删除；其他关系以各表实际约束和业务清理逻辑为准。
 - date / week_start 等业务日期为 VARCHAR(10) 的 YYYY-MM-DD；多数过程时间为 VARCHAR(64) 的 ISO 字符串；部分创建时间为 TIMESTAMP，外部平台时间为 BIGINT Unix 秒。恢复必须保留这些语义，业务周按 Asia/Shanghai 计算。
 
 ## 2. 用户与认证（2 表）

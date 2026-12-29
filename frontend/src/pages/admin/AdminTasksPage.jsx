@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ListChecks, Play, RefreshCw } from "lucide-react";
-import PageHeading from "../../components/ui/PageHeading";
+import { Link } from "react-router-dom";
+import { Play, RefreshCw } from "lucide-react";
 import { getManagedTasks, triggerTask } from "../../api/admin";
 import "./AdminOperations.css";
 
@@ -17,8 +17,10 @@ function TaskCard({ task, run, busy }) {
           <h2>{task.title}</h2>
           <small>{task.enabled ? task.schedule : "已关闭 · 在训练看板中开启统计"}</small>
         </div>
-        <button type="button" disabled={!task.enabled || task.running || busy} onClick={() => run(task)}
-          aria-label={"执行" + task.title}><Play size={16} aria-hidden="true" />立即执行</button>
+        {task.key === "archive" ? <Link className="ops-action" to="/admin/daily?tab=contests">同步与进度</Link>
+          : task.key === "abc" && !task.enabled ? <Link className="ops-action" to="/admin/training/weekly">ABC 管理</Link>
+          : <button type="button" disabled={!task.enabled || task.running || busy} onClick={() => run(task)}
+          aria-label={"执行" + task.title}><Play size={16} aria-hidden="true" />立即执行</button>}
       </div>
       <div className="ops-result">
         <span data-state={state}>{states[state] || "暂无记录"}</span>
@@ -45,8 +47,8 @@ export default function AdminTasksPage() {
   const [notice, setNotice] = useState("");
   const request = useRef(null);
   const running = tasks?.some(t => t.running);
-  const refresh = useCallback(async () => {
-    if (document.hidden) return;
+  const refresh = useCallback(async (force = false) => {
+    if (document.hidden || (request.current && force !== true)) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -62,6 +64,8 @@ export default function AdminTasksPage() {
       setError("");
     } catch {
       if (!controller.signal.aborted) setError("暂时无法读取任务，请重试。");
+    } finally {
+      if (request.current === controller) request.current = null;
     }
   }, []);
 
@@ -71,6 +75,7 @@ export default function AdminTasksPage() {
     return () => {
       document.removeEventListener("visibilitychange", refresh);
       request.current?.abort();
+      request.current = null;
     };
   }, [refresh]);
   useEffect(() => {
@@ -89,7 +94,7 @@ export default function AdminTasksPage() {
       setNotice("未能确认执行状态，请先刷新记录。");
     } finally {
       setBusy(false);
-      refresh();
+      refresh(true);
     }
   }
 
@@ -97,10 +102,9 @@ export default function AdminTasksPage() {
     <div className="admin-operations">
       <header className="ops-row">
         <div>
-          <PageHeading title="任务中心" icon={ListChecks} />
-          <small>执行时间为北京时间 · 运行中每 5 秒刷新 · 记录保留 90 天</small>
+          <small>执行时间为北京时间 · 运行中每 5 秒刷新 · 每项显示最近 10 次</small>
         </div>
-        <button type="button" onClick={refresh}><RefreshCw aria-hidden="true" size={16} />刷新</button>
+        <button type="button" onClick={() => refresh(true)}><RefreshCw aria-hidden="true" size={16} />刷新</button>
       </header>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}

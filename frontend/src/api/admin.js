@@ -1,124 +1,47 @@
-import http from "./http";
-import { authHeaders } from "./auth";
+import http from "./http.js";
+import { authHeaders } from "./auth.js";
 
-const CONTEST_SYNC = "/api/admin/contests/sync";
-
-export async function getSystemSnapshot(signal) {
-  return (await http.get("/api/admin/system", { headers: authHeaders(), signal })).data;
+// Admin JSON endpoints share the same response envelope. Binary exports keep their HTTP headers.
+async function request(method, path, options = {}) {
+  const response = await http.request({ method, url: "/api/admin" + path, headers: authHeaders(), ...options });
+  return response.data;
 }
 
-export async function getSystemHistory(range, signal) {
-  return (await http.get("/api/admin/system/history", { params: { range }, headers: authHeaders(), signal })).data;
+export const getSystemSnapshot = signal => request("get", "/system", { signal });
+export const getSystemHistory = (range, signal) => request("get", "/system/history", { params: { range }, signal });
+export const getAudit = (params, signal) => request("get", "/system/audit", { params, signal });
+export const getManagedTasks = signal => request("get", "/system/tasks", { signal });
+export const triggerTask = key => request("post", `/system/tasks/${encodeURIComponent(key)}/run`);
+export const syncContests = () => request("post", "/contests/sync");
+export const contestSyncStatus = signal => request("get", "/contests/sync", { signal });
+
+export const getUserDirectory = () => request("get", "/users");
+export const getUserDirectoryAvatars = (ids, signal) => request("get", "/users/avatars", { params: { ids }, signal });
+export const adminCreateUser = data => request("post", "/users", { data });
+export const changeUserRole = (id, role) => request("put", `/users/${id}/role`, { data: { role } });
+export const changeUserMemberType = (id, memberType) => request("put", `/users/${id}/member-type`, { data: { memberType } });
+export const updateSchoolProfile = (id, data) => request("patch", `/users/${id}/school-profile`, { data });
+export const resetUserPassword = id => request("post", `/users/${id}/reset-password`, { data: {} });
+
+export const pendingProblemLists = () => request("get", "/problem-lists/pending");
+export const previewProblemList = id => request("get", `/problem-lists/${id}/preview`);
+export const reviewProblemList = (id, data) => request("post", `/problem-lists/${id}/review`, { data });
+export const regenerateDaily = () => request("post", "/daily-problem/regenerate", { data: {} });
+export function redrawSlot(date, slot, confirm = false) {
+  return request("post", "/daily-problem/redraw", { params: { date: date || undefined, slot, confirm }, data: {} });
 }
 
-export async function syncContests() {
-  return (await http.post(CONTEST_SYNC, null, { headers: authHeaders() })).data;
-}
+const contestParams = contestId => contestId ? { contestId } : undefined;
+export const getAtCoderTrackingSetting = () => request("get", "/atcoder-abc/setting");
+export const getAtCoderAbcDashboard = id => request("get", "/atcoder-abc", { params: contestParams(id) });
+export const refreshAtCoderAbcDashboard = id =>
+  request("post", "/atcoder-abc/refresh", { data: {}, params: contestParams(id), timeout: 120000 });
+export const updateAtCoderTrackingSetting = (data, id) =>
+  request("patch", "/atcoder-abc/setting", { data, params: contestParams(id) });
+export const updateAtCoderExemption = (contestId, userId, data) =>
+  request("patch", `/atcoder-abc/${contestId}/members/${userId}/exemption`, { data });
 
-export async function contestSyncStatus(signal) {
-  return (await http.get(CONTEST_SYNC, { headers: authHeaders(), signal })).data;
-}
-
-export async function getUserDirectory() {
-  return (await http.get("/api/admin/users", { headers: authHeaders() })).data;
-}
-
-export async function getUserDirectoryAvatars(ids, signal) {
-  return (await http.get("/api/admin/users/avatars", { headers: authHeaders(), params: { ids }, signal })).data;
-}
-
-export async function adminCreateUser(payload) {
-  const res = await http.post("/api/admin/users", payload, { headers: authHeaders() });
-  return res.data;
-}
-
-export async function changeUserRole(userId, role) {
-  const res = await http.put(
-    `/api/admin/users/${userId}/role`,
-    { role },
-    { headers: authHeaders() }
-  );
-  return res.data;
-}
-
-export async function getAudit(params, signal) {
-  return (await http.get("/api/admin/system/audit", { params, headers: authHeaders(), signal })).data;
-}
-
-export async function getManagedTasks(signal) {
-  return (await http.get("/api/admin/system/tasks", { headers: authHeaders(), signal })).data;
-}
-
-export async function triggerTask(key) {
-  return (await http.post("/api/admin/system/tasks/" + encodeURIComponent(key) + "/run", null, { headers: authHeaders() })).data;
-}
-
-export async function updateSchoolProfile(userId, fields) {
-  const res = await http.patch(`/api/admin/users/${userId}/school-profile`, fields, { headers: authHeaders() });
-  return res.data;
-}
-
-export async function changeUserMemberType(userId, memberType) {
-  const res = await http.put(
-    `/api/admin/users/${userId}/member-type`,
-    { memberType },
-    { headers: authHeaders() }
-  );
-  return res.data;
-}
-
-export async function resetUserPassword(userId) {
-  const res = await http.post(
-    `/api/admin/users/${userId}/reset-password`,
-    {},
-    { headers: authHeaders() }
-  );
-  return res.data;
-}
-
-export async function pendingProblemLists() {
-  return (await http.get("/api/admin/problem-lists/pending", { headers: authHeaders() })).data;
-}
-
-export async function previewProblemList(id) {
-  return (await http.get(`/api/admin/problem-lists/${id}/preview`, { headers: authHeaders() })).data;
-}
-
-export async function reviewProblemList(id, decision) {
-  return (await http.post(`/api/admin/problem-lists/${id}/review`, decision, { headers: authHeaders() })).data;
-}
-
-export async function regenerateDaily() {
-  const res = await http.post(
-    "/api/admin/daily-problem/regenerate",
-    {},
-    { headers: authHeaders() }
-  );
-  return res.data;
-}
-
-export async function redrawSlot(date, slot, confirm = false) {
-  const params = new URLSearchParams({ slot, confirm: String(confirm) });
-  if (date) params.set("date", date);
-  const res = await http.post(
-    `/api/admin/daily-problem/redraw?${params}`,
-    {},
-    { headers: authHeaders() }
-  );
-  return res.data;
-}
-
-export async function getRoles() {
-  const res = await http.get("/api/roles", { headers: authHeaders() });
-  return res.data;
-}
-
-export async function getTrainingDashboard() {
-  const res = await http.get("/api/admin/training-dashboard", {
-    headers: authHeaders(),
-  });
-  return res.data;
-}
+export const getTrainingDashboard = () => request("get", "/training-dashboard");
 
 export async function exportTrainingDashboard(payload, week, { activeOnly } = {}) {
   const options = {
@@ -143,43 +66,4 @@ export async function exportTrainingDashboard(payload, week, { activeOnly } = {}
     }
   }
   return { blob: res.data, filename };
-}
-
-export async function getAtCoderTrackingSetting() {
-  const res = await http.get("/api/admin/atcoder-abc/setting", { headers: authHeaders() });
-  return res.data;
-}
-
-export async function getAtCoderAbcDashboard(contestId) {
-  const res = await http.get("/api/admin/atcoder-abc", {
-    headers: authHeaders(),
-    params: contestId ? { contestId } : undefined,
-  });
-  return res.data;
-}
-
-export async function refreshAtCoderAbcDashboard(contestId) {
-  const res = await http.post("/api/admin/atcoder-abc/refresh", {}, {
-    headers: authHeaders(),
-    params: contestId ? { contestId } : undefined,
-    timeout: 120000,
-  });
-  return res.data;
-}
-
-export async function updateAtCoderTrackingSetting(payload, contestId) {
-  const res = await http.patch("/api/admin/atcoder-abc/setting", payload, {
-    headers: authHeaders(),
-    params: contestId ? { contestId } : undefined,
-  });
-  return res.data;
-}
-
-export async function updateAtCoderExemption(contestId, userId, payload) {
-  const res = await http.patch(
-    `/api/admin/atcoder-abc/${contestId}/members/${userId}/exemption`,
-    payload,
-    { headers: authHeaders() }
-  );
-  return res.data;
 }

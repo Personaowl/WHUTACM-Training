@@ -6,6 +6,7 @@ import com.whut.training.domain.dto.ContestArchive.*;
 import com.whut.training.domain.dto.UpcomingContestItem;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.*;
@@ -51,7 +52,16 @@ public class ContestArchiveRepository {
                 now - WINDOW, now, lastDailyRun, now - 3600);
     }
 
+    @Transactional
     public void expire(long now) {
+        jdbc.update("""
+                INSERT INTO weekly_contest_history(platform,contest_id,ends_at,schedule_json,results_json,attempted_at)
+                SELECT platform,contest_id,ends_at,schedule_json,results_json,attempted_at FROM contest_archive
+                WHERE ends_at <= ? AND platform IN ('CODEFORCES','ATCODER')
+                ON DUPLICATE KEY UPDATE ends_at=VALUES(ends_at), schedule_json=VALUES(schedule_json),
+                  results_json=COALESCE(VALUES(results_json),weekly_contest_history.results_json),
+                  attempted_at=VALUES(attempted_at)
+                """, now - WINDOW);
         jdbc.update("DELETE FROM contest_archive WHERE ends_at <= ?", now - WINDOW);
     }
 
@@ -69,6 +79,19 @@ public class ContestArchiveRepository {
                 WHERE platform=? AND contest_id=? AND ends_at > ? AND ends_at <= ?
                 """, (rs,n) -> new Snapshot(list(rs.getString(1), Problem[].class), list(rs.getString(2), Score[].class)),
                 platform, id, now - WINDOW, now).stream().findFirst();
+    }
+
+    public record ResultSheet(UpcomingContestItem contest, List<Score> results, Long attemptedAt) {}
+
+    public List<ResultSheet> weeklySheets(long start, long end) {
+        return jdbc.query("""
+                SELECT schedule_json,results_json,attempted_at FROM contest_archive
+                WHERE ends_at>=? AND ends_at<? AND platform IN ('CODEFORCES','ATCODER')
+                UNION ALL
+                SELECT schedule_json,results_json,attempted_at FROM weekly_contest_history
+                WHERE ends_at>=? AND ends_at<?
+                """, (rs,n) -> new ResultSheet(decode(rs.getString(1), UpcomingContestItem.class),
+                list(rs.getString(2), Score[].class), rs.getObject(3, Long.class)), start, end, start, end);
     }
 
     public List<Member> members(String platform) {

@@ -39,33 +39,27 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         this.timeProvider = timeProvider;
     }
 
-    public void scheduledSynchronization() {
-        try {
-            synchronize(false);
-        } catch (Exception ex) {
-            log.warn("AtCoder ABC scheduled synchronization failed: {}", ex.getMessage());
-        }
-    }
-
     @Override
     public AtCoderAbcDashboard.TrackingSetting getSetting() {
         return repository.getSetting();
     }
 
-    public void synchronize(boolean force) {
+    boolean synchronize(boolean force) {
+        boolean complete = true;
         var setting = getSetting();
-        if (!setting.enabled()) return;
+        if (!setting.enabled()) return false;
         discoverContests(force, setting.enabledSinceSeconds());
         long now = timeProvider.nowEpochSecond();
         for (AtCoderTrackingRepository.ContestRow contest :
                 repository.findSyncCandidates(Math.max(now - DISCOVERY_WINDOW_SECONDS, setting.enabledSinceSeconds()))) {
-            if (!getSetting().enabled()) return;
+            if (!getSetting().enabled()) return false;
             ensureMemberSnapshot(contest, now);
             if (now < contest.endTimeSeconds() + RESULT_DELAY_SECONDS) continue;
             if (!force && "FINALIZED".equals(contest.syncStatus())) continue;
             if (!force && !isRetryDue(contest.lastSyncAt(), now)) continue;
-            syncContest(contest);
+            if (!syncContest(contest)) complete = false;
         }
+        return complete;
     }
 
     @Override
@@ -184,14 +178,14 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         else repository.prepareActiveMembers(contest.contestId());
     }
 
-    private void syncContest(AtCoderTrackingRepository.ContestRow contest) {
+    private boolean syncContest(AtCoderTrackingRepository.ContestRow contest) {
         AtCoderAbcDashboard.TrackingSetting setting = repository.getSetting();
-        if (!setting.enabled()) return;
+        if (!setting.enabled()) return false;
         long now = timeProvider.nowEpochSecond();
         boolean finalDue = now >= contest.endTimeSeconds() + setting.graceHours() * 3600L;
         boolean hasDataError = false;
         for (AtCoderTrackingRepository.RequirementRow row : repository.findRequirements(contest.contestId())) {
-            if (!getSetting().enabled()) return;
+            if (!getSetting().enabled()) return false;
             if (row.exempted()) continue;
             String handle = row.atcoderHandle();
             if (handle == null || handle.isBlank()) {
@@ -229,6 +223,7 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
             }
         }
         repository.markContestSynced(contest.contestId(), finalDue && !hasDataError ? "FINALIZED" : "SYNCED");
+        return !hasDataError;
     }
 
     private AtCoderTrackingRepository.ContestRow resolveContest(String contestId, long enabledSince) {

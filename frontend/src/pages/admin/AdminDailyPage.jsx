@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { CalendarCheck2, ClipboardCheck, RefreshCw, Settings2, Shuffle } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { RefreshCw, Shuffle } from "lucide-react";
 import { getTodayProblem } from "../../api/dailyProblem";
 import { pendingProblemLists, regenerateDaily, redrawSlot } from "../../api/admin";
 import ProblemCard from "../../components/ui/ProblemCard";
 import { CardSkeleton } from "../../components/ui/Skeleton";
-import PageHeading from "../../components/ui/PageHeading";
+import AdminSectionLayout from "./AdminSectionLayout";
+import { content } from "../../components/admin/adminSections";
 import ProblemListReview from "../../components/admin/ProblemListReview";
 import ContestSyncPanel from "../../components/admin/ContestSyncPanel";
 
 export default function AdminDailyPage() {
   const [params] = useSearchParams();
+  const syncing = params.get("tab") === "contests";
   const reviewing = params.get("tab") === "reviews";
   const [queue, setQueue] = useState(null);
   const [queueError, setQueueError] = useState("");
@@ -23,33 +25,21 @@ export default function AdminDailyPage() {
   }
 
   useEffect(() => {
+    if (syncing) return;
     let active = true;
     pendingProblemLists().then(resp => {
       if (resp.code !== 200) throw new Error(resp.message || "读取审核列表失败");
       if (active) setQueue(resp.data);
     }).catch(error => { if (active) setQueueError(error.message || "读取审核列表失败"); });
     return () => { active = false; };
-  }, [revision]);
+  }, [revision, syncing]);
 
   return (
-    <div className="stack-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeading icon={Settings2} title="题目与题单管理" tone="violet" />
-        <nav aria-label="管理项目" className="training-sections inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-border p-1.5">
-          <Link to="/admin/daily" aria-current={!reviewing ? "page" : undefined}
-            className="training-section-link inline-flex items-center justify-center gap-2 px-3 text-sm font-bold text-text-secondary">
-            <CalendarCheck2 size={17} aria-hidden="true" />每日一题
-          </Link>
-          <Link to="?tab=reviews" aria-current={reviewing ? "page" : undefined}
-            className="training-section-link inline-flex items-center justify-center gap-2 px-3 text-sm font-bold text-text-secondary">
-            <ClipboardCheck size={17} aria-hidden="true" />题单审核
-            {!!queue?.length && <span className="rounded-full bg-tone-blue px-2 py-0.5 text-xs text-ink-blue">{queue.length}</span>}
-          </Link>
-        </nav>
-      </header>
-      <ContestSyncPanel />
-      {reviewing ? <ProblemListReview queue={queue} error={queueError} refresh={refresh} /> : <DailyPanel />}
-    </div>
+    <AdminSectionLayout group={content} counts={{ "/admin/daily?tab=reviews": queue?.length }}>
+      {syncing ? <ContestSyncPanel /> : reviewing
+        ? <ProblemListReview queue={queue} error={queueError} refresh={refresh} />
+        : <DailyPanel />}
+    </AdminSectionLayout>
   );
 }
 

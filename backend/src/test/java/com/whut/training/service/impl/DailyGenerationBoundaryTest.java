@@ -29,9 +29,21 @@ class DailyGenerationBoundaryTest {
     private final DailyProblemSlot easySlot = slot(1L, "easy", 1200);
     private final DailyProblemSlot hardSlot = slot(2L, "hard", 1900);
     private final DailyProblemSlot midSlot = slot(3L, "mid", 1900);
-    private final DailyProblemServiceImpl service = new DailyProblemServiceImpl(daily,
-            new DailyProblemGenerator(daily, catalog, pool, time, 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500),
-            time);
+    private final DailyProblemGenerator generator = new DailyProblemGenerator(
+            daily, catalog, pool, time, 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
+    private final DailyProblemServiceImpl service = new DailyProblemServiceImpl(daily, generator, time);
+
+    @Test void scheduledGenerationSkipsLegacyAndReportsMissingSlots() {
+        when(time.today()).thenReturn(today);
+        when(daily.findCurrentDailySlotsByDate(today)).thenReturn(List.of(easySlot, midSlot, hardSlot));
+        assertEquals(0, generator.generateDailyProblemByScheduler());
+        verifyNoInteractions(pool, catalog);
+        when(daily.findCurrentDailySlotsByDate(today)).thenReturn(List.of(easySlot, hardSlot));
+        assertEquals(1, generator.generateDailyProblemByScheduler());
+        verify(daily, never()).findDailyByDate(today);
+        verify(daily, never()).insertDailySlot(any(), any(), any(), any());
+    }
+
     private DailyProblemSlot slot(Long id, String slot, int rating) {
         return new DailyProblemSlot(id, today, slot, "123-" + id, 123, "B", slot, rating,
                 "dp", "https://codeforces.com/problemset/problem/123/B", false);

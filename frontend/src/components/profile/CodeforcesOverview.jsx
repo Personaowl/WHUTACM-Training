@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { pollSnapshot } from "../../utils/pollSnapshot";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
 import {
   getCodeforcesOverview,
   refreshCodeforcesOverview,
@@ -15,7 +15,6 @@ export default function CodeforcesOverview({
   userId,
   handle,
   canRefresh = false,
-  compact = false,
   detailsOnly = false,
   onUpdated,
 }) {
@@ -24,60 +23,50 @@ export default function CodeforcesOverview({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
+  const stopPolling = useRef(null);
   useEffect(() => {
-    if (!userId || !handle) {
-      setData(null);
+    setData(null);
+    setError("");
+    setLoading(Boolean(userId && handle));
+    if (!userId || !handle) return;
+    const stop = pollSnapshot(signal => getCodeforcesOverview(userId, signal), response => {
       setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    let timer;
-    let polls = 0;
-    async function load() {
-      if (!polls) setLoading(true);
-      setError("");
-      try {
-        const response = await getCodeforcesOverview(userId);
-        if (!cancelled) {
-          if (response.code === 200) {
-            setData(response.data);
-            if (response.data?.stale && response.data?.ratingHistory == null && polls++ < 12 && document.visibilityState === "visible")
-              timer = window.setTimeout(load, Math.min(2500 * 2 ** (polls - 1), 10000));
-          }
-          else setError(response.message || "Codeforces 数据加载失败");
-        }
-      } catch {
-        if (!cancelled) setError("Codeforces 数据暂时不可用");
-      } finally {
-        if (!cancelled) setLoading(false);
+      if (response.code !== 200) {
+        setError(response.message || "Codeforces 数据加载失败");
+        return false;
       }
-    }
-    load();
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
+      setData(response.data);
+      return response.data?.stale && response.data?.ratingHistory == null;
+    }, () => {
+      setLoading(false);
+      setError("Codeforces 数据暂时不可用");
+    });
+    stopPolling.current = stop;
+    return () => { stop(); stopPolling.current = null; };
   }, [userId, handle]);
 
   async function handleRefresh() {
+    const stop = stopPolling.current;
+    stop?.();
     setRefreshing(true);
     setError("");
     try {
       const response = await refreshCodeforcesOverview(userId);
+      if (stop !== stopPolling.current) return;
       if (response.code === 200) {
         setData(response.data);
         onUpdated?.();
       }
       else setError(response.message || "刷新失败");
     } catch {
-      setError("刷新失败，请稍后重试");
+      if (stop === stopPolling.current) setError("刷新失败，请稍后重试");
     } finally {
       setRefreshing(false);
     }
   }
 
   if (!handle) {
-    return compact ? null : (
+    return (
       <section className="bg-bg-primary border border-border rounded-ui p-5">
         <h2 className="text-base font-semibold text-text-primary m-0">Codeforces 数据</h2>
         <p className="text-sm text-text-secondary mt-2 mb-0">
@@ -112,38 +101,6 @@ export default function CodeforcesOverview({
   }
 
   const ratingMeta = getRatingMeta(data?.currentRating);
-
-  if (compact) {
-    return (
-      <section className="cf-compact-overview bg-bg-primary border border-border rounded-ui p-4">
-        <div className="cf-compact-heading flex items-center justify-between gap-3 mb-3">
-          <div>
-            <h2 className="m-0 mb-1 text-sm font-bold text-text-primary">Codeforces 概览</h2>
-            <a
-              href={`https://codeforces.com/profile/${encodeURIComponent(handle)}`}
-              target="_blank"
-              rel="noreferrer"
-              className="cf-compact-handle text-sm font-semibold text-text-primary no-underline hover:underline"
-            >
-              @{handle}
-            </a>
-          </div>
-          <Link to="/profile" className="text-xs text-text-secondary hover:text-text-primary">
-            查看完整数据 →
-          </Link>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <CompactStat label="已解决" value={data?.solvedCount ?? 0} />
-          <CompactStat
-            label="当前 Rating"
-            value={data?.currentRating ?? "-"}
-            valueColor={ratingMeta.color}
-          />
-          <CompactStat label="Rated 比赛" value={data?.ratedContestCount ?? 0} />
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section className="stack-y-3">
@@ -234,19 +191,6 @@ function OverviewStat({ label, value, hint, valueColor }) {
   );
 }
 
-function CompactStat({ label, value, valueColor }) {
-  return (
-    <div className="cf-compact-stat bg-bg-secondary rounded-ui px-3 py-2.5">
-      <span className="block text-[11px] font-semibold text-text-secondary">{label}</span>
-      <strong
-        className="block text-lg text-text-primary mt-0.5"
-        style={valueColor ? { color: valueColor } : undefined}
-      >
-        {value}
-      </strong>
-    </div>
-  );
-}
 
 
 export function RecentContests({ items }) {

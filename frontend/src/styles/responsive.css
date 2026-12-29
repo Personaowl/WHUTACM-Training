@@ -16,10 +16,6 @@
     transform: translateY(-10px);
   }
 
-  .auth-footnote {
-    display: none;
-  }
-
   .auth-card-wrap {
     min-height: auto;
     padding: 36px 22px 56px;
@@ -41,7 +37,6 @@
   }
 
   .app-sidebar.is-collapsed .sidebar-brand-copy,
-  .app-sidebar.is-collapsed .sidebar-section-label,
   .app-sidebar.is-collapsed .sidebar-label {
     width: auto;
     opacity: 1;
@@ -62,8 +57,7 @@
     margin-left: auto;
   }
 
-  .app-sidebar.is-collapsed .sidebar-link,
-  .app-sidebar.is-collapsed .sidebar-status {
+  .app-sidebar.is-collapsed .sidebar-link {
     justify-content: flex-start;
     gap: 13px;
     padding-inline: 13px;
@@ -126,33 +120,6 @@
 
   .app-content {
     padding: 22px 15px 40px;
-  }
-
-  .dashboard-hero {
-    min-height: 250px;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 26px 23px;
-  }
-
-  .dashboard-hero-action {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .dashboard-hero-aside {
-    width: 100%;
-  }
-
-  .heatmap-summary {
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 18px 25px;
-  }
-
-  .heatmap-summary p {
-    width: 100%;
-    margin: 0;
   }
 
   .auth-intro {

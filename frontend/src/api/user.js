@@ -6,11 +6,6 @@ export async function registerUser(payload) {
   return res.data;
 }
 
-export async function listUsers() {
-  const res = await http.get("/api/users", { headers: authHeaders() });
-  return res.data;
-}
-
 export async function getUserById(id) {
   const res = await http.get(`/api/users/${id}`, { headers: authHeaders() });
   return res.data;

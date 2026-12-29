@@ -1,10 +1,7 @@
 import {
   CalendarCheck2,
-  ScrollText,
-  ListChecks,
   CalendarRange,
   CalendarClock,
-  ChartNoAxesCombined,
   BookOpenText,
   BookCopy,
   NotebookPen,
@@ -14,12 +11,9 @@ import {
   ShieldCheck,
   House,
   Globe2,
-  Settings2,
   Trophy,
   Flag,
   UserRound,
-  Users,
-  Activity,
   PanelLeftClose,
   PanelLeftOpen,
   Link2,
@@ -28,6 +22,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { adminItems } from "../admin/adminSections";
 import { useAuth } from "../../context/AuthContext";
 
 const NAV_ITEMS = [
@@ -45,16 +40,6 @@ const NAV_ITEMS = [
   { to: "/account-binding", label: "账号绑定", icon: Link2, requireAuth: true },
 ];
 
-const ADMIN_ITEMS = [
-  { to: "/admin/training", label: "训练看板", icon: ChartNoAxesCombined },
-  { to: "/admin/team-training", label: "训练赛管理", icon: Flag },
-  { to: "/admin/daily", label: "题目与题单管理", icon: Settings2 },
-  { to: "/admin/users", label: "用户管理", icon: Users },
-  { to: "/admin/system", label: "系统监控", icon: Activity, superOnly: true },
-  { to: "/admin/audit", label: "操作审计", icon: ScrollText, superOnly: true },
-  { to: "/admin/tasks", label: "任务中心", icon: ListChecks, superOnly: true },
-];
-
 const GROUPS = [
   { name: "个人训练", icon: Target, paths: ["/daily", "/weekly-training", "/practice", "/upsolve"] },
   { name: "题单", icon: BookCopy, paths: ["/problem-lists", "/shared-problem-lists"] },
@@ -70,7 +55,7 @@ function NavigationGroup({ name, icon: Icon, items, pathname, compact, onClose }
     <button type="button" className="sidebar-group-heading" aria-expanded={open} aria-controls={groupId}
       onClick={() => setExpanded(value => !value)}><Icon size={18} aria-hidden="true" /><span>{name}</span><ChevronDown size={14} aria-hidden="true" className={open ? "is-open" : ""} /></button>
     <div id={groupId} className="sidebar-group-items" hidden={!open}>{items.map(item => <NavLink key={item.to} item={item}
-      active={pathname === item.to || pathname.startsWith(`${item.to}/`)} collapsed={compact} onNavigate={onClose} />)}</div>
+      active={pathname === item.to || pathname.startsWith(`${item.to}/`) || item.sections?.some(section => section.to === pathname)} collapsed={compact} onNavigate={onClose} />)}</div>
   </section>;
 }
 
@@ -186,7 +171,7 @@ export default function Sidebar({
         {isAdmin && (
           <div className="sidebar-admin">
             <NavigationGroup key={location.pathname} name="管理后台" icon={ShieldCheck}
-              items={ADMIN_ITEMS.filter(item => !item.superOnly || isSuperAdmin)}
+              items={adminItems.filter(item => !item.superOnly || isSuperAdmin)}
               pathname={location.pathname} compact={collapsed && !mobileOpen} onClose={onClose} />
           </div>
         )}

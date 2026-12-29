@@ -45,7 +45,7 @@ public class TaskCenter {
     public void generate() { run("daily", false); }
 
     @Scheduled(cron = POOL, zone = ZONE)
-    public void catalog() { run("pool", false); }
+    public void catalog() { pool.sync(false); }
 
     @Scheduled(fixedDelayString = ROSTER, initialDelayString = "${app.weekly-training.roster-initial-delay-ms:45000}")
     public void roster() { run("roster", false); }
@@ -83,28 +83,31 @@ public class TaskCenter {
     public void trigger(String key) { run(key, true); }
 
     private void run(String key, boolean manual) {
-        if ("archive".equals(key)) {
-            archive.syncNow();
-            return;
-        }
-        if (!List.of("daily", "pool", "roster", "abc").contains(key)) throw new BusinessException(404, "任务不存在");
-        if ("abc".equals(key) && !abc.getSetting().enabled()) {
-            if (manual) throw new BusinessException(409, "ABC 统计已关闭");
-            return;
-        }
-        runs.submit(key, manual, manual ? executor : Runnable::run, () -> {
-            switch (key) {
-                case "daily" -> daily.generateDailyProblemByScheduler();
-                case "roster" -> weekly.captureCurrentRoster();
-                case "abc" -> abc.synchronize(false);
-                case "pool" -> {
-                    int count = pool.syncProblemPoolByScheduler();
-                    return count > 0 ? TaskRunLog.Result.ok("同步 " + count + " 道题")
-                            : new TaskRunLog.Result("SKIPPED", "已有同步任务或题库未返回数据");
+        switch (key) {
+            case "archive" -> archive.syncNow();
+            case "pool" -> pool.sync(manual);
+            case "roster" -> submit(key, manual, () -> {
+                weekly.captureCurrentRoster();
+                return TaskRunLog.Result.ok("名册已同步");
+            });
+            case "daily" -> submit(key, manual, () -> {
+                int missing = daily.generateDailyProblemByScheduler();
+                return missing == 0 ? TaskRunLog.Result.ok("今日三个档位已齐全")
+                        : new TaskRunLog.Result("PARTIAL", "仍有 " + missing + " 个档位缺题，请检查题库");
+            });
+            case "abc" -> {
+                if (!abc.getSetting().enabled()) {
+                    if (manual) throw new BusinessException(409, "ABC 统计已关闭");
+                    return;
                 }
-                default -> throw new IllegalArgumentException();
+                submit(key, manual, () -> abc.synchronize(false) ? TaskRunLog.Result.ok("已检查到期场次")
+                        : new TaskRunLog.Result("PARTIAL", "统计已关闭或部分选手数据暂不可用"));
             }
-            return TaskRunLog.Result.ok("执行完成");
-        });
+            default -> throw new BusinessException(404, "任务不存在");
+        }
+    }
+
+    private void submit(String key, boolean manual, java.util.function.Supplier<TaskRunLog.Result> action) {
+        runs.submit(key, manual, manual ? executor : Runnable::run, action);
     }
 }

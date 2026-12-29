@@ -46,7 +46,11 @@ public class ContestArchiveJob {
     }
 
     public Status status() {
-        return manual;
+        var current = manual;
+        if (runs.running("archive") && !"SCHEDULES".equals(current.phase()) && !"DETAILS".equals(current.phase())) {
+            return new Status("AUTO", 0, 0, 0, List.of());
+        }
+        return current;
     }
 
     public Status syncNow() {

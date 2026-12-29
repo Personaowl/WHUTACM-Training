@@ -120,3 +120,26 @@
 @container (max-width: 330px) {
   .ops-fleet > div { grid-template-columns: 1fr; justify-items: start; }
 }
+.ops-digest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.ops-digest a {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.ops-digest a:hover { border-color: var(--accent); }
+.ops-digest span, .ops-digest b { font-size: .9rem; }
+.ops-digest b { color: var(--accent-strong); }
+.ops-digest [data-warn="true"] span, .ops-summary .ops-state[data-warn="true"] { color: var(--danger-ink); }
+.ops-summary summary { cursor: pointer; padding: 12px 0; min-height: 44px; font-weight: 650; }
+.ops-summary details { margin: 4px 0 -8px; }
+.ops-summary :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

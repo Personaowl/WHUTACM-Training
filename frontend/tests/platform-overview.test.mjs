@@ -57,6 +57,5 @@ test("home uses the four-platform panel and binding reuses the local statistics 
   const binding = await readFile(new URL("../src/pages/AccountBindingPage.jsx", import.meta.url), "utf8");
   assert.ok(binding.includes("<PlatformStatistics")); assert.ok(binding.includes("usePlatformOverviews"));
   const hook = await readFile(new URL("../src/hooks/usePlatformOverviews.js", import.meta.url), "utf8");
-  assert.ok(hook.includes("polls++ < 12")); assert.ok(hook.includes("controller.abort()"));
-  assert.ok(hook.includes("window.clearTimeout(timer)"));
+  assert.ok(hook.includes("pollSnapshot"));
 });

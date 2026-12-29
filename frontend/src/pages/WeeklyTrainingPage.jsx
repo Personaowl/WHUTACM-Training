@@ -1,4 +1,5 @@
 import useWeeklyTraining from "../hooks/useWeeklyTraining";
+import WeeklyReview from "../components/training/WeeklyReview";
 import WeekPicker from "../components/training/WeekPicker";
 import WeeklyTrainingDetails from "../components/training/WeeklyTrainingDetails";
 import WeeklyExplanationDialog from "../components/training/WeeklyExplanationDialog";
@@ -29,6 +30,7 @@ export default function WeeklyTrainingPage() {
         onChange={setWeek}
         onReload={reload}
       />
+      {!loading && !error && member && <WeeklyReview key={report.weekStart} week={report.weekStart} />}
       {error && (
         <div
           role="alert"

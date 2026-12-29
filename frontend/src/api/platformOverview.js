@@ -7,9 +7,9 @@ export async function getPlatformOverviews(userId, signal) {
   return data.data;
 }
 
-export async function getCodeforcesOverview(id) {
+export async function getCodeforcesOverview(id, signal) {
   const res = await http.get(`/api/users/${id}/codeforces-overview`, {
-    headers: authHeaders(),
+    headers: authHeaders(), signal,
   });
   return res.data;
 }
@@ -21,4 +21,12 @@ export async function refreshCodeforcesOverview(id) {
     { headers: authHeaders(), timeout: 45000 }
   );
   return res.data;
+}
+
+export async function getPlatformDetails(userId, platform, signal, refresh = false) {
+  const path = `/api/users/${userId}/platform-details${platform ? "/" + platform : ""}`;
+  const options = { headers: authHeaders(), signal };
+  const { data } = refresh ? await http.post(path + "/refresh", {}, options) : await http.get(path, options);
+  if (data?.code !== 200) throw new Error(data?.message || "公开记录暂不可用");
+  return data.data;
 }

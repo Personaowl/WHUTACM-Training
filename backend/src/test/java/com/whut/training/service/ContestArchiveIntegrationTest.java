@@ -84,6 +84,11 @@ class ContestArchiveIntegrationTest {
         when(client.fetch(eq("CODEFORCES"),eq("10005"),anySet())).thenThrow(new java.io.IOException());
         var tasks = new java.util.ArrayDeque<Runnable>();
         var job = new ContestArchiveJob(archive,client,tasks::add,schedules,true,runs);
+        job.schedule();
+        assertThat(job.status().phase()).isEqualTo("AUTO");
+        assertThatThrownBy(job::syncNow).isInstanceOf(com.whut.training.exception.BusinessException.class);
+        tasks.remove().run();
+        assertThat(job.status().phase()).isEqualTo("IDLE");
         assertThat(job.syncNow().phase()).isEqualTo("SCHEDULES");
         assertThatThrownBy(job::syncNow).isInstanceOf(com.whut.training.exception.BusinessException.class);
         job.schedule();

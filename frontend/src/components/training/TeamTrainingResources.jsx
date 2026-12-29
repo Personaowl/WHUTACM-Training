@@ -1,3 +1,4 @@
+import { downloadBlob } from "../../utils/downloadBlob";
 import { useEffect, useState } from "react";
 import { BookOpen, ChevronDown, Download, ExternalLink, FileDown, FileText, Table2 } from "lucide-react";
 import { downloadTeamTrainingEditorial, getTeamTrainingResources } from "../../api/contests";
@@ -49,14 +50,7 @@ export function EditorialList({ contestId, files, renderAction, upload }) {
     try {
       const response = await downloadTeamTrainingEditorial(contestId, file.id);
       if (response?.status !== 200 || !(response.data instanceof Blob)) throw new Error();
-      const href = URL.createObjectURL(response.data);
-      const link = document.createElement("a");
-      link.href = href;
-      link.download = file.fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      downloadBlob(response.data, file.fileName);
     } catch {
       setError("无法下载题解，可能已被移除或没有权限");
     } finally {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { beforeEach, afterEach, test } from "node:test";
 import http from "../src/api/http.js";
 import { setStoredAuth, clearStoredAuth } from "../src/auth.js";
+import * as admin from "../src/api/admin.js";
 import * as binding from "../src/api/accountBinding.js";
 import * as practice from "../src/api/practice.js";
 import * as library from "../src/api/problemList.js";
@@ -23,6 +24,14 @@ beforeEach(() => {
 afterEach(() => { clearStoredAuth(); http.defaults.adapter = originalAdapter; globalThis.window = originalWindow; });
 
 for (const [name, invoke, method, url, body] of [
+  ["audit", () => admin.getAudit({ actor: 3 }), "get", "/api/admin/system/audit"],
+  ["run task", () => admin.triggerTask("daily"), "post", "/api/admin/system/tasks/daily/run"],
+  ["archive", () => admin.syncContests(), "post", "/api/admin/contests/sync"],
+  ["member role", () => admin.changeUserRole(4, "ADMIN"), "put", "/api/admin/users/4/role", { role: "ADMIN" }],
+  ["profile", () => admin.updateSchoolProfile(4, { college: "test" }), "patch", "/api/admin/users/4/school-profile", { college: "test" }],
+  ["review", () => admin.reviewProblemList(3, { approved: true }), "post", "/api/admin/problem-lists/3/review", { approved: true }],
+  ["redraw", () => admin.redrawSlot("2026-12-01", "mid", true), "post", "/api/admin/daily-problem/redraw", {}],
+  ["refresh ABC", () => admin.refreshAtCoderAbcDashboard("abc100"), "post", "/api/admin/atcoder-abc/refresh", {}],
   ["start CF proof", () => binding.startCodeforcesBinding(7, "tourist"), "post", "/api/users/7/codeforces-binding/start", { handle: "tourist" }],
   ["finish CF proof", () => binding.finishCodeforcesBinding(7), "post", "/api/users/7/codeforces-binding/finish", {}],
   ["start AtCoder proof", () => binding.startAtCoderBinding(7, "owl"), "post", "/api/users/7/atcoder-binding/start", { handle: "owl" }],
@@ -55,6 +64,12 @@ for (const [name, invoke, method, url, body] of [
     assert.equal(received.headers.Authorization, "Bearer access");
     assert.equal(received.headers["X-Refresh-Token"], "refresh");
     if (body !== undefined) assert.deepEqual(JSON.parse(received.data), body);
+    if (name === "audit") assert.deepEqual(received.params, { actor: 3 });
+    if (name === "redraw") assert.deepEqual(received.params, { date: "2026-12-01", slot: "mid", confirm: true });
+    if (name === "refresh ABC") {
+      assert.deepEqual(received.params, { contestId: "abc100" });
+      assert.equal(received.timeout, 120000);
+    }
     if (name === "practice history") assert.deepEqual(received.params, { limit: 30 });
     if (name === "favorite collection") assert.deepEqual(received.params, { favorite: true });
     if (name === "undo completion") assert.deepEqual(received.params, { completed: false });

@@ -58,17 +58,21 @@ public class DailyProblemGenerator {
     /**
      * 定时生成今日题。
      */
-    public void generateDailyProblemByScheduler() {
-        LocalDate today = timeProvider.today();
-        ensureDailyProblem(today, false, "scheduler");
-        ensureDailySlots(today, "scheduler");
+    public int generateDailyProblemByScheduler() {
+        var published = publishToday(timeProvider.today(), "scheduler");
+        return (int) slotRanges.stream().filter(range -> published.stream()
+                .noneMatch(slot -> range.name().equalsIgnoreCase(slot.slot()))).count();
     }
 
     public List<DailyProblemSlot> todayProblems(LocalDate today) {
+        return publishToday(today, "api");
+    }
+
+    private List<DailyProblemSlot> publishToday(LocalDate today, String source) {
         synchronized (generationLock) {
-            var slots = ensureDailySlots(today, "api");
+            var slots = ensureDailySlots(today, source);
             if (!slots.isEmpty()) return slots;
-            return List.of(asSlot(ensureDailyProblem(today, false, "api")));
+            return List.of(asSlot(ensureDailyProblem(today, false, source)));
         }
     }
 

@@ -15,24 +15,26 @@ import static org.mockito.Mockito.*;
 class ProblemPoolServiceTest {
     private final ProblemCatalogRepository catalog = mock(ProblemCatalogRepository.class);
     private final CodeforcesApiService api = mock(CodeforcesApiService.class);
+    private final TaskRunLog runs = new TaskRunLog(mock(org.springframework.jdbc.core.JdbcTemplate.class));
+
     private final CfProblem problem = new CfProblem("123-A", 123, "A", "Example", 1200,
             "math", false, null, 10, "https://codeforces.com/problemset/problem/123/A");
 
     @Test void disabledStartupDoesNotQueryOrFetch() {
-        new ProblemPoolService(catalog, api, false).initialSyncOnStartup();
+        new ProblemPoolService(catalog, api, false, runs, Runnable::run).initialSyncOnStartup();
         verifyNoInteractions(catalog, api);
     }
 
     @Test void populatedCatalogDoesNotStartExternalWork() {
         when(catalog.countProblems()).thenReturn(10L);
-        var service = new ProblemPoolService(catalog, api, true);
+        var service = new ProblemPoolService(catalog, api, true, runs, Runnable::run);
         service.initialSyncOnStartup();
         service.ensureAvailable();
         verifyNoInteractions(api);
     }
 
     @Test void fortyEmptyPoolRequestsAndSchedulerShareOneNonBlockingSyncGate() throws Exception {
-        var service = new ProblemPoolService(catalog, api, true);
+        var service = new ProblemPoolService(catalog, api, true, runs, java.util.concurrent.ForkJoinPool.commonPool());
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         var finished = new CountDownLatch(1);
@@ -52,7 +54,8 @@ class ProblemPoolServiceTest {
             for (int i = 0; i < 40; i++) futures.add(readers.submit(() ->
                     assertThrows(BusinessException.class, service::ensureAvailable).getCode()));
             for (var future : futures) assertEquals(503, future.get(1, TimeUnit.SECONDS));
-            service.syncProblemPoolByScheduler();
+            service.sync(false);
+            assertEquals(409, assertThrows(BusinessException.class, () -> service.sync(true)).getCode());
             service.initialSyncOnStartup();
             verify(api, times(1)).fetchProblemSet();
             verify(catalog, never()).upsertProblems(anyList());
@@ -65,21 +68,22 @@ class ProblemPoolServiceTest {
     }
 
     @Test void failedScheduledSyncReleasesGateForTheNextAttempt() {
-        var service = new ProblemPoolService(catalog, api, true);
+        var service = new ProblemPoolService(catalog, api, true, runs, Runnable::run);
         when(api.fetchProblemSet()).thenThrow(new IllegalStateException("upstream unavailable")).thenReturn(List.of(problem));
         when(catalog.upsertProblems(List.of(problem))).thenReturn(1);
-        assertThrows(IllegalStateException.class, service::syncProblemPoolByScheduler);
-        service.syncProblemPoolByScheduler();
+        service.sync(false);
+        assertFalse(runs.running("pool"));
+        service.sync(false);
         verify(api, times(2)).fetchProblemSet();
         verify(catalog).upsertProblems(List.of(problem));
     }
 
     @Test void emptyUpstreamDoesNotReplaceCatalogAndAllowsRetry() {
-        var service = new ProblemPoolService(catalog, api, true);
+        var service = new ProblemPoolService(catalog, api, true, runs, Runnable::run);
         when(api.fetchProblemSet()).thenReturn(List.of(), List.of(problem));
-        service.syncProblemPoolByScheduler();
+        service.sync(false);
         verify(catalog, never()).upsertProblems(anyList());
-        service.syncProblemPoolByScheduler();
+        service.sync(false);
         verify(catalog).upsertProblems(List.of(problem));
     }
 }

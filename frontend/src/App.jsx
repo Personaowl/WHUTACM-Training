@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import AppLayout from "./components/layout/AppLayout";
+import { training, operations } from "./components/admin/adminSections";
 import "./Refinements.css";
 
 const LoginPage = lazy(() => import("./pages/LoginPage"));
@@ -21,7 +22,7 @@ const AccountBindingPage = lazy(() => import("./pages/AccountBindingPage"));
 const MemberProfilePage = lazy(() => import("./pages/MemberProfilePage"));
 const AdminDailyPage = lazy(() => import("./pages/admin/AdminDailyPage"));
 const AdminTrainingDashboardPage = lazy(() => import("./pages/admin/AdminTrainingDashboardPage"));
-const TrainingDashboardLayout = lazy(() => import("./pages/admin/TrainingDashboardLayout"));
+const AdminSectionLayout = lazy(() => import("./pages/admin/AdminSectionLayout"));
 const AdminWeeklyTrainingPage = lazy(() => import("./pages/admin/AdminWeeklyTrainingPage"));
 const AdminWeeklyRecordsPage = lazy(() => import("./pages/admin/AdminWeeklyRecordsPage"));
 const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
@@ -93,7 +94,7 @@ export default function App() {
         <Route path="/members/:id" element={<MemberProfilePage />} />
 
         {/* Admin routes */}
-        <Route path="/admin/training" element={<AdminGuard><TrainingDashboardLayout /></AdminGuard>}>
+        <Route path="/admin/training" element={<AdminGuard><AdminSectionLayout group={training} /></AdminGuard>}>
           <Route index element={<Navigate to="records" replace />} />
           <Route path="daily" element={<AdminTrainingDashboardPage />} />
           <Route path="weekly" element={<AdminWeeklyTrainingPage />} />
@@ -101,9 +102,11 @@ export default function App() {
         </Route>
         <Route path="/admin/daily" element={<AdminGuard><AdminDailyPage /></AdminGuard>} />
         <Route path="/admin/users" element={<AdminGuard><AdminUsersPage /></AdminGuard>} />
-        <Route path="/admin/system" element={<AdminGuard superOnly><AdminSystemPage /></AdminGuard>} />
-        <Route path="/admin/audit" element={<AdminGuard superOnly><AdminAuditPage /></AdminGuard>} />
-        <Route path="/admin/tasks" element={<AdminGuard superOnly><AdminTasksPage /></AdminGuard>} />
+        <Route element={<AdminGuard superOnly><AdminSectionLayout group={operations} /></AdminGuard>}>
+          <Route path="/admin/system" element={<AdminSystemPage />} />
+          <Route path="/admin/tasks" element={<AdminTasksPage />} />
+          <Route path="/admin/audit" element={<AdminAuditPage />} />
+        </Route>
         <Route path="/admin/team-training" element={<AdminGuard><AdminTeamTrainingPage /></AdminGuard>} />
       </Route>
 
