@@ -1,0 +1,220 @@
+#!/bin/bash
+# Single-host releases. Install a reviewed copy outside the Git checkout.
+set -euo pipefail
+umask 027
+
+repo=/srv/whut-training-team
+jar=/opt/whut-acm/training-backend.jar
+web=/var/www/whut-acm
+state=/var/lib/whut-acm-deploy
+archives=/var/backups/whut-acm/releases
+lock=/run/lock/whut-acm-deploy.lock
+launcher=/usr/local/lib/whut-acm/run-container.sh
+dropin=/etc/systemd/system/whut-acm.service.d/50-container.conf
+container=whut-acm-backend
+
+fail() { echo "Deployment error: $*" >&2; exit 1; }
+db_backup() { /usr/local/sbin/backup-whut-acm-db; }
+install_jar() { install -o whut-acm -g whut-acm -m 0750 "$1" "$jar"; }
+
+sync_web() {
+    [[ -s $1/index.html && -d $web && ! -L $web ]] || return 1
+    rsync -a --checksum --delay-updates --delete-delay --chown=www-data:www-data \
+        --chmod=D755,F644 "$1/" "$web/" || return 1
+    cmp "$1/index.html" "$web/index.html"
+}
+
+healthy() {
+    systemctl is-active --quiet whut-acm || return 1
+    if [[ -f $dropin ]]; then
+        local info
+        info=$(docker inspect -f '{{index .Config.Labels "whut.service"}} {{.State.Health.Status}}' "$container") || return 1
+        [[ $info == "whut-acm healthy" ]] || return 1
+    fi
+    local response
+    response=$(curl --noproxy '*' -fs --max-time 4 http://127.0.0.1:8080/api/health) || return 1
+    [[ $response == *'"status":"UP"'* && $response == *'"database":"UP"'* ]]
+}
+
+verify_jar() {
+    [[ -f $dropin ]] || return 0
+    local host live
+    host=$(sha256sum "$jar") || return 1
+    live=$(docker exec "$container" sha256sum /training.jar) || return 1
+    [[ ${host%% *} == "${live%% *}" ]]
+}
+
+preflight() {
+    [[ -s $jar && ! -L $jar && -s $web/index.html && ! -L $web ]] || fail "Missing or unsafe live artifacts"
+    systemctl is-active --quiet nginx
+    nginx -t
+    if [[ -f $dropin ]]; then
+        # The installed launcher checks the pinned image offline without starting Spring.
+        systemctl is-active --quiet docker
+        "$launcher" check
+    fi
+    healthy || fail "Live backend is not healthy"
+    verify_jar || fail "Mounted JAR differs from host"
+}
+
+restart_and_verify() {
+    systemctl restart whut-acm || return 1
+    local end=$((SECONDS + 150))
+    while (( SECONDS < end )); do
+        if healthy; then
+            sleep 3
+            if healthy && verify_jar; then return 0; fi
+        fi
+        sleep 2
+    done
+    echo "Backend did not become ready. Inspect journalctl -u whut-acm." >&2
+    return 1
+}
+
+record() {
+    printf '%s result=%s scope=%s from=%s to=%s seconds=%s backup=%s\n' \
+        "$(date -u +%FT%TZ)" "$1" "$scope" "$base" "$target" "$SECONDS" "$backup" |
+        tee -a "$state/history.log"
+}
+
+finish() {
+    local code=$? result=failed restored=1
+    trap - EXIT
+    trap '' INT TERM HUP
+    if (( code == 0 )); then return; fi
+    if (( web_changed || jar_changed )) && [[ -f $state/pending ]]; then
+        echo "Release failed; restoring changed artifacts from $backup" >&2
+        if (( web_changed )); then sync_web "$backup/frontend" || restored=0; fi
+        if (( jar_changed )); then
+            # A failed service can be rate-limited by systemd.
+            systemctl reset-failed whut-acm || true
+            if ! install_jar "$backup/training-backend.jar" || ! restart_and_verify; then restored=0; fi
+        fi
+        if (( restored )) && healthy && verify_jar; then
+            result=rolled-back
+            mv -T "$state/pending" "$backup/rolled-back" || result=rollback-failed
+        else
+            result=rollback-failed
+        fi
+    fi
+    record "$result" || true
+    exit "$code"
+}
+
+plan() {
+    [[ $(git branch --show-current) == mty-dev ]] || fail "Expected mty-dev"
+    local dirty
+    dirty=$(git status --porcelain)
+    [[ -z $dirty ]] || fail "Server checkout contains local changes"
+    git fetch --no-tags origin mty-dev
+    target=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+    git merge-base --is-ancestor HEAD "$target" || fail "Cannot fast-forward checkout"
+    if [[ -f $state/current ]]; then
+        read -r base < "$state/current"
+        [[ $base =~ ^[0-9a-f]{40}$ ]] || fail "Invalid deployment baseline"
+        git merge-base --is-ancestor "$base" "$target" || fail "Release history diverged"
+    fi
+    if [[ -f $state/pending ]]; then
+        fail "Interrupted deployment or rollback failure: inspect $state/pending first"
+    fi
+    if [[ $mode == --full || $base == none ]]; then
+        backend=1
+        frontend=1
+    else
+        local old_api new_api old_ui new_ui
+        old_api=$(git rev-parse --verify "$base:backend")
+        new_api=$(git rev-parse --verify "$target:backend")
+        old_ui=$(git rev-parse --verify "$base:frontend")
+        new_ui=$(git rev-parse --verify "$target:frontend")
+        if [[ $old_api != "$new_api" ]]; then backend=1; fi
+        if [[ $old_ui != "$new_ui" ]]; then frontend=1; fi
+    fi
+    case $backend$frontend in
+        11) scope=full ;;
+        10) scope=backend ;;
+        01) scope=frontend ;;
+        00) scope=none ;;
+    esac
+    echo "Plan: $scope ($base -> $target)"
+}
+
+release() {
+    mode=${1:-auto}
+    [[ $# -le 1 ]] || fail "Unexpected arguments"
+    case $mode in
+        auto|--plan|--check|--full) ;;
+        *) fail "Usage: deploy-whut-acm [--plan|--check|--full]" ;;
+    esac
+    exec 9>"$lock"
+    flock -n 9 || fail "Another deployment is running"
+    cd "$repo"
+    if [[ $mode == --check ]]; then
+        preflight
+        echo "Runtime checks passed."
+        return
+    fi
+
+    base=none target=unknown scope=unknown backup=-
+    backend=0 frontend=0 jar_changed=0 web_changed=0
+    if [[ $mode != --plan ]]; then
+        mkdir -p -m 0700 "$state" "$archives"
+        trap finish EXIT
+        trap 'exit 1' INT TERM HUP
+    fi
+    plan
+    if [[ $mode == --plan ]]; then return; fi
+
+    git merge --ff-only "$target"
+    [[ $(git rev-parse HEAD) == "$target" ]]
+    if (( backend )); then
+        preflight
+        (cd backend && mvn -B -ntp clean verify)
+        local jars=(backend/target/training-backend-*.jar)
+        [[ ${#jars[@]} == 1 && -s ${jars[0]} ]] || fail "Expected one executable JAR"
+    fi
+    if (( frontend )); then
+        (cd frontend && npm ci && npm test && npm run build)
+        [[ -s frontend/dist/index.html && -s $web/index.html && ! -L $web ]] || fail "Missing frontend"
+        systemctl is-active --quiet nginx
+        nginx -t
+    fi
+
+    if (( backend || frontend )); then
+        backup=$(mktemp -d "$archives/deploy-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXXXX")
+        printf '%s\n' "$base" > "$backup/previous.txt"
+        printf '%s\n' "$target" > "$backup/commit.txt"
+        if (( backend )); then
+            db_backup
+            cp -p "$jar" "$backup/training-backend.jar"
+            cmp "$jar" "$backup/training-backend.jar"
+        fi
+        if (( frontend )); then cp -a "$web" "$backup/frontend"; fi
+    fi
+
+    printf '%s\n' "$target" > "$state/pending"
+    if (( backend )); then
+        jar_changed=1
+        install_jar "${jars[0]}"
+        restart_and_verify
+    fi
+    if (( frontend )); then
+        web_changed=1
+        sync_web frontend/dist
+    fi
+
+    # Only a successful release can advance the baseline; checkout HEAD may already be newer.
+    mv -T "$state/pending" "$state/current"
+    trap - EXIT INT TERM HUP
+    record success || echo 'Warning: could not write history' >&2
+    echo "Deployment successful."
+    if [[ $backup != - ]]; then
+        # Restrict retention to this script's own release directories.
+        find "$archives" -mindepth 1 -maxdepth 1 -type d -name 'deploy-????????T??????Z-????????' \
+            -mtime +30 -exec rm -rf -- {} + || echo "Backup retention failed" >&2
+    fi
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    (( EUID == 0 )) || fail "Run as root"
+    release "$@"
+fi

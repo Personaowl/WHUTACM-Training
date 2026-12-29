@@ -78,7 +78,7 @@ npm run dev
 
 首次部署请按[生产部署指南](docs/deployment.md)配置 Nginx、systemd 和 MySQL。如需启用 Redis，请先阅读[配置说明](docs/performance.md)。[初始化脚本](deploy/setup-redis.sh)仅适用于新安装、由本站独占的空 Redis 实例。
 
-推送到 `mty-dev` 不等于上线。已安装发布脚本的服务器可按[发布与日常运维](docs/operations.md)执行以下操作。该脚本由服务器维护，不随仓库分发。
+推送到 `mty-dev` 不等于上线。已安装发布脚本的服务器可按[发布与日常运维](docs/operations.md)执行以下操作。[发布脚本](deploy/deploy-whut-acm)按上次成功版本增量部署，可先执行 `sudo deploy-whut-acm --plan`。
 
 ```bash
 sudo /usr/local/sbin/deploy-whut-acm

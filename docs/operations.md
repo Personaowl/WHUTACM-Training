@@ -19,13 +19,40 @@ git log --oneline -1 origin/mty-dev
 
 上述命令不会替换正在运行的服务。若要更新源码且本地没有冲突，在 `mty-dev` 分支执行 `git pull --ff-only origin mty-dev`。
 
-正式更新时，若服务器已安装一键发布脚本，执行：
+### 日常增量发布
 
 ```bash
-/usr/local/sbin/deploy-whut-acm
+sudo deploy-whut-acm --plan   # fetch 并比较版本，不合并、不构建、不切换
+sudo deploy-whut-acm --check  # 检查当前服务和镜像，不拉取代码
+sudo deploy-whut-acm          # 正常发布
+sudo deploy-whut-acm --full   # 可选：强制重新构建前后端
 ```
 
-该路径是服务器自装脚本，不在仓库内。运行前核对它指向自己的 origin/mty-dev，并包含构建、数据库/旧产物备份、安装、重启、健康等待及失败回退；不要只根据文件名推断行为。新克隆仓库不会自动提供该命令，未安装时使用部署指南的手工步骤。
+脚本只接受干净的 mty-dev 分支，禁止分叉覆盖，与容器迁移共用发布锁。比较上一次成功版本与远端提交中 backend、frontend 两棵目录树，而不是比较当前 HEAD。没有基准时默认全量。只改文档或部署配置时只快进代码、记录版本，不自动应用环境变更。外部构建参数、根目录依赖或服务器产物被手动更改时使用 --full。
+
+- 前端：npm ci、测试、构建、备份静态文件、校验同步。不重启后端、不重载 Nginx、不触发数据库备份。
+- 后端：检查 Nginx、已安装的运行环境、应用和数据库；容器模式额外离线验证镜像和现有 JAR。Maven clean verify 通过后备份数据库与旧 JAR。安装并重启后复查应用、数据库、Docker 健康状态和容器内外 JAR 校验和。混合发布会先完成双方构建，等后端健康后再更新前端。
+- 失败：构建失败不重启服务；安装阶段只恢复已动过的部分，回退后再次验证。数据库不会自动还原，Flyway 迁移需向后兼容。新发布的产物备份存于 /var/backups/whut-acm/releases/deploy-*，保留 30 天。
+
+```bash
+sudo tail -20 /var/lib/whut-acm-deploy/history.log
+sudo cat /var/lib/whut-acm-deploy/current
+```
+
+记录包含 UTC 时间、结果、发布范围、原/目标提交、耗时和备份目录。若存在 pending，表示切换中断或回退未能确认，脚本将阻止继续发布。先用 history.log 和备份核对前端、JAR 和数据库状态，恢复到 current 对应的版本并通过 --check 后，再将 pending 移至备份目录留存。不要用仓库 HEAD 直接覆盖 current。
+
+### 安装或升级脚本
+
+适用于已有单机站点，要求先完成初始部署、安装数据库备份命令 /usr/local/sbin/backup-whut-acm-db，核对目录及服务名。原生 Java 回退模式也可用。脚本在宿主机执行构建，只部署可信且已审核的提交。先备份旧脚本，再安装经审核的副本，不从 Git 工作树自动覆盖 root 命令。
+
+```bash
+cd /srv/whut-training-team
+bash -n deploy/deploy-whut-acm
+bash deploy/test-deploy.sh  # 在非 root Linux 开发环境运行，需要 git、rsync、flock
+sudo install -o root -g root -m 0700 deploy/deploy-whut-acm /usr/local/sbin/deploy-whut-acm
+sudo deploy-whut-acm --check
+sudo deploy-whut-acm --plan
+```
 
 ## 运行状态检查
 
