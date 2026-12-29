@@ -25,13 +25,43 @@ git log --oneline -1 origin/mty-dev
 /usr/local/sbin/deploy-whut-acm
 ```
 
-该路径是服务器自装脚本，不在仓库内，本次文档同步没有读取服务器脚本，不能保证它与历史版本相同。运行前核对它指向自己的 origin/mty-dev，并包含构建、数据库/旧产物备份、安装、重启、健康等待及失败回退；不要只根据文件名推断行为。新克隆仓库不会自动提供该命令，未安装时使用部署指南的手工步骤。
+该路径是服务器自装脚本，不在仓库内。运行前核对它指向自己的 origin/mty-dev，并包含构建、数据库/旧产物备份、安装、重启、健康等待及失败回退；不要只根据文件名推断行为。新克隆仓库不会自动提供该命令，未安装时使用部署指南的手工步骤。
 
 ## 运行状态检查
 
+### 第八阶段：仅将现有 Spring Boot 服务切换到 Docker
+
+适用于已有 `whut-acm.service` 的 Ubuntu 单机，业务 JAR 和前端产物仍由原发布脚本安装。**不启动第二个后端，不重建 MySQL，不更改前端、Redis、Prometheus 或 Nginx 地址。** 需要 Docker Engine、systemd、curl、flock、可用的原生 Java 21 回退环境和现有备份脚本。首次切换前确认 `/opt/whut-acm/training-backend.jar` 是已验证的发布版本，核对 `/etc/whut-acm/` 下的生产配置和 Redis 配置。
+
+从已核验的仓库版本操作；先检查脚本和镜像摘要再执行：
+
+```bash
+cd /srv/whut-training-team
+sudo docker pull "$(sed -n 's/^image=//p' deploy/backend/run-container.sh)"
+sudo bash deploy/backend/migrate.sh preflight
+# 维护窗口执行，会短暂停机
+sudo bash deploy/backend/migrate.sh switch
+sudo bash deploy/backend/migrate.sh check
+```
+
+- `preflight` 在无网络、无生产凭据的临时容器中检查 JAR 分层，不启动 Spring。切换时与日常发布共用锁，备份数据库、JAR、原服务和发布脚本。旧服务停止后才启用 systemd 覆盖配置；启动、健康检查或 Nginx 配置验证失败时尝试自动恢复原生 Java。
+- `whut-acm.service` 负责启动、优雅停止和异常退出重启；Docker 使用前台运行、退出自动删除的容器，不另设重启策略。Docker 健康标记本身不触发重启。使用主机网络复用回环服务，HTTP 固定监听 127.0.0.1:8080。容器使用宿主机 whut-acm 的非 root UID/GID，只读挂载 JAR，仅日志目录和临时空间可写，内存上限 1792 MiB，JVM 堆上限 1 GiB。资源面板的 JVM 口径可能变成容器限额，主机指标见 Prometheus。
+- 只向 Docker 客户端授予启动权限，不将业务用户加入 docker 组，不给容器挂载 Docker socket。systemd 继续解析原环境文件，按变量名传入；Docker 管理员能够读取容器环境，勿分享完整 inspect 输出。新增变量时同步维护启动脚本白名单。
+- **日常发布仍用 deploy-whut-acm**，应用更新和回退均通过替换 JAR 并重启同一服务生效，不依赖镜像仓库在线。运行脚本安装在 `/usr/local/lib/whut-acm/`，覆盖配置为 `/etc/systemd/system/whut-acm.service.d/50-container.conf`。普通拉代码不会自动更换这些文件。不要清理固定摘要镜像。更新运行时前先用已安装版本对应的脚本回退，再用新版本预检和切换。
+
+仅回退运行环境（保留当前 JAR 和数据）：
+
+```bash
+sudo bash deploy/backend/migrate.sh rollback
+systemctl is-active whut-acm
+curl -fsS http://127.0.0.1:8080/api/health
+```
+
+若 Docker 不可用且无法确认容器已停止，脚本会拒绝并行启动原服务。先恢复 Docker 并核实原容器已退出，切勿重复启动调度任务。
+
 ### 单独容器化 Redis
 
-此方案仅迁移排行榜缓存。MySQL、Nginx 和后端继续由宿主机管理。后端仍连接 `127.0.0.1:6379`，无需迁移业务数据或修改后端连接参数。缓存切换后会重新填充。
+此方案仅迁移排行榜缓存。MySQL 和 Nginx 继续由宿主机管理，后端可采用上面的主机网络容器。后端仍连接 `127.0.0.1:6379`，无需迁移业务数据或修改后端连接参数。缓存切换后会重新填充。
 
 首次迁移的前提：已通过 `deploy/setup-redis.sh` 初始化本站独占的原生 Redis；服务器已安装 Docker、Compose v2 和 redis-cli。请先确认本机 16379 端口空闲，并从仓库根目录执行：
 
