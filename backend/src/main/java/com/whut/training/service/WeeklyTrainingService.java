@@ -9,7 +9,6 @@ import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.WeeklyTrainingRepository;
 import com.whut.training.repository.AtCoderTrackingRepository;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,8 +37,6 @@ public class WeeklyTrainingService {
         this.time = time;
     }
 
-    @Scheduled(fixedDelayString = "${app.weekly-training.roster-delay-ms:1800000}",
-            initialDelayString = "${app.weekly-training.roster-initial-delay-ms:45000}")
     public void captureCurrentRoster() {
         repository.captureRoster(weekStart(time.today()), time.now().toString());
     }

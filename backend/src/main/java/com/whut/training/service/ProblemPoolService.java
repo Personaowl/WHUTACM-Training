@@ -7,7 +7,6 @@ import com.whut.training.repository.ProblemCatalogRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,9 +45,8 @@ public class ProblemPoolService {
     /**
      * 定时同步题库。
      */
-    @Scheduled(cron = "${app.daily-problem.sync-cron:0 0 */6 * * *}", zone = "${app.daily-problem.zone:Asia/Shanghai}")
-    public void syncProblemPoolByScheduler() {
-        syncProblemPoolIfIdle();
+    public int syncProblemPoolByScheduler() {
+        return syncProblemPoolIfIdle();
     }
 
     /**

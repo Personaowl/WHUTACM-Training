@@ -9,7 +9,6 @@ import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.AtCoderTrackingRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -40,10 +39,6 @@ public class AtCoderTrackingService implements AtCoderTrackingUseCase {
         this.timeProvider = timeProvider;
     }
 
-    @Scheduled(
-            fixedDelayString = "${app.atcoder-tracking.fixed-delay-ms:1800000}",
-            initialDelayString = "${app.atcoder-tracking.initial-delay-ms:30000}"
-    )
     public void scheduledSynchronization() {
         try {
             synchronize(false);

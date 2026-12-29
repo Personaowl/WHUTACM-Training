@@ -8,7 +8,6 @@ import com.whut.training.exception.BusinessException;
 import com.whut.training.repository.DailyProblemRepository;
 import com.whut.training.repository.ProblemCatalogRepository;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -59,7 +58,6 @@ public class DailyProblemGenerator {
     /**
      * 定时生成今日题。
      */
-    @Scheduled(cron = "${app.daily-problem.cron:0 5 0 * * *}", zone = "${app.daily-problem.zone:Asia/Shanghai}")
     public void generateDailyProblemByScheduler() {
         LocalDate today = timeProvider.today();
         ensureDailyProblem(today, false, "scheduler");

@@ -22,14 +22,15 @@ public class ContestArchiveJob {
     private final Executor executor;
     private final ContestService schedules;
     private final boolean automatic;
-    private volatile boolean running;
+    private final TaskRunLog runs;
     private volatile Status manual = new Status("IDLE", 0, 0, 0, List.of());
 
     public record Status(String phase, int processed, int total, int incomplete, List<String> failedPlatforms) {}
 
     public ContestArchiveJob(ContestArchiveRepository archive, PublicContestClient client,
                              @Qualifier("contestFetchExecutor") Executor executor, ContestService schedules,
-                             @Value("${contests.warmup-enabled:true}") boolean automatic) {
+                             @Value("${contests.warmup-enabled:true}") boolean automatic, TaskRunLog runs) {
+        this.runs = runs;
         this.archive = archive;
         this.client = client;
         this.executor = executor;
@@ -54,30 +55,27 @@ public class ContestArchiveJob {
     }
 
     private synchronized void start(boolean force) {
-        if (running) {
-            if (force) throw new BusinessException(409, "比赛同步已在运行，请稍后再试");
-            return;
-        }
-        running = true;
-        if (force) manual = new Status("SCHEDULES", 0, 0, 0, List.of());
         try {
-            executor.execute(() -> {
+            runs.submit("archive", force, task -> {
+                if (force) manual = new Status("SCHEDULES", 0, 0, 0, List.of());
+                executor.execute(task);
+            }, () -> {
                 try {
                     if (force) {
                         var failed = schedules.refreshSchedules();
                         manual = new Status("DETAILS", 0, 0, 0, failed);
                     }
-                    refresh(Instant.now(), force);
+                    var result = refresh(Instant.now(), force);
                     if (force) finish("DONE");
+                    return result;
                 } catch (RuntimeException error) {
                     if (force) finish("FAILED");
-                    log.warn("Contest archive sync failed", error);
-                } finally { running = false; }
+                    throw error;
+                }
             });
-        } catch (RuntimeException error) {
-            if (force) finish("FAILED");
-            running = false;
-            throw new BusinessException(503, "比赛同步队列繁忙，请稍后再试");
+        } catch (BusinessException error) {
+            if (force && error.getCode() == 503) finish("FAILED");
+            throw error;
         }
     }
 
@@ -85,7 +83,8 @@ public class ContestArchiveJob {
         manual = new Status(phase, manual.processed(), manual.total(), manual.incomplete(), manual.failedPlatforms());
     }
 
-    void refresh(Instant time, boolean force) {
+    TaskRunLog.Result refresh(Instant time, boolean force) {
+        int incomplete = 0;
         long now = time.getEpochSecond();
         var local = time.atZone(ZoneId.of("Asia/Shanghai"));
         var daily = local.toLocalDate().atTime(5, 0).atZone(local.getZone());
@@ -113,12 +112,16 @@ public class ContestArchiveJob {
                 snapshot = new Snapshot(null, null);
             }
             archive.update(contest, snapshot, now);
+            if (snapshot.problems() == null ||
+                    (!"NOWCODER".equals(contest.platform()) && snapshot.results() == null)) incomplete++;
             if (force) {
-                boolean missing = snapshot.problems() == null ||
-                        (!"NOWCODER".equals(contest.platform()) && snapshot.results() == null);
                 manual = new Status("DETAILS", manual.processed() + 1, contests.size(),
-                        manual.incomplete() + (missing ? 1 : 0), manual.failedPlatforms());
+                        incomplete, manual.failedPlatforms());
             }
         }
+        int failures = force ? manual.failedPlatforms().size() : 0;
+        if (incomplete + failures > 0) return new TaskRunLog.Result("PARTIAL",
+                "赛程获取失败 " + failures + " 个平台，详情不完整 " + incomplete + " 场");
+        return TaskRunLog.Result.ok("已处理 " + contests.size() + " 场比赛");
     }
 }

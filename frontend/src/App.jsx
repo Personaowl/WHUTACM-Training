@@ -26,6 +26,7 @@ const AdminWeeklyTrainingPage = lazy(() => import("./pages/admin/AdminWeeklyTrai
 const AdminWeeklyRecordsPage = lazy(() => import("./pages/admin/AdminWeeklyRecordsPage"));
 const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage"));
 const AdminSystemPage = lazy(() => import("./pages/admin/AdminSystemPage"));
+const AdminTasksPage = lazy(() => import("./pages/admin/AdminTasksPage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 function AuthGuard({ children }) {
@@ -100,6 +101,7 @@ export default function App() {
         <Route path="/admin/daily" element={<AdminGuard><AdminDailyPage /></AdminGuard>} />
         <Route path="/admin/users" element={<AdminGuard><AdminUsersPage /></AdminGuard>} />
         <Route path="/admin/system" element={<AdminGuard superOnly><AdminSystemPage /></AdminGuard>} />
+        <Route path="/admin/tasks" element={<AdminGuard superOnly><AdminTasksPage /></AdminGuard>} />
         <Route path="/admin/team-training" element={<AdminGuard><AdminTeamTrainingPage /></AdminGuard>} />
       </Route>
 

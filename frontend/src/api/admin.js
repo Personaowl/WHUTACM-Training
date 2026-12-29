@@ -41,6 +41,14 @@ export async function changeUserRole(userId, role) {
   return res.data;
 }
 
+export async function getManagedTasks(signal) {
+  return (await http.get("/api/admin/system/tasks", { headers: authHeaders(), signal })).data;
+}
+
+export async function triggerTask(key) {
+  return (await http.post("/api/admin/system/tasks/" + encodeURIComponent(key) + "/run", null, { headers: authHeaders() })).data;
+}
+
 export async function updateSchoolProfile(userId, fields) {
   const res = await http.patch(`/api/admin/users/${userId}/school-profile`, fields, { headers: authHeaders() });
   return res.data;

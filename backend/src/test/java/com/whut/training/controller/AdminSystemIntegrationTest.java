@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -81,6 +82,17 @@ class AdminSystemIntegrationTest {
         for (String endpoint : new String[]{"metrics", "env", "beans", "configprops"}) {
             mvc.perform(get("/actuator/" + endpoint)).andExpect(status().isNotFound());
         }
+    }
+
+    @Test void tasksRequireSuperAdminAndRejectUnregisteredKeys() throws Exception {
+        String path = "/api/admin/system/tasks";
+        String admin = token(UserRole.ADMIN);
+        mvc.perform(get(path).header("Authorization", admin)).andExpect(status().isForbidden());
+        mvc.perform(post(path + "/daily/run").header("Authorization", admin)).andExpect(status().isForbidden());
+        String root = token(UserRole.SUPER_ADMIN);
+        mvc.perform(get(path).header("Authorization", root)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(5));
+        mvc.perform(post(path + "/bot/run").header("Authorization", root)).andExpect(status().isNotFound());
     }
 
     private String token(UserRole role) {

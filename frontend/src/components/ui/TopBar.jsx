@@ -27,6 +27,7 @@ const PAGE_NAMES = {
   "/admin/daily": "题目与题单管理",
   "/admin/users": "用户管理",
   "/admin/system": "系统监控",
+  "/admin/tasks": "任务中心",
 };
 
 export default function TopBar({ onMenuToggle, menuOpen }) {

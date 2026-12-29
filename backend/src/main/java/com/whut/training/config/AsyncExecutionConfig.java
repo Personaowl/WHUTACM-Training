@@ -36,6 +36,11 @@ public class AsyncExecutionConfig {
         return executor("contest-fetch-", 4, 16);
     }
 
+    @Bean
+    public Executor opsExecutor() {
+        return executor("ops-", 2, 4);
+    }
+
     private ThreadPoolTaskExecutor executor(String prefix, int workers, int queueCapacity) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(workers);

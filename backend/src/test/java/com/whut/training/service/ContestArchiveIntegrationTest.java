@@ -27,6 +27,7 @@ class ContestArchiveIntegrationTest {
     @Autowired UserRepository users;
     @Autowired UpsolvePlanService plans;
     @Autowired JdbcTemplate jdbc;
+    @Autowired TaskRunLog runs;
 
     private UpcomingContestItem item(String id, long end) {
         return new UpcomingContestItem("CODEFORCES", id, "Contest", "CF",
@@ -82,12 +83,13 @@ class ContestArchiveIntegrationTest {
         var client = mock(PublicContestClient.class);
         when(client.fetch(eq("CODEFORCES"),eq("10005"),anySet())).thenThrow(new java.io.IOException());
         var tasks = new java.util.ArrayDeque<Runnable>();
-        var job = new ContestArchiveJob(archive,client,tasks::add,schedules,true);
+        var job = new ContestArchiveJob(archive,client,tasks::add,schedules,true,runs);
         assertThat(job.syncNow().phase()).isEqualTo("SCHEDULES");
         assertThatThrownBy(job::syncNow).isInstanceOf(com.whut.training.exception.BusinessException.class);
         job.schedule();
         assertThat(tasks).hasSize(1);
         tasks.remove().run();
+        assertThat(runs.history("archive").get(0).state()).isEqualTo("PARTIAL");
         assertThat(job.status()).isEqualTo(new ContestArchiveJob.Status("DONE",1,1,1,List.of("LUOGU")));
         verify(client).fetch(eq("CODEFORCES"),eq("10005"),anySet());
         assertThat(service.detail("CODEFORCES","10005",-1).problems()).hasSize(1);
@@ -100,7 +102,7 @@ class ContestArchiveIntegrationTest {
         var client = mock(PublicContestClient.class);
         when(client.fetch(eq("CODEFORCES"),eq("10004"),anySet()))
                 .thenReturn(new Snapshot(List.of(new Problem("A","test", c.url()+"/problem/A",null,null)), List.of()));
-        var job = new ContestArchiveJob(archive,client,Runnable::run,mock(ContestService.class),true);
+        var job = new ContestArchiveJob(archive,client,Runnable::run,mock(ContestService.class),true,runs);
         job.refresh(time,false);
         job.refresh(time.plusSeconds(100),false);
         job.refresh(time.plusSeconds(480),false);
