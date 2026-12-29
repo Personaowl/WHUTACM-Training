@@ -1,5 +1,7 @@
 package com.whut.training.repository;
 
+import com.whut.training.cache.CacheRevisions;
+import com.whut.training.cache.TrainingCaches;
 import com.whut.training.domain.entity.CfProblem;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -9,8 +11,6 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 
 /** Shared local CF catalog, random selection and revision-aware tag cache. */
 @Repository
@@ -23,9 +23,8 @@ public class ProblemCatalogRepository {
             """;
 
     private final JdbcTemplate jdbcTemplate;
-    private final Object practiceTagsLock = new Object();
-    private final AtomicLong practiceTagsRevision = new AtomicLong();
-    private volatile PracticeTagsCache practiceTagsCache;
+    private final CacheRevisions revisions;
+    private final TrainingCaches caches;
 
     private final RowMapper<CfProblem> cfProblemRowMapper = (rs, rowNum) -> new CfProblem(
             rs.getString("problem_key"),
@@ -40,7 +39,9 @@ public class ProblemCatalogRepository {
             rs.getString("source_url")
     );
 
-    public ProblemCatalogRepository(JdbcTemplate jdbcTemplate) {
+    public ProblemCatalogRepository(JdbcTemplate jdbcTemplate, CacheRevisions revisions, TrainingCaches caches) {
+        this.revisions = revisions;
+        this.caches = caches;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -95,8 +96,7 @@ public class ProblemCatalogRepository {
                     }
             );
         } finally {
-            practiceTagsRevision.incrementAndGet();
-            practiceTagsCache = null;
+            revisions.catalogChanged();
         }
         return problems.size();
     }
@@ -222,26 +222,8 @@ public class ProblemCatalogRepository {
      * 从本地题库汇总可用于筛选的标签。
      */
     public List<String> findAvailableProblemTags() {
-        PracticeTagsCache cached = practiceTagsCache;
-        long revision = practiceTagsRevision.get();
-        if (cached != null && cached.revision() == revision && System.nanoTime() < cached.expiresAtNanos()) {
-            return cached.tags();
-        }
-        synchronized (practiceTagsLock) {
-            cached = practiceTagsCache;
-            revision = practiceTagsRevision.get();
-            if (cached != null && cached.revision() == revision && System.nanoTime() < cached.expiresAtNanos()) {
-                return cached.tags();
-            }
-            List<String> tags = loadAvailableProblemTags();
-            if (revision == practiceTagsRevision.get()) {
-                practiceTagsCache = new PracticeTagsCache(tags, revision, System.nanoTime() + TimeUnit.MINUTES.toNanos(1));
-            }
-            return tags;
-        }
+        return caches.practiceTags(this::loadAvailableProblemTags);
     }
-
-    private record PracticeTagsCache(List<String> tags, long revision, long expiresAtNanos) { }
 
     private List<String> loadAvailableProblemTags() {
         List<String> tagRows = jdbcTemplate.queryForList(

@@ -1,5 +1,8 @@
 package com.whut.training.service.impl;
 
+import com.whut.training.cache.CacheRevisions;
+import com.whut.training.cache.TrainingCaches;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import com.whut.training.common.TimeProvider;
 import com.whut.training.repository.DailyProblemRepository;
 import com.whut.training.service.DailyProblemService;
@@ -31,12 +34,13 @@ class HomeServiceImplTest {
         when(dailyProblemService.ensureTodaySlots()).thenReturn(true);
         when(dailyProblemRepository.findCurrentDailySlotsByDate(today)).thenReturn(List.of());
 
+        var revisions = new CacheRevisions();
         HomeServiceImpl service = new HomeServiceImpl(
                 leaderboardService,
                 dailyProblemRepository,
                 dailyProblemService,
                 timeProvider,
-                5_000
+                new TrainingCaches(revisions, 5_000, 3_000)
         );
 
         var first = service.getOverview(999);
@@ -46,8 +50,21 @@ class HomeServiceImplTest {
         assertThat(first.getTotalUsers()).isEqualTo(12);
         verify(leaderboardService, times(1)).getTop(50, 0);
         verify(dailyProblemRepository, times(1)).countActiveUsers(7);
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            assertThat(service.getOverview(999)).isNotSameAs(first);
+        } finally {
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
+        assertThat(service.getOverview(999)).isSameAs(first);
+        revisions.dailyChanged();
+        var redrawn = service.getOverview(999);
+        assertThat(redrawn).isNotSameAs(first);
+        revisions.rankingChanged();
+        var updated = service.getOverview(999);
+        assertThat(updated).isNotSameAs(redrawn);
         when(timeProvider.today()).thenReturn(today.plusDays(1));
-        assertThat(service.getOverview(999)).isNotSameAs(first);
+        assertThat(service.getOverview(999)).isNotSameAs(updated);
         verify(dailyProblemRepository).findCurrentDailySlotsByDate(today.plusDays(1));
     }
 }

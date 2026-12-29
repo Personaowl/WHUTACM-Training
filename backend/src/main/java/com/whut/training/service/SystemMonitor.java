@@ -60,7 +60,8 @@ public class SystemMonitor {
                         gauge("hikaricp.connections.pending")), api(),
                 new Queue(gauge("training.cf.pending"), mean("training.cf.wait"), mean("training.cf.execution"),
                         timeouts == null ? null : timeouts.count()),
-                List.of(cache("home"), cache("cf-profile")), schedules.snapshot(), redis.stats(), checkIns.stats());
+                List.of(cache("home"), cache("cf-profile"), cache("ranking-pages"), cache("ranking-total"),
+                        cache("practice-tags")), schedules.snapshot(), redis.stats(), checkIns.stats());
     }
 
     private Space space(long used, long total) {

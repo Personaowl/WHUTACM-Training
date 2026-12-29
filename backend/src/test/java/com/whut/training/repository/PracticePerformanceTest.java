@@ -1,5 +1,9 @@
 package com.whut.training.repository;
 
+import com.whut.training.cache.CacheRevisions;
+import com.whut.training.cache.TrainingCaches;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import com.whut.training.domain.entity.CfProblem;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,10 +28,22 @@ class PracticePerformanceTest {
                   contest_id INT,problem_index VARCHAR(16),name VARCHAR(255),rating INT,tags VARCHAR(1000),
                   is_interactive INT,source_contest_id INT,solved_count INT,source_url VARCHAR(1000),last_synced_at VARCHAR(64))
                 """);
-        repository=new ProblemCatalogRepository(jdbc);
+        var revisions = new CacheRevisions();
+        repository = new ProblemCatalogRepository(jdbc, revisions, new TrainingCaches(revisions, 3000, 3000));
         repository.upsertProblems(List.of(problem("A",800,"math"),problem("B",1800,"dp,math"),problem("C",1900,"dp"),problem("D",3500,"digit dp")));
         clearInvocations(jdbc);
     }
+    @Test void rollbackKeepsCommittedTagsAndDoesNotPublishChanges() {
+        var before = repository.findAvailableProblemTags();
+        var tx = new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource()));
+        tx.executeWithoutResult(status -> {
+            repository.upsertProblems(List.of(problem("E", 1200, "graphs")));
+            assertThat(repository.findAvailableProblemTags()).contains("graphs");
+            status.setRollbackOnly();
+        });
+        assertThat(repository.findAvailableProblemTags()).isSameAs(before).doesNotContain("graphs");
+    }
+
     @Test void practicePreservesRangeAndAllTagsWithoutRandomSorting() {
         for(int n=0;n<10;n++) assertThat(repository.findRandomProblem(800,3500,List.of("DP","math")).orElseThrow().problemKey()).isEqualTo("123-B");
         assertThat(repository.findRandomProblem(800,800).orElseThrow().problemKey()).isEqualTo("123-A");

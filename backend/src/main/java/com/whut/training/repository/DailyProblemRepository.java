@@ -1,6 +1,7 @@
 package com.whut.training.repository;
 
 import com.whut.training.common.TimeProvider;
+import com.whut.training.cache.CacheRevisions;
 import com.whut.training.domain.dto.DailyHeatmapItem;
 import com.whut.training.domain.dto.DailyProblemHistoryItem;
 import com.whut.training.domain.entity.CfProblem;
@@ -31,6 +32,7 @@ public class DailyProblemRepository {
 
     private final JdbcTemplate jdbcTemplate;
     private final TimeProvider timeProvider;
+    private final CacheRevisions revisions;
     private final RowMapper<DailyProblem> dailyProblemRowMapper = (rs, rowNum) -> new DailyProblem(
             rs.getLong("id"),
             LocalDate.parse(rs.getString("date")),
@@ -70,7 +72,8 @@ public class DailyProblemRepository {
      *
      * @param jdbcTemplate JDBC 模板。
      */
-    public DailyProblemRepository(JdbcTemplate jdbcTemplate, TimeProvider timeProvider) {
+    public DailyProblemRepository(JdbcTemplate jdbcTemplate, TimeProvider timeProvider, CacheRevisions revisions) {
+        this.revisions = revisions;
         this.jdbcTemplate = jdbcTemplate;
         this.timeProvider = timeProvider;
     }
@@ -98,11 +101,13 @@ public class DailyProblemRepository {
      * @return 本次失效的题位记录数。
      */
     public int markActiveSlotsRedrawn(LocalDate date, String slot) {
-        return jdbcTemplate.update(
+        int changed = jdbcTemplate.update(
                 "UPDATE daily_problem_slot SET is_redrawn = 1 WHERE date = ? AND slot = ? AND is_redrawn = 0",
                 date.toString(),
                 slot
         );
+        if (changed > 0) revisions.dailyChanged();
+        return changed;
     }
 
     /**
@@ -159,6 +164,7 @@ public class DailyProblemRepository {
             return statement;
         }, keyHolder);
         Long id = keyHolder.getKey() == null ? null : keyHolder.getKey().longValue();
+        revisions.dailyChanged();
         return new DailyProblemSlot(
                 id,
                 date,
@@ -179,6 +185,7 @@ public class DailyProblemRepository {
      */
     public void deleteDailySlotsByDate(LocalDate date) {
         jdbcTemplate.update("DELETE FROM daily_problem_slot WHERE date = ?", date.toString());
+        revisions.dailyChanged();
     }
 
     /**
@@ -332,6 +339,7 @@ public class DailyProblemRepository {
                 OffsetDateTime.now().toString(),
                 score
         );
+        revisions.dailyChanged();
     }
 
     public void insertMakeup(Long userId, LocalDate date, String slot, String problemKey, Long submissionId) {
@@ -340,6 +348,7 @@ public class DailyProblemRepository {
                     (user_id, date, slot, problem_key, submission_id, verdict, checked_at, score, is_makeup)
                 VALUES (?, ?, ?, ?, ?, 'OK', ?, 0, 1)
                 """, userId, date.toString(), slot, problemKey, submissionId, OffsetDateTime.now().toString());
+        revisions.dailyChanged();
     }
 
     public boolean usedSubmission(Long userId, Long submissionId) {
@@ -385,6 +394,7 @@ public class DailyProblemRepository {
                 OffsetDateTime.now().toString(),
                 score
         );
+        revisions.rankingChanged();
     }
 
     public void upsertUserDailyStatus(Long userId, LocalDate date, Long submissionId, String verdict, int score) {
@@ -405,12 +415,13 @@ public class DailyProblemRepository {
                 OffsetDateTime.now().toString(),
                 score
         );
+        revisions.rankingChanged();
     }
 
         /**
          * 更新已有的用户当日打卡记录（用于当日得分被更高的提交覆盖）。
          */
-        public void updateUserDailyStatus(Long userId, LocalDate date, Long submissionId, String verdict, int score) {
+    public void updateUserDailyStatus(Long userId, LocalDate date, Long submissionId, String verdict, int score) {
         jdbcTemplate.update(
             "UPDATE user_daily_status SET submission_id = ?, verdict = ?, checked_at = ?, score = ? WHERE user_id = ? AND date = ?",
             submissionId,
@@ -420,7 +431,8 @@ public class DailyProblemRepository {
             userId,
             date.toString()
         );
-        }
+        revisions.rankingChanged();
+    }
 
     /**
      * 查询用户在指定区间的每日题历史。

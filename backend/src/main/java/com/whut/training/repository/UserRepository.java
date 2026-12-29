@@ -1,5 +1,6 @@
 package com.whut.training.repository;
 
+import com.whut.training.cache.CacheRevisions;
 import com.whut.training.domain.dto.AdminUserDirectoryEntry;
 import com.whut.training.domain.dto.LeaderboardItem;
 import com.whut.training.domain.entity.User;
@@ -20,20 +21,7 @@ import java.util.Optional;
 public class UserRepository {
 
     private final JdbcTemplate jdbcTemplate;
-    private final java.util.concurrent.atomic.AtomicLong rankingVersion = new java.util.concurrent.atomic.AtomicLong();
-
-    public long rankingVersion() { return rankingVersion.get(); }
-
-    /** Invalidate both before and after transaction completion; never cache an intermediate write. */
-    public void invalidateRanking() {
-        rankingVersion.incrementAndGet();
-        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
-            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                    new org.springframework.transaction.support.TransactionSynchronization() {
-                        @Override public void afterCompletion(int status) { rankingVersion.incrementAndGet(); }
-                    });
-        }
-    }
+    private final CacheRevisions revisions;
 
     private static final String SELECT_COLUMNS =
             "id, username, email, password, role, uid, codeforces_rating, max_rating, is_online, last_online_time_seconds, avatar_url, avatar_customized, total_points, display_name, real_name, college, class_name, bio, " +
@@ -85,7 +73,8 @@ public class UserRepository {
         return u;
     };
 
-    public UserRepository(JdbcTemplate jdbcTemplate) {
+    public UserRepository(JdbcTemplate jdbcTemplate, CacheRevisions revisions) {
+        this.revisions = revisions;
         this.jdbcTemplate = jdbcTemplate;
     }
 
@@ -127,7 +116,7 @@ public class UserRepository {
                     user.getUsername()
             );
             user.setId(id);
-            invalidateRanking();
+            revisions.rankingChanged();
             return user;
         }
 
@@ -161,13 +150,13 @@ public class UserRepository {
                 !Boolean.FALSE.equals(user.getShowProblemTags()),
                 user.getId()
         );
-        invalidateRanking();
+        revisions.rankingChanged();
         return user;
     }
 
     public void incrementTotalPoints(Long userId, int delta) {
         jdbcTemplate.update("UPDATE users SET total_points = total_points + ? WHERE id = ?", delta, userId);
-        invalidateRanking();
+        revisions.rankingChanged();
     }
 
     /** Serialize score ledger writes in a short database transaction, after external validation. */
@@ -388,7 +377,7 @@ public class UserRepository {
 
     public void updateRole(Long userId, String newRole) {
         jdbcTemplate.update("UPDATE users SET role = ? WHERE id = ?", newRole, userId);
-        invalidateRanking();
+        revisions.rankingChanged();
     }
 
     public void updateSchoolProfile(Long userId, String realName, String college, String className) {
@@ -400,12 +389,12 @@ public class UserRepository {
                 WHERE id = ?
                 """, realName == null ? null : realName.strip(),
                 college == null ? null : college.strip(), className == null ? null : className.strip(), userId);
-        invalidateRanking();
+        revisions.rankingChanged();
     }
 
     public void updateMemberType(Long userId, MemberType memberType) {
         jdbcTemplate.update("UPDATE users SET member_type = ? WHERE id = ?", memberType.name(), userId);
-        invalidateRanking();
+        revisions.rankingChanged();
     }
 
     public void insertRoleChangeLog(Long targetUserId, Long changedBy, String fromRole, String toRole) {

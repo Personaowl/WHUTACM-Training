@@ -6,6 +6,13 @@ import { useState } from "react";
 import "./AdminSystemPage.css";
 
 const names = { CODEFORCES: "Codeforces", ATCODER: "AtCoder", NOWCODER: "牛客", LUOGU: "洛谷" };
+const cacheNames = {
+  home: "首页概览",
+  "cf-profile": "CF 资料",
+  "ranking-pages": "排行榜分页",
+  "ranking-total": "排行榜人数",
+  "practice-tags": "练习标签",
+};
 const number = value => Number.isFinite(value) ? value.toLocaleString("zh-CN", { maximumFractionDigits: 1 }) : "—";
 const millis = value => value == null ? "暂无样本" : number(value) + " ms";
 function bytes(value) {
@@ -127,7 +134,7 @@ function Snapshot({ data, paused, refreshKey }) {
       </section>
       <Stats title="本地缓存 · 查询命中率" rows={data.caches.map(({ name, hits, misses }) => {
         const total = hits + misses;
-        return [name === "home" ? "首页概览" : "CF 资料", total
+        return [cacheNames[name] ?? name, total
           ? `${number(hits * 100 / total)}%（${number(hits)} / ${number(total)}）` : "暂无样本"];
       })} />
       {data.redis && <RedisStats redis={data.redis} />}
