@@ -44,3 +44,21 @@
 .admin-operations [data-state="SUCCESS"] { color: var(--mint-ink); }
 .admin-operations [data-state="PARTIAL"], .admin-operations [data-state="SKIPPED"] { color: var(--amber-ink); }
 .admin-operations :is([role="alert"], [data-state="FAILED"], [data-state="INTERRUPTED"]) { color: var(--danger-ink); }
+.audit-search { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.audit-search label { display: grid; gap: 6px; min-width: 0; flex: 1 1 150px; font-weight: 600; }
+.audit-search :is(select, input) { min-width: 0; width: 100%; }
+.audit-search button[type="submit"] { color: white; background: var(--action-fill); border-color: var(--action-line); }
+.admin-operations .audit-search button[type="submit"]:hover { background: var(--action-hover); }
+.audit-records { margin: 20px 0; padding: 0; list-style: none; }
+.audit-records li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  align-items: center;
+  gap: 12px;
+  padding: 16px 10px;
+  border-top: 1px solid var(--line);
+}
+.audit-records li:nth-child(odd) { background: var(--surface-subtle); }
+.audit-records li > div { display: grid; gap: 5px; }
+.audit-records a { color: var(--accent-strong); font-weight: 650; }
+.audit-records a:hover { text-decoration: underline; }

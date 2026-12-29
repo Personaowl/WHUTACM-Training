@@ -19,8 +19,9 @@ class TrainingMigrationsTest {
     @Test void createsEmptySchemaAndValidatesOnRestart() {
         migrations.migrate(flyway);
         migrations.migrate(flyway);
-        assertThat(flyway.info().applied()).hasSize(3);
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("3");
+        assertThat(flyway.info().applied()).hasSize(4);
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("4");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM managed_task_run", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM daily_check_in_job", Integer.class)).isZero();
     }

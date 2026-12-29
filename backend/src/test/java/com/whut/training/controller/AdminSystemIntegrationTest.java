@@ -20,6 +20,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -94,6 +96,52 @@ class AdminSystemIntegrationTest {
                 .andExpect(jsonPath("$.data.length()").value(5));
         mvc.perform(post(path + "/bot/run").header("Authorization", root)).andExpect(status().isNotFound());
     }
+
+    @Test void adminActionsAreTraceableButPrivateFieldsAreNeverIncluded() throws Exception {
+        var member = users.save(new User(null, "private-fixture", null, "hash", UserRole.USER));
+        String account = "/api/admin/users/" + member.getId();
+        String audit = "/api/admin/system/audit";
+        String admin = token(UserRole.ADMIN);
+        String root = token(UserRole.SUPER_ADMIN);
+        mvc.perform(get(audit)).andExpect(status().isUnauthorized());
+        mvc.perform(get(audit).header("Authorization", admin)).andExpect(status().isForbidden());
+        mvc.perform(put(account + "/member-type").header("Authorization", admin)
+                .contentType("application/json").content("{\"memberType\":\"ACTIVE_TEAM\"}")).andExpect(status().isOk());
+        mvc.perform(patch(account + "/school-profile").header("Authorization", admin)
+                .contentType("application/json").content("{\"realName\":\"PrivateName\",\"college\":\"PrivateSchool\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(put(account + "/member-type").header("Authorization", admin)
+                .contentType("application/json").content("{\"memberType\":\"PrivateValue\"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(audit).header("Authorization", root).param("category", "成员")
+                        .param("actor", admin.substring(admin.lastIndexOf('-') + 1)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$.data.entries.length()").value(3))
+                .andExpect(jsonPath("$.data.entries[0].status").value(400))
+                .andExpect(jsonPath("$.data.entries[1].summary").value("姓名已填写；学院已填写"))
+                .andExpect(jsonPath("$.data.entries[2].summary").value("身份：REGULAR → ACTIVE_TEAM"))
+                .andExpect(jsonPath("$.data.entries[2].target").value("用户 #" + member.getId()))
+                .andExpect(content().string(not(containsString("Private"))))
+                .andExpect(content().string(not(containsString("monitor-token"))));
+    }
+
+    @Test void auditPaginatesByIdAndFiltersByActorAndDay() {
+        var actor = users.save(new User(null, "audit-test", null, "hash", UserRole.ADMIN));
+        for (int i = 0; i < 26; i++) {
+            var operation = auditLog.begin(actor, "训练", "测试", "#" + i);
+            auditLog.finish(operation, 200, "完成");
+        }
+        var first = auditLog.read("训练", actor.getId(), null, null);
+        org.assertj.core.api.Assertions.assertThat(first.more()).isTrue();
+        var last = first.entries().get(24);
+        var date = Instant.ofEpochMilli(last.created()).atZone(java.time.ZoneId.of("Asia/Shanghai")).toLocalDate();
+        var second = auditLog.read(null, actor.getId(), date, last.id());
+        org.assertj.core.api.Assertions.assertThat(second.entries()).hasSize(1);
+        org.assertj.core.api.Assertions.assertThat(second.entries().get(0).target()).isEqualTo("#0");
+        org.assertj.core.api.Assertions.assertThat(auditLog.read(null, actor.getId(), date.minusDays(1), null).entries()).isEmpty();
+    }
+
+    @Autowired com.whut.training.service.AdminAudit auditLog;
 
     private String token(UserRole role) {
         var user = users.save(new User(null, "monitor" + role, null, "hash", role));

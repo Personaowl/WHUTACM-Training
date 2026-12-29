@@ -1,5 +1,6 @@
 import {
   CalendarCheck2,
+  ScrollText,
   ListChecks,
   CalendarRange,
   CalendarClock,
@@ -50,6 +51,7 @@ const ADMIN_ITEMS = [
   { to: "/admin/daily", label: "题目与题单管理", icon: Settings2 },
   { to: "/admin/users", label: "用户管理", icon: Users },
   { to: "/admin/system", label: "系统监控", icon: Activity, superOnly: true },
+  { to: "/admin/audit", label: "操作审计", icon: ScrollText, superOnly: true },
   { to: "/admin/tasks", label: "任务中心", icon: ListChecks, superOnly: true },
 ];
 

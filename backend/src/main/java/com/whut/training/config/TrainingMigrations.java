@@ -29,7 +29,7 @@ public class TrainingMigrations implements FlywayMigrationStrategy {
             adopt = !tables.isEmpty() && !tables.contains(config.getTable().toLowerCase(Locale.ROOT));
             if (adopt) {
                 if (!"1".equals(config.getBaselineVersion().toString()) || tables.contains("daily_check_in_job")
-                        || tables.contains("managed_task_run")) {
+                        || tables.contains("managed_task_run") || tables.contains("admin_audit")) {
                     throw new IllegalStateException("Unexpected migration state; refusing to baseline");
                 }
                 verifyLegacySchema(connection);

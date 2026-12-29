@@ -41,6 +41,10 @@ export async function changeUserRole(userId, role) {
   return res.data;
 }
 
+export async function getAudit(params, signal) {
+  return (await http.get("/api/admin/system/audit", { params, headers: authHeaders(), signal })).data;
+}
+
 export async function getManagedTasks(signal) {
   return (await http.get("/api/admin/system/tasks", { headers: authHeaders(), signal })).data;
 }
