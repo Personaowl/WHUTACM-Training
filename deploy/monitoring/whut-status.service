@@ -1,0 +1,12 @@
+[Unit]
+Description=Collect WHUT training service status
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/whut-acm/collect-status.sh
+TimeoutStartSec=40
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/whut-status

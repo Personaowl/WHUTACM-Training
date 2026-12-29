@@ -58,3 +58,7 @@ docker compose up -d
 ```
 
 验收：确认 Grafana 健康、匿名访问仪表盘 API 返回 401；登录后确认主机和站点都有样本、HTTPS 探测为 1，且容器没有反复重启。
+
+## 主机只读摘要
+
+在宿主机安装 deploy/monitoring/collect-status.sh 到 /usr/local/lib/whut-acm（root 0755），将同目录 whut-status.service、whut-status.timer 安装到 /etc/systemd/system。创建 /var/lib/whut-status（root:whut-acm 0750），daemon-reload 后 enable --now whut-status.timer。更新已安装的 run-container.sh 并重启后端以只读挂载摘要目录。禁止挂载 Docker socket。定时器每分钟采集固定服务，150 秒以上标为过期。MySQL 指标来自 performance_schema 的业务库摘要，RabbitMQ 只统计周报，部署记录仅解析固定字段。关闭采集不会阻断业务。

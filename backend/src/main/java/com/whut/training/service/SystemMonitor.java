@@ -34,10 +34,12 @@ public class SystemMonitor {
     public record Pool(Double active, Double max, Double pending) {}
     public record Queue(Double pending, Double waitMs, Double executionMs, Double timeouts) {}
     public record Cache(String name, Long hits, Long misses) {}
+    public record Gc(long count, long elapsedMs) {}
     public record Snapshot(Instant sampledAt, long uptimeSeconds, int processors, Double cpu,
                            Memory memory, Space heap, Space disk, int threads, Pool pool, Api api,
                            Queue cf, List<Cache> caches, List<ScheduleGuard.Source> schedules,
-                           RedisRankingCache.Stats redis, DailyCheckInJobService.Stats checkIns) {}
+                           RedisRankingCache.Stats redis, DailyCheckInJobService.Stats checkIns, Gc gc, HostStatus host,
+                           Double acquireMs) {}
 
     public Snapshot snapshot() {
         var os = ManagementFactory.getOperatingSystemMXBean();
@@ -61,7 +63,17 @@ public class SystemMonitor {
                 new Queue(gauge("training.cf.pending"), mean("training.cf.wait"), mean("training.cf.execution"),
                         timeouts == null ? null : timeouts.count()),
                 List.of(cache("home"), cache("cf-profile"), cache("ranking-pages"), cache("ranking-total"),
-                        cache("practice-tags")), schedules.snapshot(), redis.stats(), checkIns.stats());
+                        cache("practice-tags")), schedules.snapshot(), redis.stats(), checkIns.stats(),
+                gc(), HostStatus.read(), mean("hikaricp.connections.acquire"));
+    }
+
+    private Gc gc() {
+        long count = 0, elapsed = 0;
+        for (var bean : ManagementFactory.getGarbageCollectorMXBeans()) {
+            count += Math.max(0, bean.getCollectionCount());
+            elapsed += Math.max(0, bean.getCollectionTime());
+        }
+        return new Gc(count, elapsed);
     }
 
     private Space space(long used, long total) {

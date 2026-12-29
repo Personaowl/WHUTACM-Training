@@ -29,6 +29,10 @@ common=(--rm --pull=never --init --user "$uid:$gid" --read-only
         --mount "type=bind,src=$jar,dst=/training.jar,readonly"
         --entrypoint java)
 
+if [[ -d /var/lib/whut-status ]]; then
+    common+=(--mount type=bind,src=/var/lib/whut-status,dst=/run/whut-status,readonly)
+fi
+
 if [[ $1 == check ]]; then
     # No Spring startup, credentials or network, even with the live JAR.
     docker run "${common[@]}" --network none "$image" -Djarmode=tools -jar /training.jar list-layers |

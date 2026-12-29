@@ -93,17 +93,83 @@ function RedisStats({ redis }) {
   );
 }
 
+const serviceNames = {
+  "whut-acm-backend": "Spring Boot", "whut-cache-redis-1": "Redis",
+  "whut-messaging-rabbit-1": "RabbitMQ", "whut-monitoring-prometheus-1": "Prometheus",
+  "whut-monitoring-grafana-1": "Grafana", "whut-monitoring-node-1": "Node Exporter",
+  "whut-monitoring-probe-1": "Blackbox Exporter",
+};
+const statuses = {
+  healthy: "健康", running: "运行中", unhealthy: "不健康", starting: "启动中",
+  restarting: "重启中", exited: "已停止", dead: "异常退出", paused: "已暂停", created: "未启动",
+};
+const results = { success: "发布成功", failed: "发布失败", "rolled-back": "已回滚", "rollback-failed": "回滚失败", baseline: "初始版本" };
+const scopes = { backend: "后端", frontend: "前端", full: "全量", none: "无业务变更" };
+const localTime = value => new Date(value).toLocaleString("zh-CN", { hour12: false, timeZone: "Asia/Shanghai" });
+
+function Runtime({ host }) {
+  if (!host) return <p className="ops-note">暂无宿主机快照，以下为应用自身指标。</p>;
+  const { release, containers } = host;
+  const issues = containers.filter(c => !["healthy", "running"].includes(c.state)).length;
+  return (
+    <section className="ops-runtime">
+      <header>
+        <h2>服务运行状态 <small>{host.stale ? "快照已过期" : "每分钟采集"} · {localTime(host.sampledAt)}</small></h2>
+        <span className="ops-state" data-warn={host.stale || issues > 0}>
+          {host.stale ? "请检查采集服务" : issues ? issues + " 项需检查" : containers.length + " 个容器运行中"}
+        </span>
+      </header>
+      <div className="ops-release">
+        <span>当前版本 <b>{host.version || "—"}</b></span>
+        {release && <>
+          <span data-warn={!["success", "baseline"].includes(release.result)}>最近发布 · {results[release.result]} · {scopes[release.scope] || "未知范围"}</span>
+          {release.target !== host.version && <span>目标 {release.target}</span>}
+          <span>{localTime(release.at)} · {release.seconds} 秒</span>
+        </>}
+      </div>
+      <div className="ops-fleet">
+        {containers.map(c => <div key={c.name}>
+          <strong>{serviceNames[c.name] ?? c.name}</strong>
+          <span className="ops-state" data-warn={!["running", "healthy"].includes(c.state)}>{statuses[c.state] || "未采集"}</span>
+          <small>CPU <b>{c.cpu == null ? "—" : c.cpu + "%"}</b></small>
+          <small>内存 <b>{c.memory || "—"}</b> / {c.limit || "—"}</small>
+        </div>)}
+      </div>
+    </section>
+  );
+}
+
 function Snapshot({ data, paused, refreshKey }) {
-  const { api, cf, checkIns, pool, uptimeSeconds: seconds } = data;
+  const { api, cf, checkIns, pool, host, uptimeSeconds: seconds } = data;
+  const queue = host?.queue;
+  const physical = host?.availableBytes != null && host.totalBytes > 0 && !host.stale
+    ? { total: host.totalBytes, used: host.totalBytes - host.availableBytes } : null;
   return (
     <>
       <div className="ops-resources">
         <Resource title="CPU 使用率" icon={Cpu} ratio={data.cpu} detail={data.processors + " 个可用逻辑核心"} />
-        <Resource title={data.memory && data.memory.available == null ? "系统内存（含缓存）" : "系统内存"} icon={MemoryStick} space={data.memory} />
+        <Resource title={physical ? "宿主机内存" : "JVM 可见内存"} icon={MemoryStick} space={physical ?? data.memory} />
         <Resource title="JVM 堆内存" icon={Microchip} space={data.heap} />
         <Resource title="应用所在磁盘" icon={HardDrive} space={data.disk} />
       </div>
       {data.memory && <MemoryDetails memory={data.memory} />}
+      <Runtime host={host} />
+      <div className="ops-groups">
+        <Stats title="JVM · 垃圾回收" rows={[
+          ["累计回收", number(data.gc?.count)], ["累计耗时", millis(data.gc?.elapsedMs)],
+          ["JVM 可见内存", bytes(data.memory?.used) + " / " + bytes(data.memory?.total)],
+        ]} />
+        <Stats title="MySQL · 性能" rows={[
+          ["累计语句数", number(host?.mysql?.statements)], ["平均执行", millis(host?.mysql?.meanMs)],
+          ["平均取连接", millis(data.acquireMs)],
+        ]} />
+        {data.redis && <RedisStats redis={data.redis} />}
+        <Stats title="RabbitMQ · 周报" rows={[
+          ["待消费", number(queue?.ready)], ["待确认", number(queue?.unacked)],
+          ["消费者", queue?.consumers === 0 ? "0 · 暂未接入" : number(queue?.consumers)],
+        ]} />
+      </div>
+      <p className="ops-note">容器 CPU 以单核为 100%。MySQL 为性能摘要中的业务库语句均值，连接耗时由应用单独统计。队列未采集时显示「—」。</p>
       <SystemHistory paused={paused} refreshKey={refreshKey} />
       <div className="ops-groups">
         <Stats title="应用与数据库" rows={[
@@ -137,8 +203,7 @@ function Snapshot({ data, paused, refreshKey }) {
         return [cacheNames[name] ?? name, total
           ? `${number(hits * 100 / total)}%（${number(hits)} / ${number(total)}）` : "暂无样本"];
       })} />
-      {data.redis && <RedisStats redis={data.redis} />}
-      <p className="ops-note">资源按 JVM 可见范围统计。RSS 是后端进程驻留在物理内存中的大小，与 JVM 堆有重叠，不能相加。请求、缓存和队列耗时从本次启动起累计，接口统计不含健康检查和监控轮询。Redis 仅统计本地缓存未命中后发起的榜单查询。</p>
+      <p className="ops-note">内存明细按 JVM 可见范围统计。RSS 是后端进程驻留在物理内存中的大小，与 JVM 堆有重叠，不能相加。请求、缓存和队列耗时从本次启动起累计，接口统计不含健康检查和监控轮询。Redis 仅统计本地缓存未命中后发起的榜单查询。</p>
     </>
   );
 }

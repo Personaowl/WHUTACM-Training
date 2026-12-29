@@ -58,6 +58,8 @@ class AdminSystemIntegrationTest {
                 .record(45, TimeUnit.MILLISECONDS);
         mvc.perform(get(path).header("Authorization", token(UserRole.SUPER_ADMIN)))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(jsonPath("$.data.gc.count").isNumber())
+                .andExpect(jsonPath("$.data.gc.elapsedMs").isNumber())
                 .andExpect(jsonPath("$.data.heap.used").isNumber())
                 .andExpect(jsonPath("$.data.pool.max").isNumber())
                 .andExpect(jsonPath("$.data.api.errors").value(1))
