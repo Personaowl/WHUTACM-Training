@@ -1,6 +1,7 @@
 package com.whut.training.service;
 
 import com.whut.training.common.TimeProvider;
+import com.whut.training.domain.dto.WeeklyBriefing;
 import com.whut.training.domain.dto.WeeklyTrainingReport;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.MemberType;
@@ -70,6 +71,14 @@ public class WeeklyTrainingService {
         LocalDate week = checkedWeek(date);
         if (week.equals(weekStart(time.today()))) captureCurrentRoster();
         return report(week, null);
+    }
+
+    @Transactional(readOnly = true)
+    public WeeklyBriefing briefing(LocalDate date) {
+        LocalDate current = weekStart(time.today());
+        LocalDate week = date == null ? current.minusWeeks(1) : checkedWeek(date);
+        if (!week.isBefore(current)) throw new BusinessException(400, "只能生成已结束周的周报");
+        return WeeklyBriefing.from(report(week, null));
     }
 
     @Transactional

@@ -28,11 +28,12 @@
 | 数据存储 | MySQL 8，保存业务数据和外部平台快照 |
 | 缓存与容错 | Caffeine、Redis（可选，Jedis 客户端）、Resilience4j |
 | 系统监控 | Spring Boot Actuator、Micrometer，内置超级管理员面板 |
+| 周报消息 | [RabbitMQ](docs/messaging.md)（可选），超级管理员预览和手动入队，未启用群发 |
 | 生产运行 | Nginx、systemd；支持临时 HTTP/IP 与域名 HTTPS 部署 |
 
 ## 缓存、容错与监控
 
-当前采用单后端实例部署。**本地开发无需安装 Redis**，MySQL 仍是业务数据源。
+当前采用单后端实例部署。**本地开发无需安装 Redis 或 RabbitMQ**，MySQL 仍是业务数据源。
 
 | 场景 | 处理方式 |
 | --- | --- |

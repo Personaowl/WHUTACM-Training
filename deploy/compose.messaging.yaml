@@ -1,0 +1,28 @@
+name: whut-messaging
+services:
+  rabbit:
+    image: rabbitmq:4.4.2-alpine@sha256:6b36488af8179e0b1abf9141d6997abfb01001e10942beca17944a019f3e398c
+    hostname: whut-rabbit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5672:5672"
+    volumes:
+      - broker_data:/var/lib/rabbitmq
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    mem_limit: 512m
+    pids_limit: 256
+    stop_grace_period: 45s
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 60s
+      timeout: 12s
+      start_period: 45s
+      retries: 3
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  broker_data: {}

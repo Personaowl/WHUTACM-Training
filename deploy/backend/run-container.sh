@@ -53,6 +53,7 @@ exec docker run "${common[@]}" --name "$name" --label whut.service=whut-acm \
     -e SUPERADMIN_USERNAME -e SUPERADMIN_PASSWORD -e ALLOW_INSECURE_HTTP \
     -e CF_TRAINING_API_KEY -e CF_TRAINING_API_SECRET -e WHUT_MONITORING_HISTORY_ENABLED \
     -e ACCESS_TOKEN_TTL_SECONDS -e REFRESH_TOKEN_TTL_SECONDS \
+    -e WHUT_RABBIT_ENABLED -e WHUT_RABBIT_PASSWORD \
     -e WHUT_REDIS_ENABLED -e WHUT_REDIS_PASSWORD \
     "$image" -Xms256m -Xmx1024m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError \
     -Djava.awt.headless=true -Duser.timezone=Asia/Shanghai -Duser.home=/tmp -jar /training.jar

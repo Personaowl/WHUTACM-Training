@@ -107,6 +107,38 @@ class WeeklyTrainingServiceTest {
 
     private WeeklyTrainingReport.Member personal() { return service.personal(member, week).members().get(0); }
 
+    @Test
+    void briefingIsAggregateOnlyAndRequiresSuperAdmin() throws Exception {
+        String path = "/api/admin/system/weekly-briefing";
+        String auth = token(createUser("briefing", UserRole.SUPER_ADMIN, MemberType.REGULAR));
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).header("Authorization", token(member))).andExpect(status().isForbidden());
+        mvc.perform(post(path).param("week", week.toString()).header("Authorization", token(admin)))
+                .andExpect(status().isForbidden());
+        daily(week, "easy", 9141);
+        daily(week, "mid", 9142);
+        daily(week.plusDays(1), "hard", 9143);
+        jdbc.update("UPDATE user_daily_slot_status SET is_makeup=1 WHERE user_id=? AND submission_id IN (9142,9143)",
+                member.getId());
+        repository.ensureRecord(week, member.getId(), time.now().toString());
+        jdbc.update("UPDATE weekly_training_record SET manual_status='EXEMPT' WHERE user_id=?", member.getId());
+        mvc.perform(get(path).header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.queueEnabled").value(false))
+                .andExpect(jsonPath("$.data.report.weekStart").value(week.toString()))
+                .andExpect(jsonPath("$.data.report.days.length()").value(7))
+                .andExpect(jsonPath("$.data.report.days[0].completed").value(1))
+                .andExpect(jsonPath("$.data.report.days[0].viaMakeup").value(0))
+                .andExpect(jsonPath("$.data.report.days[1].viaMakeup").value(1))
+                .andExpect(jsonPath("$.data.report.exempt").value(1))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("weekly-test-"))));
+        mvc.perform(get(path).param("week", time.today().toString()).header("Authorization", auth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path).header("Authorization", auth)).andExpect(status().isBadRequest());
+        mvc.perform(post(path).param("week", week.toString()).header("Authorization", auth))
+                .andExpect(status().isServiceUnavailable());
+    }
+
     private String token(User user) {
         String token = "weekly-token-" + UUID.randomUUID();
         sessions.save(new AuthTokenSessionRepository.AuthTokenSession(user.getId(), token, token + "-refresh",
