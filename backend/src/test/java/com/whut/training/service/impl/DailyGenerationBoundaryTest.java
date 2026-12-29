@@ -7,8 +7,9 @@ import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.repository.DailyProblemRepository;
 import com.whut.training.repository.ProblemCatalogRepository;
-import com.whut.training.service.CodeforcesApiService;
-import com.whut.training.service.DailyCheckInRecorder;
+import com.whut.training.service.DailyProblemGenerator;
+import com.whut.training.domain.entity.UserDailyStatus;
+import java.util.Map;
 import com.whut.training.service.ProblemPoolService;
 import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
@@ -28,12 +29,39 @@ class DailyGenerationBoundaryTest {
     private final DailyProblemSlot easySlot = slot(1L, "easy", 1200);
     private final DailyProblemSlot hardSlot = slot(2L, "hard", 1900);
     private final DailyProblemSlot midSlot = slot(3L, "mid", 1900);
-    private final DailyProblemServiceImpl service = new DailyProblemServiceImpl(daily, catalog, pool,
-            mock(CodeforcesApiService.class), time, mock(DailyCheckInRecorder.class),
-            1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
+    private final DailyProblemServiceImpl service = new DailyProblemServiceImpl(daily,
+            new DailyProblemGenerator(daily, catalog, pool, time, 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500),
+            time);
     private DailyProblemSlot slot(Long id, String slot, int rating) {
         return new DailyProblemSlot(id, today, slot, "123-" + id, 123, "B", slot, rating,
                 "dp", "https://codeforces.com/problemset/problem/123/B", false);
+    }
+
+    @Test void todayReadsThreeSlotsInOneBatchAndNeverInfersCompletionFromTheMaximum() {
+        when(time.today()).thenReturn(today);
+        when(daily.findCurrentDailySlotsByDate(today)).thenReturn(List.of(easySlot, midSlot, hardSlot));
+        when(daily.findUserDailyStatus(7L, today)).thenReturn(
+                Optional.of(new UserDailyStatus(7L, today, 1L, "OK", 1900)));
+        when(daily.findSlotScores(7L, today)).thenReturn(
+                Map.of(easySlot.problemKey(), 0, hardSlot.problemKey(), 1900, "redrawn", 1800));
+        var result = service.getToday(new User(7L, "member", null, "hash", UserRole.USER));
+        assertEquals(1900, result.score());
+        assertTrue(result.problems().get(0).checkedIn());
+        assertEquals(0, result.problems().get(0).score());
+        assertFalse(result.problems().get(1).checkedIn());
+        assertTrue(result.problems().get(2).checkedIn());
+        verify(daily).findCurrentDailySlotsByDate(today);
+        verify(daily).findUserDailyStatus(7L, today);
+        verify(daily).findSlotScores(7L, today);
+        verifyNoMoreInteractions(daily);
+    }
+
+    @Test void regularUsersCannotRedrawEitherKindOfDailyProblem() {
+        var member = new User(7L, "member", null, "hash", UserRole.USER);
+        assertThrows(com.whut.training.exception.BusinessException.class,
+                () -> service.adminRedrawSlot(member, today, "hard", true));
+        assertThrows(com.whut.training.exception.BusinessException.class, () -> service.regenerateTodayByAdmin(member));
+        verifyNoInteractions(daily, pool, catalog);
     }
 
     @Test void existingSlotsDoNotTouchCatalogOrSynchronization() {

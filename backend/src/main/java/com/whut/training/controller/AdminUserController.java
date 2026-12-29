@@ -34,25 +34,17 @@ public class AdminUserController {
 
     @GetMapping
     public ApiResponse<List<AdminUserDirectoryEntry>> directory() {
-        requireAdministrator();
+        UserContext.requireAdmin();
         return ApiResponse.ok(userRepository.findDirectory());
     }
 
     @GetMapping("/avatars")
     public ApiResponse<Map<Long, String>> avatars(@RequestParam List<Long> ids) {
-        requireAdministrator();
+        UserContext.requireAdmin();
         if (ids.isEmpty() || ids.size() > 20 || ids.stream().anyMatch(id -> id == null || id <= 0)) {
             throw new BusinessException(400, "请提供 1 到 20 个有效用户 ID");
         }
         return ApiResponse.ok(userRepository.findDirectoryAvatars(ids));
-    }
-
-    private static User requireAdministrator() {
-        User currentUser = UserContext.getCurrentUser();
-        if (currentUser == null || (currentUser.getRole() != UserRole.ADMIN && currentUser.getRole() != UserRole.SUPER_ADMIN)) {
-            throw new BusinessException(403, "admin role required");
-        }
-        return currentUser;
     }
 
     /**
@@ -60,13 +52,13 @@ public class AdminUserController {
      */
     @PostMapping
     public ApiResponse<User> createByAdmin(@Valid @RequestBody AdminCreateUserRequest request) {
-        return ApiResponse.ok(userService.createByAdmin(requireAdministrator(), request));
+        return ApiResponse.ok(userService.createByAdmin(UserContext.requireAdmin(), request));
     }
 
     @PatchMapping("/{id}/school-profile")
     public ApiResponse<AdminSchoolProfile> updateSchoolProfile(
             @PathVariable Long id, @Valid @RequestBody AdminSchoolProfile profile) {
-        requireAdministrator();
+        UserContext.requireAdmin();
         if (profile.realName() == null && profile.college() == null && profile.className() == null) {
             throw new BusinessException(400, "请提供要修改的校内资料");
         }
@@ -80,10 +72,7 @@ public class AdminUserController {
      */
     @PutMapping("/{id}/role")
     public ApiResponse<User> changeRole(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        User currentUser = UserContext.getCurrentUser();
-        if (currentUser == null || currentUser.getRole() != UserRole.SUPER_ADMIN) {
-            throw new BusinessException(403, "super admin role required");
-        }
+        User currentUser = UserContext.requireSuperAdmin();
         String newRole = body.get("role");
         if (newRole == null || newRole.isBlank()) {
             throw new BusinessException(400, "role is required");
@@ -111,11 +100,7 @@ public class AdminUserController {
      */
     @PutMapping("/{id}/member-type")
     public ApiResponse<User> changeMemberType(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        User currentUser = UserContext.getCurrentUser();
-        if (currentUser == null
-                || (currentUser.getRole() != UserRole.ADMIN && currentUser.getRole() != UserRole.SUPER_ADMIN)) {
-            throw new BusinessException(403, "admin role required");
-        }
+        UserContext.requireAdmin();
 
         String rawMemberType = body.get("memberType");
         if (rawMemberType == null || rawMemberType.isBlank()) {
@@ -139,10 +124,7 @@ public class AdminUserController {
      */
     @PostMapping("/{id}/reset-password")
     public ApiResponse<Map<String, String>> resetPassword(@PathVariable Long id) {
-        User currentUser = UserContext.getCurrentUser();
-        if (currentUser == null || currentUser.getRole() != UserRole.SUPER_ADMIN) {
-            throw new BusinessException(403, "super admin role required");
-        }
+        User currentUser = UserContext.requireSuperAdmin();
         userService.resetPasswordBySuperAdmin(currentUser, id);
         return ApiResponse.ok(Map.of("message", "password reset to 123456"));
     }

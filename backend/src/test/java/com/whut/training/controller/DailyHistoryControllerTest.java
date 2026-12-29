@@ -1,6 +1,5 @@
 package com.whut.training.controller;
 
-import com.whut.training.context.UserContext;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.GlobalExceptionHandler;
@@ -17,15 +16,15 @@ class DailyHistoryControllerTest {
     private final DailyProblemService service = mock(DailyProblemService.class);
     private final DailyProblemController controller = new DailyProblemController(service, mock(DailyCheckInJobService.class));
 
-    @AfterEach void clear() { UserContext.clear(); }
+    @AfterEach void clear() { TestUserContext.clear(); }
 
     @Test void missingDaysDefaultsToThirtyAndAuthenticationIsStillRequired() throws Exception {
-        UserContext.clear();
+        TestUserContext.clear();
         var mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
         mvc.perform(get("/api/daily-problem/history")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
         var user = new User(7L, "history-user", null, "hash", UserRole.USER);
-        UserContext.setCurrentUser(user);
+        TestUserContext.setCurrentUser(user);
         mvc.perform(get("/api/daily-problem/history")).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
         verify(service).getHistory(user, 30);
     }

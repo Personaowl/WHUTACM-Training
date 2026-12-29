@@ -6,8 +6,6 @@ import com.whut.training.domain.dto.AtCoderAbcDashboard;
 import com.whut.training.domain.dto.AtCoderExemptionRequest;
 import com.whut.training.domain.dto.AtCoderTrackingSettingRequest;
 import com.whut.training.domain.entity.User;
-import com.whut.training.domain.enums.UserRole;
-import com.whut.training.exception.BusinessException;
 import com.whut.training.service.AtCoderTrackingUseCase;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
@@ -23,19 +21,19 @@ public class AdminAtCoderTrackingController {
 
     @GetMapping
     public ApiResponse<AtCoderAbcDashboard> dashboard(@RequestParam(required = false) String contestId) {
-        requireAdmin();
+        UserContext.requireAdmin();
         return ApiResponse.ok(trackingService.getDashboard(contestId));
     }
 
     @PostMapping("/refresh")
     public ApiResponse<AtCoderAbcDashboard> refresh(@RequestParam(required = false) String contestId) {
-        requireAdmin();
+        UserContext.requireAdmin();
         return ApiResponse.ok(trackingService.refreshAndGet(contestId));
     }
 
     @GetMapping("/setting")
     public ApiResponse<AtCoderAbcDashboard.TrackingSetting> setting() {
-        requireAdmin();
+        UserContext.requireAdmin();
         return ApiResponse.ok(trackingService.getSetting());
     }
 
@@ -44,7 +42,7 @@ public class AdminAtCoderTrackingController {
             @Valid @RequestBody AtCoderTrackingSettingRequest request,
             @RequestParam(required = false) String contestId
     ) {
-        User administrator = requireAdmin();
+        User administrator = UserContext.requireAdmin();
         return ApiResponse.ok(trackingService.updateSetting(request, administrator.getId(), contestId));
     }
 
@@ -54,16 +52,7 @@ public class AdminAtCoderTrackingController {
             @PathVariable Long userId,
             @Valid @RequestBody AtCoderExemptionRequest request
     ) {
-        requireAdmin();
+        UserContext.requireAdmin();
         return ApiResponse.ok(trackingService.setExemption(contestId, userId, request));
-    }
-
-    private User requireAdmin() {
-        User user = UserContext.getCurrentUser();
-        if (user == null) throw new BusinessException(401, "unauthorized");
-        if (user.getRole() != UserRole.ADMIN && user.getRole() != UserRole.SUPER_ADMIN) {
-            throw new BusinessException(403, "admin role required");
-        }
-        return user;
     }
 }

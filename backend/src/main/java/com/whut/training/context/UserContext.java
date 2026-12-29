@@ -1,44 +1,48 @@
 package com.whut.training.context;
 
 import com.whut.training.domain.entity.User;
+import com.whut.training.domain.enums.UserRole;
+import com.whut.training.exception.BusinessException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
-/**
- * 基于 ThreadLocal 的当前登录用户上下文。
- *
- * <p>拦截器会在请求进入时写入当前用户，请求完成后清理。该上下文仅适用于一次 HTTP 请求线程内的临时共享。
- */
+import java.util.List;
+
+/** Only Spring Security owns the request context. Never propagate bearer credentials to business code. */
 public final class UserContext {
+    private UserContext() {}
 
-    private static final ThreadLocal<User> CURRENT_USER = new ThreadLocal<>();
-
-    /**
-     * 工具类禁止实例化。
-     */
-    private UserContext() {
+    public static Authentication authenticated(User user) {
+        if (user == null || user.getRole() == null) throw new BadCredentialsException("invalid access token");
+        var role = new SimpleGrantedAuthority("ROLE_" + user.getRole().name());
+        var authorities = user.getRole() == UserRole.SUPER_ADMIN
+                ? List.of(role, new SimpleGrantedAuthority("ROLE_ADMIN")) : List.of(role);
+        return UsernamePasswordAuthenticationToken.authenticated(user, null, authorities);
     }
 
-    /**
-     * 写入当前请求对应的登录用户。
-     *
-     * @param user 当前登录用户，允许为空时由调用方决定。
-     */
-    public static void setCurrentUser(User user) {
-        CURRENT_USER.set(user);
+    public static User requireAdmin() {
+        return requireRole(UserRole.ADMIN);
     }
 
-    /**
-     * 读取当前请求对应的登录用户。
-     *
-     * @return 当前登录用户；如果未注入则返回 null。
-     */
+    public static User requireSuperAdmin() {
+        return requireRole(UserRole.SUPER_ADMIN);
+    }
+
+    private static User requireRole(UserRole role) {
+        User user = getCurrentUser();
+        if (user == null) throw new BusinessException(401, "请先登录");
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        if (!auth.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_" + role.name()))) {
+            throw new BusinessException(403, "权限不足");
+        }
+        return user;
+    }
+
     public static User getCurrentUser() {
-        return CURRENT_USER.get();
-    }
-
-    /**
-     * 清理当前线程中的用户上下文。
-     */
-    public static void clear() {
-        CURRENT_USER.remove();
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof User user ? user : null;
     }
 }

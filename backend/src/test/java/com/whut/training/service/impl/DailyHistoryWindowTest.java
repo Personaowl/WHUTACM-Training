@@ -1,19 +1,14 @@
 package com.whut.training.service.impl;
 
 import com.whut.training.common.TimeProvider;
-import com.whut.training.domain.entity.DailyProblemSlot;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.repository.DailyProblemRepository;
-import com.whut.training.repository.ProblemCatalogRepository;
-import com.whut.training.service.CodeforcesApiService;
-import com.whut.training.service.DailyCheckInRecorder;
-import com.whut.training.service.ProblemPoolService;
+import com.whut.training.service.DailyProblemGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import java.time.LocalDate;
-import java.util.List;
 import static org.mockito.Mockito.*;
 
 class DailyHistoryWindowTest {
@@ -22,17 +17,10 @@ class DailyHistoryWindowTest {
     private final LocalDate today = LocalDate.of(2026, 3, 1);
     private final User user = new User(7L, "history-user", null, "hash", UserRole.USER);
     private final DailyProblemServiceImpl service = new DailyProblemServiceImpl(daily,
-            mock(ProblemCatalogRepository.class), mock(ProblemPoolService.class), mock(CodeforcesApiService.class),
-            time, mock(DailyCheckInRecorder.class), 1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
+            mock(DailyProblemGenerator.class), time);
 
     @BeforeEach void setup() {
         when(time.today()).thenReturn(today);
-        when(daily.findCurrentDailySlotsByDate(today)).thenReturn(List.of(slot("easy"), slot("mid"), slot("hard")));
-    }
-
-    private DailyProblemSlot slot(String type) {
-        return new DailyProblemSlot(1L, today, type, "123-" + type, 123, "A", "History", 1200,
-                "math", "https://codeforces.com/problemset/problem/123/A", false);
     }
 
     @ParameterizedTest

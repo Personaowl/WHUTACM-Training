@@ -32,7 +32,7 @@ public class DailyCheckInJobService {
     private static final int MAX_RETAINED_JOBS = 2000;
     private static final int MAX_ATTEMPTS = 3;
 
-    private final DailyProblemService daily;
+    private final DailySubmissionVerifier verifier;
     private final TimeProvider time;
     private final Executor executor;
     private final DailyCheckInJobRepository jobs;
@@ -40,9 +40,9 @@ public class DailyCheckInJobService {
     private final LongAdder succeeded = new LongAdder(), failed = new LongAdder();
     private final LongAdder reused = new LongAdder(), rejected = new LongAdder();
 
-    public DailyCheckInJobService(DailyProblemService daily, TimeProvider time,
+    public DailyCheckInJobService(DailySubmissionVerifier verifier, TimeProvider time,
             @Qualifier("dailyCheckInExecutor") Executor executor, DailyCheckInJobRepository jobs) {
-        this.daily = daily;
+        this.verifier = verifier;
         this.time = time;
         this.executor = executor;
         this.jobs = jobs;
@@ -118,8 +118,8 @@ public class DailyCheckInJobService {
         try {
             var user = jobs.currentUser(job);
             var record = job.makeupKey() == null
-                    ? daily.verifyCheckIn(user, job.submissionId(), job.date())
-                    : daily.verifyMakeup(user, new DailyMakeupRequest(job.date(), job.makeupKey(), job.submissionId()));
+                    ? verifier.verifyCheckIn(user, job.submissionId(), job.date())
+                    : verifier.verifyMakeup(user, new DailyMakeupRequest(job.date(), job.makeupKey(), job.submissionId()));
             jobs.complete(job, record);
             succeeded.increment();
         } catch (BusinessException ex) {

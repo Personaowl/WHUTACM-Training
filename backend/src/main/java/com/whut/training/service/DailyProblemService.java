@@ -5,12 +5,11 @@ import com.whut.training.domain.entity.User;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * 每日题服务。
  *
- * <p>负责生成今日题、校验打卡、查询历史和管理员重生成今日题。
+ * <p>负责查询今日题、历史和管理员重抽。
  */
 public interface DailyProblemService {
     /**
@@ -22,34 +21,10 @@ public interface DailyProblemService {
     DailyProblemTodayResponse getToday(User user);
 
     /**
-     * 校验今日题打卡提交。
-     *
-     * @param user         当前用户。
-     * @param submissionId Codeforces 提交 ID。
-     * @return 打卡结果。
-     */
-    CheckInResultResponse checkIn(User user, Long submissionId);
-
-    /**
-     * 校验指定日期的每日题提交。异步任务在入队时固定日期，避免排队跨过零点后误校验下一日题目。
-     */
-    default CheckInResultResponse checkIn(User user, Long submissionId, LocalDate targetDate) {
-        return verifyCheckIn(user, submissionId, targetDate).get();
-    }
-
-    default CheckInResultResponse makeup(User user, DailyMakeupRequest request) {
-        return verifyMakeup(user, request).get();
-    }
-
-    /** Verify against CF outside the transaction; the returned action only writes local results. */
-    Supplier<CheckInResultResponse> verifyCheckIn(User user, Long submissionId, LocalDate targetDate);
-    Supplier<CheckInResultResponse> verifyMakeup(User user, DailyMakeupRequest request);
-
-    /**
      * 获取每日题历史。
      *
      * @param user  当前用户。
-     * @param limit 历史天数限制。
+     * @param days 历史天数限制。
      * @return 历史列表。
      */
     List<DailyProblemHistoryItem> getHistory(User user, int days);
@@ -71,7 +46,7 @@ public interface DailyProblemService {
      * @param confirm   是否立即生效（当前实现标记历史并插入新题，confirm 用于未来策略）。
      * @return 新插入的题目视图。
      */
-    ProblemView adminRedrawSlot(User adminUser, java.time.LocalDate date, String slot, boolean confirm);
+    ProblemView adminRedrawSlot(User adminUser, LocalDate date, String slot, boolean confirm);
 
     /**
      * 确保当日题位已生成。供首页等场景在读取 slot 之前调用。

@@ -43,7 +43,7 @@ class DailyCheckInJobServiceTest {
     }
 
     @Test void restartResumesWaitingAndInterruptedJobsOnceAndPreservesResults() {
-        var daily = mock(DailyProblemService.class);
+        var daily = mock(DailySubmissionVerifier.class);
         var time = mock(TimeProvider.class);
         var date = LocalDate.of(2026, 10, 15);
         when(time.today()).thenReturn(date);
@@ -65,7 +65,7 @@ class DailyCheckInJobServiceTest {
     }
 
     @Test void temporaryErrorsBackOffAndStopAfterThreeAttempts() {
-        var daily = mock(DailyProblemService.class);
+        var daily = mock(DailySubmissionVerifier.class);
         var time = mock(TimeProvider.class);
         var date = LocalDate.of(2026, 10, 15);
         when(time.today()).thenReturn(date);
@@ -85,7 +85,7 @@ class DailyCheckInJobServiceTest {
     @Test
     void positionsAdvanceAndQuotaIsPerUserIncludingMakeupsAfterDeduplication() {
         List<Runnable> tasks = new ArrayList<>();
-        var daily = mock(DailyProblemService.class);
+        var daily = mock(DailySubmissionVerifier.class);
         var time = mock(TimeProvider.class);
         var date = LocalDate.of(2026, 10, 15);
         when(time.today()).thenReturn(date);
@@ -117,7 +117,7 @@ class DailyCheckInJobServiceTest {
         List<Runnable> tasks = new ArrayList<>();
         var time = mock(TimeProvider.class);
         when(time.today()).thenReturn(LocalDate.of(2026, 10, 15));
-        var service = new DailyCheckInJobService(mock(DailyProblemService.class), time, task -> {
+        var service = new DailyCheckInJobService(mock(DailySubmissionVerifier.class), time, task -> {
             if (tasks.isEmpty()) throw new RejectedExecutionException();
             tasks.add(task);
         }, store);
@@ -132,7 +132,7 @@ class DailyCheckInJobServiceTest {
 
     @Test
     void failedSubmissionCanBeRetriedImmediately() {
-        DailyProblemService daily = mock(DailyProblemService.class);
+        DailySubmissionVerifier daily = mock(DailySubmissionVerifier.class);
         TimeProvider time = mock(TimeProvider.class);
         LocalDate date = LocalDate.of(2026, 10, 15);
         when(time.today()).thenReturn(date);
@@ -153,7 +153,7 @@ class DailyCheckInJobServiceTest {
 
     @Test
     void returnsImmediatelyAndDeduplicatesTheSameSubmission() {
-        DailyProblemService dailyProblemService = mock(DailyProblemService.class);
+        DailySubmissionVerifier dailyProblemService = mock(DailySubmissionVerifier.class);
         TimeProvider timeProvider = mock(TimeProvider.class);
         LocalDate submittedDate = LocalDate.of(2026, 8, 2);
         when(timeProvider.today()).thenReturn(submittedDate);

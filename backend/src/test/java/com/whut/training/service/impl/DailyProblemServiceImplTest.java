@@ -9,6 +9,9 @@ import com.whut.training.repository.ProblemCatalogRepository;
 import com.whut.training.service.ProblemPoolService;
 import com.whut.training.repository.UserRepository;
 import com.whut.training.service.CodeforcesApiService;
+import com.whut.training.service.DailyCheckInRecorder;
+import com.whut.training.service.DailyProblemGenerator;
+import com.whut.training.service.DailySubmissionVerifier;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -36,7 +39,6 @@ class DailyProblemServiceImplTest {
         DailyProblemRepository repository = mock(DailyProblemRepository.class);
         ProblemCatalogRepository catalogRepository = mock(ProblemCatalogRepository.class);
         CodeforcesApiService codeforcesApiService = mock(CodeforcesApiService.class);
-        UserRepository userRepository = mock(UserRepository.class);
         TimeProvider timeProvider = mock(TimeProvider.class);
         LocalDate today = LocalDate.of(2026, 8, 1);
         CountDownLatch fetchStarted = new CountDownLatch(1);
@@ -51,20 +53,10 @@ class DailyProblemServiceImplTest {
             return List.of();
         });
 
-        DailyProblemServiceImpl service = new DailyProblemServiceImpl(
-                repository, catalogRepository, new ProblemPoolService(catalogRepository, codeforcesApiService, true),
-                codeforcesApiService, timeProvider,
-                new com.whut.training.service.DailyCheckInRecorder(repository, userRepository),
-                1200,
-                2000,
-                90,
-                800,
-                1400,
-                1500,
-                1900,
-                2000,
-                2500
-        );
+        var generator = new DailyProblemGenerator(repository, catalogRepository,
+                new ProblemPoolService(catalogRepository, codeforcesApiService, true), timeProvider,
+                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
+        var service = new DailyProblemServiceImpl(repository, generator, timeProvider);
 
         try {
             assertTimeout(Duration.ofMillis(500), () -> assertFalse(service.ensureTodaySlots()));
@@ -104,14 +96,13 @@ class DailyProblemServiceImplTest {
         when(repository.findUserDailyStatus(7L, today)).thenReturn(Optional.empty());
         when(repository.maxUserDailySlotScore(7L, today)).thenReturn(1800);
 
-        DailyProblemServiceImpl service = new DailyProblemServiceImpl(
-                repository, catalogRepository, new ProblemPoolService(catalogRepository, codeforcesApiService, true),
-                codeforcesApiService, timeProvider,
-                new com.whut.training.service.DailyCheckInRecorder(repository, userRepository),
-                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500
-        );
-        assertTrue(service.getToday(user).makeupEnabled());
-        var result = service.checkIn(user, 999L);
+        var generator = new DailyProblemGenerator(repository, catalogRepository,
+                new ProblemPoolService(catalogRepository, codeforcesApiService, true), timeProvider,
+                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
+        var verifier = new DailySubmissionVerifier(generator, repository, codeforcesApiService, timeProvider,
+                new DailyCheckInRecorder(repository, userRepository));
+        assertTrue(new DailyProblemServiceImpl(repository, generator, timeProvider).getToday(user).makeupEnabled());
+        var result = verifier.verifyCheckIn(user, 999L, today).get();
 
         assertEquals("MID", result.type());
         assertEquals(1800, result.score());
@@ -160,16 +151,15 @@ class DailyProblemServiceImplTest {
                 .thenReturn(1900)
                 .thenReturn(2500);
 
-        DailyProblemServiceImpl service = new DailyProblemServiceImpl(
-                repository, catalogRepository, new ProblemPoolService(catalogRepository, codeforcesApiService, true),
-                codeforcesApiService, timeProvider,
-                new com.whut.training.service.DailyCheckInRecorder(repository, userRepository),
-                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500
-        );
+        var generator = new DailyProblemGenerator(repository, catalogRepository,
+                new ProblemPoolService(catalogRepository, codeforcesApiService, true), timeProvider,
+                1200, 2000, 90, 800, 1400, 1500, 1900, 2000, 2500);
+        var verifier = new DailySubmissionVerifier(generator, repository, codeforcesApiService, timeProvider,
+                new DailyCheckInRecorder(repository, userRepository));
 
-        var easyResult = service.checkIn(user, 101L);
-        var midResult = service.checkIn(user, 303L);
-        var hardResult = service.checkIn(user, 202L);
+        var easyResult = verifier.verifyCheckIn(user, 101L, today).get();
+        var midResult = verifier.verifyCheckIn(user, 303L, today).get();
+        var hardResult = verifier.verifyCheckIn(user, 202L, today).get();
 
         assertEquals("EASY", easyResult.type());
         assertEquals(1400, easyResult.score());

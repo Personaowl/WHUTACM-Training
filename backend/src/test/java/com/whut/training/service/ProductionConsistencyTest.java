@@ -1,5 +1,6 @@
 package com.whut.training.service;
 
+import com.whut.training.domain.entity.CfProblem;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
@@ -50,6 +51,22 @@ class ProductionConsistencyTest {
 
     private User createUser(String suffix) {
         return users.save(new User(null, "prod-audit-" + suffix, null, "hash", UserRole.USER));
+    }
+
+    @Test
+    void legacyRedrawRollsBackDeletionIfNewProblemCannotBeInserted() {
+        LocalDate target = LocalDate.of(2031, 3, 9);
+        var problem = new CfProblem("321-A", 321, "A", "original", 1400, "math",
+                false, null, 1, "https://codeforces.com/problemset/problem/321/A");
+        var original = daily.insertDailyProblem(target, problem, "test");
+        try {
+            // generated_by is NOT NULL; fail only after the deletion has been attempted.
+            assertThatThrownBy(() -> daily.replaceDailyProblem(target, problem, null))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+            assertThat(daily.findDailyByDate(target)).contains(original);
+        } finally {
+            daily.deleteDailyByDate(target);
+        }
     }
 
     @Test

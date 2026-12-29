@@ -1,6 +1,5 @@
 package com.whut.training.controller;
 
-import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.TrainingExportRequest;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.UserRole;
@@ -20,16 +19,16 @@ class TrainingExportControllerTest {
     private final TrainingExcelExportService service = mock(TrainingExcelExportService.class);
     private MockMvc mvc;
     @BeforeEach void setup() {
-        UserContext.clear();
+        TestUserContext.clear();
         mvc = MockMvcBuilders.standaloneSetup(new AdminTrainingDashboardController(mock(TrainingDashboardService.class), service,
                 mock(com.whut.training.service.WeeklyTrainingService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
-    @AfterEach void cleanup() { UserContext.clear(); }
+    @AfterEach void cleanup() { TestUserContext.clear(); }
     @Test void anonymousAndNormalUsersCannotTriggerAnExport() throws Exception {
         mvc.perform(post("/api/admin/training-dashboard/export").contentType("application/json")
                 .content("{\"range\":\"WEEK\",\"includeDaily\":true}")).andExpect(status().isUnauthorized());
-        UserContext.setCurrentUser(new User(7L, "member", null, "hash", UserRole.USER));
+        TestUserContext.setCurrentUser(new User(7L, "member", null, "hash", UserRole.USER));
         mvc.perform(post("/api/admin/training-dashboard/export").contentType("application/json")
                 .content("{\"range\":\"WEEK\",\"includeDaily\":true}")).andExpect(status().isForbidden());
         verifyNoInteractions(service);
@@ -39,7 +38,7 @@ class TrainingExportControllerTest {
         byte[] body = {80, 75, 3, 4};
         when(service.export(request)).thenReturn(new TrainingExcelExportService.ExportResult("训练 data.xlsx", body));
         for (UserRole role : new UserRole[]{UserRole.ADMIN, UserRole.SUPER_ADMIN}) {
-            UserContext.setCurrentUser(new User(7L, "admin", null, "hash", role));
+            TestUserContext.setCurrentUser(new User(7L, "admin", null, "hash", role));
             mvc.perform(post("/api/admin/training-dashboard/export").contentType("application/json")
                             .content("{\"range\":\"WEEK\",\"includeDaily\":true}"))
                     .andExpect(status().isOk())

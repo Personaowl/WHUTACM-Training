@@ -28,7 +28,7 @@ docs/                     接口、数据库与生产部署说明
 - 题单状态与保存流程由 `useProblemLists` 管理，页面负责组合 `components/problem-lists` 中的侧栏、详情和编辑弹窗；路由范围切换后旧响应不能更新新页面。
 - 后端：Controller 处理 HTTP 与入口权限，Service 承担业务流程，Repository 使用 JdbcTemplate 访问 MySQL，DTO 定义请求/响应；部分关键业务在服务层再次校验权限。
 - CF / AtCoder 所有权验证位于独立的 `ContestAccountBindingController` 和 `service.binding.ContestAccountBindingService`，不再混入站内用户资料服务。重构基线及回退步骤见[架构记录](architecture.md)。
-- AccessTokenInterceptor 验证令牌并将当前数据库用户放入 UserContext；GlobalExceptionHandler 统一常见失败。不要根据老源码注释推断所有接口都返回相同结构，首页与文件导出有例外。
+- ApiSecurityConfig 使用 Spring Security 的 Bearer 过滤器和本地 AuthenticationManager，逐请求查询 MySQL 令牌和当前用户。UserContext 从 SecurityContextHolder 读取用户，过滤链返回 JSON 401/403；进入 MVC 后由 GlobalExceptionHandler 处理常见失败。不要根据老源码注释推断所有接口都返回相同结构，首页与文件导出有例外。
 - DailyCheckInJobService 在内存管理校验任务；外部 CF 请求经 CodeforcesRequestCoordinator 排队，记账由 DailyCheckInRecorder 在独立短事务中执行。
 - 每日题与自主练习分开：DailyProblemService / DailyProblemRepository 负责题位、历史和打卡；PracticeController / PracticeService / PracticeDrawRepository 负责抽题与个人记录。二者共用 ProblemCatalogRepository 和 ProblemPoolService，标签缓存、启动/定时同步及同步去重只保留一份。
 - Excel 导出入口仍是 TrainingExcelExportService；`service.exporting` 中 DataLoader 负责读取与范围选择，Data 为只读快照，WorkbookWriter / WorkbookStyles 负责生成文件，不反向查询业务数据。

@@ -4,9 +4,6 @@ import com.whut.training.common.ApiResponse;
 import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.ActiveTeamTrainingDashboard;
 import com.whut.training.domain.dto.TrainingExportRequest;
-import com.whut.training.domain.entity.User;
-import com.whut.training.domain.enums.UserRole;
-import com.whut.training.exception.BusinessException;
 import com.whut.training.service.TrainingDashboardService;
 import com.whut.training.service.TrainingExcelExportService;
 import com.whut.training.service.WeeklyTrainingService;
@@ -46,13 +43,13 @@ public class AdminTrainingDashboardController {
 
     @GetMapping
     public ApiResponse<ActiveTeamTrainingDashboard> getDashboard() {
-        requireAdmin();
+        UserContext.requireAdmin();
         return ApiResponse.ok(trainingDashboardService.getDashboard());
     }
 
     @PostMapping("/export")
     public ResponseEntity<byte[]> export(@RequestBody TrainingExportRequest request) {
-        requireAdmin();
+        UserContext.requireAdmin();
         return download(trainingExcelExportService.export(request));
     }
 
@@ -60,7 +57,7 @@ public class AdminTrainingDashboardController {
     public ResponseEntity<byte[]> weeklyExport(@RequestParam LocalDate week,
             @RequestParam(defaultValue = "false") boolean activeOnly,
             @RequestParam(defaultValue = "false") boolean hideRealNames) {
-        requireAdmin();
+        UserContext.requireAdmin();
         var report = weeklyTrainingService.dashboard(UserContext.getCurrentUser(), week);
         return download(trainingExcelExportService.exportWeek(report, activeOnly, hideRealNames));
     }
@@ -73,15 +70,5 @@ public class AdminTrainingDashboardController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename*=UTF-8''" + encodedFilename)
                 .contentLength(result.content().length)
                 .body(result.content());
-    }
-
-    private void requireAdmin() {
-        User currentUser = UserContext.getCurrentUser();
-        if (currentUser == null) {
-            throw new BusinessException(401, "unauthorized");
-        }
-        if (currentUser.getRole() != UserRole.ADMIN && currentUser.getRole() != UserRole.SUPER_ADMIN) {
-            throw new BusinessException(403, "admin role required");
-        }
     }
 }

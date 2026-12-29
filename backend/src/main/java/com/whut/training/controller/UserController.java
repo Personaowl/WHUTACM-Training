@@ -64,7 +64,7 @@ public class UserController {
      */
     @GetMapping
     public ApiResponse<List<User>> list() {
-        requireAdministrator();
+        UserContext.requireAdmin();
         return ApiResponse.ok(userService.list());
     }
 
@@ -113,9 +113,7 @@ public class UserController {
     @PostMapping("/{id}/codeforces-overview/refresh")
     public ApiResponse<CodeforcesOverview> refreshCodeforcesOverview(@PathVariable Long id) {
         User currentUser = requireAuthenticated();
-        boolean administrator = currentUser.getRole() == com.whut.training.domain.enums.UserRole.ADMIN
-                || currentUser.getRole() == com.whut.training.domain.enums.UserRole.SUPER_ADMIN;
-        if (!currentUser.getId().equals(id) && !administrator) {
+        if (!currentUser.getId().equals(id) && !isAdministrator(currentUser)) {
             throw new BusinessException(403, "forbidden");
         }
         return ApiResponse.ok(codeforcesProfileService.refresh(id));
@@ -172,13 +170,6 @@ public class UserController {
             throw new BusinessException(401, "unauthorized");
         }
         return currentUser;
-    }
-
-    private void requireAdministrator() {
-        User currentUser = requireAuthenticated();
-        if (!isAdministrator(currentUser)) {
-            throw new BusinessException(403, "admin role required");
-        }
     }
 
     private boolean isAdministrator(User user) {

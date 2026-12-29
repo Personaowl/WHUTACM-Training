@@ -54,6 +54,18 @@ class DailyProjectionIntegrationTest {
         assertThat(export).filteredOn(row -> row.slot().equals("hard")).singleElement().satisfies(row -> assertThat(row.score()).isNull());
     }
 
+    @Test void batchScoresPreserveZeroAndExcludeOtherUsersAndDates() {
+        var user = member("projection-batch");
+        var other = member("projection-batch-other");
+        LocalDate date = LocalDate.of(2031, 3, 2);
+        daily.insertMakeup(user.getId(), date, "easy", "123-A", 1L);
+        daily.saveUserDailySlotStatus(user.getId(), date, "mid", "123-B", 2L, "OK", 1600);
+        daily.saveUserDailySlotStatus(other.getId(), date, "hard", "123-C", 3L, "OK", 2100);
+        daily.saveUserDailySlotStatus(user.getId(), date.minusDays(1), "easy", "123-D", 4L, "OK", 900);
+        assertThat(daily.findSlotScores(user.getId(), date)).containsExactlyInAnyOrderEntriesOf(
+                java.util.Map.of("123-A", 0, "123-B", 1600));
+    }
+
     @Test void legacyDailyHistoryAndExportKeepTheirOriginalNumericTypes() {
         User user = member("projection-legacy");
         LocalDate date = LocalDate.of(2031, 2, 2);

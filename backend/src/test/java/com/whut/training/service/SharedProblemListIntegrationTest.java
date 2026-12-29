@@ -173,9 +173,13 @@ class SharedProblemListIntegrationTest {
         mvc.perform(get("/api/problem-lists/" + id).header("Authorization", "Bearer shared-api-access"))
                 .andExpect(jsonPath("$.data.list.completedCount").value(1))
                 .andExpect(jsonPath("$.data.list.favorite").value(true));
-        for (String path : new String[]{"/api/push", "/api/push/today", "/api/admin/push/pool"}) {
+        for (String path : new String[]{"/api/push", "/api/push/today"}) {
             mvc.perform(get(path).header("Authorization", "Bearer shared-api-access")).andExpect(status().isNotFound());
         }
+        mvc.perform(get("/api/admin/push/pool").header("Authorization", "Bearer shared-api-access"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/push/pool").header("Authorization", "Bearer review-access"))
+                .andExpect(status().isNotFound());
     }
 
     @Test void linksRejectScriptAndEmbeddedCredentials() {

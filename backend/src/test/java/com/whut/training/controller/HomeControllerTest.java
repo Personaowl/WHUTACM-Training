@@ -1,9 +1,9 @@
 package com.whut.training.controller;
 
-import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.HomeOverview;
 import com.whut.training.domain.entity.User;
 import com.whut.training.domain.enums.MemberType;
+import com.whut.training.domain.enums.UserRole;
 import com.whut.training.exception.BusinessException;
 import com.whut.training.service.HomeService;
 import org.junit.jupiter.api.AfterEach;
@@ -36,12 +36,12 @@ class HomeControllerTest {
 
     @AfterEach
     void clearContext() {
-        UserContext.clear();
+        TestUserContext.clear();
     }
 
     @Test
     void returnsCurrentDatabasePointsWithoutChangingTheExistingResponseShape() throws Exception {
-        UserContext.setCurrentUser(user(7L, 12400));
+        TestUserContext.setCurrentUser(user(7L, 12400));
         MockMvcBuilders.standaloneSetup(controller).build().perform(get("/api/home"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.currentUserId").value(7))
@@ -54,9 +54,9 @@ class HomeControllerTest {
     void sharedOverviewCannotLeakAnotherUsersPointsOrMembership() {
         var active = user(7L, 12400);
         active.setMemberType(MemberType.ACTIVE_TEAM);
-        UserContext.setCurrentUser(active);
+        TestUserContext.setCurrentUser(active);
         var first = controller.overview(10);
-        UserContext.setCurrentUser(user(8L, 700));
+        TestUserContext.setCurrentUser(user(8L, 700));
         var second = controller.overview(10);
         assertThat(first.currentUserId()).isEqualTo(7L);
         assertThat(first.currentUserPoints()).isEqualTo(12400);
@@ -70,21 +70,21 @@ class HomeControllerTest {
 
     @Test
     void pointsStayFreshEvenWhenThePublicOverviewIsStillCached() {
-        UserContext.setCurrentUser(user(7L, 1200));
+        TestUserContext.setCurrentUser(user(7L, 1200));
         assertThat(controller.overview(10).currentUserPoints()).isEqualTo(1200);
-        UserContext.setCurrentUser(user(7L, 1900));
+        TestUserContext.setCurrentUser(user(7L, 1900));
         assertThat(controller.overview(10).currentUserPoints()).isEqualTo(1900);
     }
 
     @Test
     void accountsWithoutPointsReturnZero() {
-        UserContext.setCurrentUser(user(7L, null));
+        TestUserContext.setCurrentUser(user(7L, null));
         assertThat(controller.overview(10).currentUserPoints()).isZero();
     }
 
     @Test
     void rejectsMissingAuthenticationBeforeLoadingTheOverview() {
-        UserContext.clear();
+        TestUserContext.clear();
         assertThatThrownBy(() -> controller.overview(10))
                 .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(401));
         verifyNoInteractions(service);
@@ -93,6 +93,7 @@ class HomeControllerTest {
     private User user(Long id, Integer points) {
         User user = new User();
         user.setId(id);
+        user.setRole(UserRole.USER);
         user.setTotalPoints(points);
         return user;
     }

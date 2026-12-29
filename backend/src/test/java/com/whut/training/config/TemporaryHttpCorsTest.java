@@ -1,6 +1,5 @@
 package com.whut.training.config;
 
-import com.whut.training.interceptor.AccessTokenInterceptor;
 import com.whut.training.interceptor.RequestLoggingInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterEach;
@@ -81,7 +80,7 @@ class TemporaryHttpCorsTest {
 
         @Override
         public void addCorsMappings(CorsRegistry registry) {
-            new WebConfig(mock(AccessTokenInterceptor.class), mock(RequestLoggingInterceptor.class),
+            new WebConfig(mock(RequestLoggingInterceptor.class),
                     "http://203.0.113.10").addCorsMappings(registry);
         }
     }

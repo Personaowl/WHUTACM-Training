@@ -16,7 +16,9 @@ import org.springframework.stereotype.Repository;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -242,6 +244,13 @@ public class DailyProblemRepository {
         );
     }
 
+    /** Preserve the previous legacy problem if the new snapshot cannot be saved. */
+    @org.springframework.transaction.annotation.Transactional
+    public DailyProblem replaceDailyProblem(LocalDate date, CfProblem problem, String generatedBy) {
+        deleteDailyByDate(date);
+        return insertDailyProblem(date, problem, generatedBy);
+    }
+
     /**
      * 删除指定日期的每日题。
      *
@@ -270,6 +279,18 @@ public class DailyProblemRepository {
                 date.toString()
         );
         return rows.stream().findFirst();
+    }
+
+    /** A zero-point completion must remain distinct from an absent problem key. */
+    public Map<String, Integer> findSlotScores(Long userId, LocalDate date) {
+        Map<String, Integer> scores = new HashMap<>();
+        jdbcTemplate.query("""
+                SELECT problem_key, score FROM user_daily_slot_status
+                WHERE user_id = ? AND date = ?
+                """, rs -> {
+            scores.put(rs.getString("problem_key"), rs.getInt("score"));
+        }, userId, date.toString());
+        return scores;
     }
 
     public Optional<UserDailyStatus> findUserDailySlotStatus(Long userId, LocalDate date, String problemKey) {

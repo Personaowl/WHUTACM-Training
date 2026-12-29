@@ -1,6 +1,5 @@
 package com.whut.training.controller;
 
-import com.whut.training.context.UserContext;
 import com.whut.training.domain.dto.AtCoderBindingResponse;
 import com.whut.training.domain.dto.CodeforcesBindingResponse;
 import com.whut.training.domain.entity.User;
@@ -25,10 +24,10 @@ class ContestAccountBindingControllerTest {
     private MockMvc mvc;
 
     @BeforeEach void setup() {
-        UserContext.clear();
+        TestUserContext.clear();
         mvc = MockMvcBuilders.standaloneSetup(controller).setControllerAdvice(new GlobalExceptionHandler()).build();
     }
-    @AfterEach void cleanup() { UserContext.clear(); }
+    @AfterEach void cleanup() { TestUserContext.clear(); }
 
     @Test void anonymousBindingIsStillRejected() {
         assertEquals(401, assertThrows(BusinessException.class, () -> controller.finishCodeforcesBinding(1L)).getCode());
@@ -37,7 +36,7 @@ class ContestAccountBindingControllerTest {
 
     @Test void evenAdministratorsCannotBindAccountsForOtherMembers() {
         for (UserRole role : UserRole.values()) {
-            UserContext.setCurrentUser(new User(2L, "other", null, "hash", role));
+            TestUserContext.setCurrentUser(new User(2L, "other", null, "hash", role));
             assertEquals(403, assertThrows(BusinessException.class, () -> controller.finishCodeforcesBinding(1L)).getCode());
             assertEquals(403, assertThrows(BusinessException.class, () -> controller.finishAtCoderBinding(1L)).getCode());
         }
@@ -46,7 +45,7 @@ class ContestAccountBindingControllerTest {
 
     @Test void codeforcesPathsAndResponseEnvelopeStayCompatible() throws Exception {
         User user = new User(1L, "member", null, "hash", UserRole.USER);
-        UserContext.setCurrentUser(user);
+        TestUserContext.setCurrentUser(user);
         when(service.startCodeforcesBinding(eq(1L), any())).thenReturn(new CodeforcesBindingResponse("tourist", 1120L, "https://codeforces.com/contest/1/problem/A", "proof"));
         when(service.finishCodeforcesBinding(1L)).thenReturn(user);
         mvc.perform(post("/api/users/1/codeforces-binding/start").contentType("application/json").content("{\"handle\":\"tourist\"}"))
@@ -57,7 +56,7 @@ class ContestAccountBindingControllerTest {
 
     @Test void atcoderPathsAndResponseEnvelopeStayCompatible() throws Exception {
         User user = new User(1L, "member", null, "hash", UserRole.USER);
-        UserContext.setCurrentUser(user);
+        TestUserContext.setCurrentUser(user);
         when(service.startAtCoderBinding(eq(1L), any())).thenReturn(new AtCoderBindingResponse("member", "TOKEN", 1600L, "https://atcoder.jp/users/member", "proof"));
         when(service.finishAtCoderBinding(1L)).thenReturn(user);
         mvc.perform(post("/api/users/1/atcoder-binding/start").contentType("application/json").content("{\"handle\":\"member\"}"))
@@ -67,7 +66,7 @@ class ContestAccountBindingControllerTest {
     }
 
     @Test void validationStillRunsBeforeTheBindingService() throws Exception {
-        UserContext.setCurrentUser(new User(1L, "member", null, "hash", UserRole.USER));
+        TestUserContext.setCurrentUser(new User(1L, "member", null, "hash", UserRole.USER));
         mvc.perform(post("/api/users/1/codeforces-binding/start").contentType("application/json").content("{\"handle\":\"\"}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
