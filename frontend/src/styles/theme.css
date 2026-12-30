@@ -29,7 +29,10 @@
   --sky-sheen: #e5eafa38;
   --star-ink: #fff;
   --planet-ink: var(--star-ink);
-  --blue-soft: #e2edff;
+  /* Historical "blue" utilities are the interface accent, not a fixed platform color. */
+  --blue-ink: var(--accent-strong);
+  --blue-soft: var(--accent-soft);
+  --blue-line: color-mix(in srgb, var(--accent) 22%, var(--line));
   --panel-tint: color-mix(in srgb, var(--accent-soft) 55%, var(--paper));
   --accent-line: color-mix(in srgb, var(--accent) 26%, var(--line));
 }
@@ -62,12 +65,10 @@
   --violet-soft: #33294d;
   --amber-soft: #3a2f20;
   --danger-soft: #402632;
-  --blue-ink: #adcfff;
   --mint-ink: #95e3bd;
   --violet-ink: #dac5ff;
   --amber-ink: #f2d291;
   --danger-ink: #ffafbb;
-  --blue-line: #476592;
   --mint-line: #3a6e62;
   --violet-line: #655389;
   --shadow-surface: 0 5px 18px #03091340;
@@ -94,7 +95,6 @@
   --sky-sheen: #0000;
   --star-ink: #e1edff;
   --planet-ink: #a3c6f9;
-  --blue-soft: #223c60;
 }
 
 :root[data-theme="forest"] {

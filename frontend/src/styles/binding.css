@@ -83,7 +83,7 @@
 .binding-step {
   margin-top: 16px;
   padding: 15px;
-  color: light-dark(#4c5b6d, var(--blue-ink));
+  color: var(--blue-ink);
   background: light-dark(#f3f7fa, var(--surface-subtle));
   border: 1px solid light-dark(#d5e0ea, var(--line));
   border-radius: 15px;
@@ -99,7 +99,7 @@
   font-weight: 760;
 }
 
-.binding-step-copy a { display: inline-flex; align-items: center; gap: 3px; color: light-dark(#275f96, var(--blue-ink)); font-weight: 750; text-decoration: underline; }
+.binding-step-copy a { display: inline-flex; align-items: center; gap: 3px; color: var(--blue-ink); font-weight: 750; text-decoration: underline; }
 .binding-step-copy code { display: block; margin: 10px 0; padding: 10px 12px; color: var(--ink); background: var(--paper); border-radius: 10px; font-size: var(--ui-item); font-weight: 800; }
 .binding-step small { display: block; margin-top: 9px; color: var(--muted); font-size: var(--ui-small); }
 

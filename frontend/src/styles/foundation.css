@@ -5,7 +5,7 @@
   --color-gray-200: #e5e7eb;
   --color-gray-400: #9ca3af;
   --default-ring-width: 3px;
-  --default-ring-color: #3b82f6;
+  --default-ring-color: var(--accent);
 }
 
 /* Preserve sibling spacing when conditional fields or Radix portals are present. */
@@ -71,11 +71,9 @@ button:not(:disabled),
   --shadow-control: 0 2px 5px #132c4510;
   --motion-feedback: 140ms;
   --ease-ui: cubic-bezier(.2, .7, .3, 1);
-  --blue-ink: #2457a8;
   --mint-ink: #146b52;
   --violet-ink: #673ba4;
   --amber-ink: #835711;
-  --blue-line: #abc7f0;
   --mint-line: #9dd5bf;
   --violet-line: #c7b0e9;
   --amber-soft: #fff5e3;

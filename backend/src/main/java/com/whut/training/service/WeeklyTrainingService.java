@@ -63,6 +63,13 @@ public class WeeklyTrainingService {
                 false, List.of(progress));
     }
 
+    public List<Long> posterMembers(User actor, LocalDate week, boolean activeOnly) {
+        requireAdmin(actor);
+        return repository.findRoster(week, epoch(week), epoch(week.plusWeeks(1)), null).stream()
+                .filter(member -> !activeOnly || MemberType.ACTIVE_TEAM.name().equals(member.memberType()))
+                .map(WeeklyTrainingRepository.Roster::userId).toList();
+    }
+
     public WeeklyTrainingReport dashboard(User actor, LocalDate date) {
         requireAdmin(actor);
         LocalDate week = checkedWeek(date);

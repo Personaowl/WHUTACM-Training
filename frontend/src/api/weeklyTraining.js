@@ -12,6 +12,14 @@ export async function getWeeklyTraining(week, admin = false) {
   return response.data;
 }
 
+export async function getPosterStats(week, activeOnly, signal) {
+  const { data } = await http.get("/api/admin/weekly-training/poster", {
+    headers: authHeaders(), params: { week, activeOnly }, signal,
+  });
+  if (data.code !== 200 || !data.data) throw new Error("读取周报小结失败");
+  return data.data;
+}
+
 export async function getWeeklyReview(week, signal) {
   const { data } = await http.get("/api/weekly-training/me/review", {
     headers: authHeaders(), params: { week }, signal,

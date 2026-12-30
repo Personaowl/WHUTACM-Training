@@ -1,22 +1,46 @@
-.weekly-review { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.weekly-review {
+  font-size: var(--ui-small);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(115deg, var(--paper) 30%, var(--panel-tint));
+  border-color: var(--accent-line);
+  box-shadow: var(--shadow-surface);
+}
 .weekly-review header, .wr-inline, .wr-tags, .wr-list li {
   display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap;
 }
 .weekly-review header, .wr-list li { justify-content: space-between; }
 .weekly-review :is(h2,h3) { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--ink); font-size: 1rem; }
-.weekly-review h2 { font-size: 1.1rem; }
+.weekly-review .wr-heading h2 { font-size: var(--ui-item); font-weight: 750; letter-spacing: -.025em; }
+.wr-heading h2 svg { width: 2.125rem; height: 2.125rem; padding: .4rem; border-radius: .7rem; background: var(--accent-soft); }
+.wr-heading span { font-weight: 550; }
+.weekly-review .wr-sync { font-size: .8125rem; margin: .875rem 0; }
+.weekly-review .wr-sync:empty { display: none; }
 .weekly-review svg { color: var(--blue-ink); }
 .weekly-review p { margin: .65rem 0 0; }
 .weekly-review small, .weekly-review header span { font-size: .8125rem; }
 .wr-metrics, .wr-plots { display: grid; gap: .75rem; margin: 1rem 0 0; }
-.wr-metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
-.wr-metrics > div { background: var(--accent-soft); padding: .875rem 1rem; border-radius: .875rem; }
-.wr-metrics dd { margin: .25rem 0 0; color: var(--blue-ink); font-size: 1.6rem; font-weight: 750; }
-.wr-metrics dd small { margin-left: .375rem; }
+.wr-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.wr-metrics > div {
+  padding: 1rem 1.15rem;
+  border-radius: 1rem;
+  border: 1px solid var(--accent-line);
+  background: linear-gradient(140deg, var(--paper) 35%, var(--panel-tint));
+  display: grid;
+  align-content: start;
+  gap: .5rem;
+}
+.wr-metrics dt { display: flex; align-items: center; gap: .45rem; font-weight: 650; }
+.wr-metrics dt svg { flex: none; }
+.wr-metrics dd { margin: 0; font-size: clamp(1.65rem, 2.3vw, 2.1rem); line-height: 1.18; color: var(--ink); font-weight: 760; letter-spacing: -.035em; }
+.wr-metrics dd small { margin-left: .4rem; color: var(--muted); font-weight: 550; }
 .wr-metrics span { font-size: .8125rem; }
+.wr-metrics span b { display: inline-block; color: var(--accent-strong); background: var(--accent-soft); border-radius: 1rem; padding: .08rem .5rem; }
+.wr-metrics > :only-child { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
 .weekly-review summary { cursor: pointer; min-height: 44px; font-weight: 650; color: var(--blue-ink); }
 .wr-detail { border-top: 1px solid var(--line); margin-top: .875rem; }
-.wr-detail > summary { display: flex; align-items: center; justify-content: space-between; }
+.wr-detail > summary { display: flex; align-items: center; justify-content: space-between; padding-top: .5rem; }
+.wr-detail > summary:hover { color: var(--ink); }
 .wr-detail[open] > summary svg { transform: rotate(180deg); }
 .wr-detail[open] > summary { margin-bottom: .75rem; }
 .wr-inline, .wr-tags { margin-top: .5rem; }
@@ -37,9 +61,13 @@
 .wr-list a:hover { text-decoration: underline; }
 .wr-list a svg { display: inline; }
 .wr-list .review-add { min-height: 44px; }
-@media (max-width: 48rem) {
+@media (max-width: 58rem) {
   .wr-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
   .wr-metrics div { padding: .75rem; }
-  .wr-metrics > :only-child { grid-column: 1 / -1; }
+  .wr-metrics dt { font-size: .8125rem; flex-wrap: wrap; }
   .wr-plots { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 30rem) {
+  .wr-metrics dt { flex-direction: column; align-items: flex-start; gap: .35rem; }
+  .wr-metrics > :only-child dt { flex-direction: row; align-items: center; }
 }

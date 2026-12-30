@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BarChart3, ChevronDown, ExternalLink, Trophy } from "lucide-react";
+import { BarChart3, CalendarCheck2, ChevronDown, CircleCheckBig, ExternalLink, Mountain, Trophy } from "lucide-react";
 import { getWeeklyReview } from "../../api/weeklyTraining";
 import { pollSnapshot } from "../../utils/pollSnapshot";
 import PlanButton from "./PlanButton";
@@ -14,12 +14,12 @@ const signed = value => value > 0 ? "+" + value : String(value);
 const labels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 const ranges = ["< 1200", "1200–1599", "1600–1999", "≥ 2000", "未定级"];
 
-function Metric({ label, value, previous, unit }) {
+function Metric({ icon: Icon, label, value, previous, unit }) {
   const diff = value != null && previous != null ? value - previous : null;
   return <div>
-    <dt>{label}</dt>
+    <dt><Icon size={17} aria-hidden="true" />{label}</dt>
     <dd>{value ?? "—"}{value != null && <small>{unit}</small>}</dd>
-    {diff != null && <span>较上周同期 {diff === 0 ? "持平" : signed(diff)}</span>}
+    {diff != null && <span>较上周同期 <b>{diff === 0 ? "持平" : signed(diff)}</b></span>}
   </div>;
 }
 
@@ -99,15 +99,15 @@ function Summary({ report, week }) {
   if (!cfBound && !atBound) return <p>绑定 Codeforces 或 AtCoder 后可查看个人训练小结。</p>;
   return <>
     <dl className="wr-metrics">
-      {cfBound && <Metric label="CF 通过题目" value={practice?.solved} previous={last?.solved} unit="题" />}
-      <Metric label="已匹配比赛" value={contests.available ? contests.races.length : null}
+      {cfBound && <Metric icon={CircleCheckBig} label="CF 通过题目" value={practice?.solved} previous={last?.solved} unit="题" />}
+      <Metric icon={Trophy} label="已匹配比赛" value={contests.available ? contests.races.length : null}
         previous={compared ? priorContests.races.length : null} unit="场" />
       {cfBound && <>
-        <Metric label="CF 最高难度" value={practice?.highest} previous={last?.highest} />
-        <Metric label="CF 活跃天数" value={practice?.activeDays} previous={last?.activeDays} unit="天" />
+        <Metric icon={Mountain} label="CF 最高难度" value={practice?.highest} previous={last?.highest} />
+        <Metric icon={CalendarCheck2} label="CF 活跃天数" value={practice?.activeDays} previous={last?.activeDays} unit="天" />
       </>}
     </dl>
-    <p role="status">{[
+    <p className="wr-sync" role="status">{[
       !cfBound && "Codeforces 未绑定", !atBound && "AtCoder 未绑定",
       practice && "CF 更新于 " + stamp(practice.syncedAt),
       practice && report.until - practice.syncedAt > 1800 && "仅统计至上次同步",
@@ -133,7 +133,7 @@ export default function WeeklyReview({ week }) {
     return data.refreshing;
   }, () => setError(true)), [week, retry]);
   return <section className="weekly-review rounded-2xl border border-border bg-bg-primary p-4 shadow-xs sm:px-6" aria-label="个人训练小结">
-    <header>
+    <header className="wr-heading">
       <h2><BarChart3 aria-hidden="true" size={20} />个人训练小结</h2>
       <span>仅供复盘 · 不计入考核和积分</span>
     </header>

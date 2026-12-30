@@ -222,6 +222,7 @@ redraw 的 confirm 当前不改变补记行为，不代表确认后重算历史�
 | GET /api/weekly-training/me | 已登录；可选 query week=YYYY-MM-DD，仅本人。所有成员均返回七天进度，未纳入该周名册时 canExplain=false、abcEnabled=false，个人查询不创建考核记录 |
 | GET /api/weekly-training/me/review | 仅本人；可选 week=YYYY-MM-DD。practice / previous 为 CF 该周及上周同期统计，contests / priorContests 为 CF 和 AtCoder 的公开榜单匹配结果，plans 为补题状态。时间戳单位秒。refreshing 表示后台正在刷新，缺失快照返回 null，不写入考核记录 |
 | POST /api/weekly-training/me/explanation | 该周名册成员；必填 query week；JSON：content（1～2000）、version（非负） |
+| GET /api/admin/weekly-training/poster | 管理员；必填 query week，可选 activeOnly（默认 false）。按成员 ID 返回周报长图的三项复盘统计及数据完整性标记，不含姓名、平台账号或说明。 |
 | GET /api/admin/weekly-training | 管理员；可选 query week |
 | POST /api/admin/weekly-training/{userId}/review | 管理员；必填 query week；JSON：action、status、note、version |
 

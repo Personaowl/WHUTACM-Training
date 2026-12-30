@@ -46,3 +46,12 @@ test("theme changes animate only the picker icon, with reduced motion support", 
   assert.match(css, /\.theme-picker-icon \{ animation: theme-picker-confirm /);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^]*?\.theme-picker-icon \{ animation: none; \}/);
 });
+
+test("shared blue utilities follow the active theme instead of pinning a palette", async () => {
+  const css = await readFile(new URL("../src/styles/theme.css", import.meta.url), "utf8");
+  for (const [alias, token] of [["ink", "accent-strong"], ["soft", "accent-soft"], ["line", "accent"]]) {
+    const definitions = css.split(`--blue-${alias}:`).slice(1);
+    assert.equal(definitions.length, 1);
+    assert.ok(definitions[0].split(";")[0].includes(`var(--${token})`));
+  }
+});

@@ -13,6 +13,16 @@ test("poster and dashboard filter the current roster without mutating private re
   };
   const report = { members: [member, { ...member, userId: 8, memberType: "REGULAR" }], today: "2026-12-04", weekEnd: "2026-12-07" };
   const week = dailyPoster(report, { activeOnly: true });
+  const enriched = dailyPoster(report, { activeOnly: true, stats: {
+    8: { solved: 88 }, 7: { solved: 5, contests: 0, highest: 1600, activeDays: 2, realName: "实名", partial: true },
+  } });
+  assert.deepEqual(enriched.rows[0].summary, {
+    solved: 5, contests: 0, activeDays: 2, partial: true, missingBoards: false,
+  });
+  assert.equal(enriched.rows.length, 1);
+  assert.equal(enriched.done, week.done);
+  assert.doesNotMatch(JSON.stringify(enriched), /实名|example|学院|班级|请假/);
+  assert.equal(week.rows[0].summary.solved, null);
   assert.equal(week.rows[0].name, "成员 #7");
   const roster = weeklyRoster(report.members, true);
   assert.equal(roster.length, 1);

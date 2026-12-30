@@ -1,6 +1,6 @@
 import { trainingSummary, weeklyRoster } from "./trainingSummary.js";
 
-export const POSTER_PAGE_SIZE = 90;
+export const POSTER_PAGE_SIZE = 30;
 
 function posterLabel(member, showNames) {
   const name = member.realName?.trim().toLowerCase();
@@ -10,7 +10,16 @@ function posterLabel(member, showNames) {
 }
 
 // Project onto a small, explicit set of fields; never pass profiles or review notes to the renderer.
-export function dailyPoster(report, { activeOnly, showNames }) {
+function summary(data) {
+  const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+  return {
+    solved: count(data?.solved), contests: count(data?.contests),
+    activeDays: count(data?.activeDays),
+    partial: data?.partial === true, missingBoards: data?.missingBoards === true,
+  };
+}
+
+export function dailyPoster(report, { activeOnly, showNames, stats: reviews = {} }) {
   const members = weeklyRoster(report.members, activeOnly);
   const dates = members[0]?.days.map(day => day.date) ?? [];
   const scope = activeOnly ? "现役队员" : "周训练名册";
@@ -27,6 +36,7 @@ export function dailyPoster(report, { activeOnly, showNames }) {
   const rows = stats.rows.map(({ member, onTime, makeup }, index) => ({
     name: labels[index], id: duplicates.has(labels[index]) ? member.userId : null,
     done: onTime.length + makeup.length,
+    summary: summary(reviews[member.userId]),
     cells: member.days.map(d => d.status),
   }));
   return {

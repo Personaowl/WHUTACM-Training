@@ -5,7 +5,7 @@
   min-height: 100vh;
   grid-template-columns: minmax(340px, 0.9fr) minmax(480px, 1.1fr);
   overflow: hidden;
-  background: linear-gradient(125deg, light-dark(#e5effb, var(--accent-soft)) 0%, light-dark(#f4f8ff, var(--accent-soft)) 65%, light-dark(#eef8f5, var(--teal-soft)) 100%);
+  background: linear-gradient(125deg, var(--accent-soft) 0%, var(--panel-tint) 65%, light-dark(#eef8f5, var(--teal-soft)) 100%);
 }
 
 .auth-shell::before {
@@ -162,7 +162,7 @@
   height: 58px;
   padding: 0 16px;
   color: var(--ink);
-  background: light-dark(#f7faff, var(--accent-soft));
+  background: var(--panel-tint);
   border: 1px solid light-dark(#b9cde1, var(--line));
   border-radius: 11px;
   font-size: 18px;

@@ -92,12 +92,40 @@ public class WeeklyReviewService {
                 plans.statuses(id,links));
     }
 
+    public record PosterStats(Integer solved, Integer contests, Integer activeDays,
+                              boolean partial, boolean missingBoards) {}
+
+    // Only read local snapshots. No profile refresh, per-member HTTP, rating history or personal notes.
+    public Map<Long, PosterStats> poster(LocalDate week, List<Long> ids) {
+        if (ids.isEmpty()) return Map.of();
+        long start = week.atStartOfDay(ZONE).toEpochSecond();
+        long end = week.plusWeeks(1).atStartOfDay(ZONE).toEpochSecond();
+        long until = Math.min(end, time.nowEpochSecond() + 1);
+        var sheets = archive.weeklySheets(start, until);
+        var results = new HashMap<Long, PosterStats>();
+        activity.forPoster(week, ids, row -> {
+            var board = board(handle(row.cf()), handle(row.at()), sheets, Map.of());
+            var sample = row.activity();
+            long cutoff = sample != null && until < end ? Math.min(until, sample.syncedAt()+1) : until;
+            var cf = WeeklyPractice.summarize(sample, start, cutoff);
+            results.put(row.id(), new PosterStats(cf == null ? null : cf.solved(),
+                    board.available() == 0 ? null : board.races().size(),
+                    cf == null ? null : cf.activeDays(), cf != null && cf.partial(), board.missing() > 0));
+        });
+        return results;
+    }
+
     private Board board(String cf, String at, long start, long until, Map<String,Integer> deltas) {
+        if (cf == null && at == null) return new Board(List.of(),0,0,null);
+        return board(cf, at, archive.weeklySheets(start, until), deltas);
+    }
+
+    private Board board(String cf, String at, List<ContestArchiveRepository.ResultSheet> sheets, Map<String,Integer> deltas) {
         var races = new ArrayList<Race>();
         int available = 0, missing = 0;
         Long last = null;
         if (cf == null && at == null) return new Board(List.of(),0,0,null);
-        for (var sheet : archive.weeklySheets(start,until)) {
+        for (var sheet : sheets) {
             var contest = sheet.contest();
             boolean codeforces = "CODEFORCES".equals(contest.platform());
             String handle = codeforces ? cf : at;

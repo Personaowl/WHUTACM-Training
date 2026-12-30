@@ -54,14 +54,35 @@ public class WeeklyActivityRepository {
         return jdbc.query("""
                 SELECT synced_at,truncated,activity_json FROM weekly_cf_activity
                 WHERE user_id=? AND handle=? AND week_start=?
-                """, (rs,n) -> {
-            try {
-                return new Activity(rs.getLong(1),rs.getBoolean(2),
-                        Arrays.asList(mapper.readValue(rs.getString(3), CodeforcesSubmission[].class)));
-            } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Invalid weekly activity", e);
-            }
-        }, user, handle, week.toString()).stream().findFirst().orElse(null);
+                """, (rs,n) -> decode(rs.getLong(1),rs.getBoolean(2),rs.getString(3)),
+                user, handle, week.toString()).stream().findFirst().orElse(null);
+    }
+
+    private Activity decode(long syncedAt, boolean truncated, String json) {
+        if (json == null) return null;
+        try {
+            return new Activity(syncedAt, truncated, Arrays.asList(mapper.readValue(json, CodeforcesSubmission[].class)));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Invalid weekly activity", e);
+        }
+    }
+
+    public record MemberActivity(long id, String cf, String at, Activity activity) {}
+
+    public void forPoster(LocalDate week, List<Long> ids, java.util.function.Consumer<MemberActivity> consume) {
+        if (ids.isEmpty()) return;
+        var args = new ArrayList<Object>();
+        args.add(week.toString());
+        args.addAll(ids);
+        jdbc.query("""
+                SELECT u.id, u.codeforces_handle, u.atcoder_handle, w.synced_at, w.truncated, w.activity_json
+                FROM users u LEFT JOIN weekly_cf_activity w
+                    ON u.id=w.user_id AND w.handle=u.codeforces_handle AND w.week_start=?
+                WHERE u.id IN (%s)
+                """.formatted(String.join(",", Collections.nCopies(ids.size(), "?"))), rs -> {
+            consume.accept(new MemberActivity(rs.getLong(1), rs.getString(2), rs.getString(3),
+                    decode(rs.getLong(4), rs.getBoolean(5), rs.getString(6))));
+        }, args.toArray());
     }
 
     public Long nextDue(long after, LocalDate week, long since) {

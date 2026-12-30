@@ -101,6 +101,39 @@ class WeeklyReviewTest {
         assertThat(reviews().read(u,week).contests().races()).isEmpty();
     }
 
+    @Test void posterIsAdminOnlyAndRestrictedToRosterAndCurrentBindings() throws Exception {
+        var member = users.save(new User(null,"poster-user",null,"hash",UserRole.USER));
+        var admin = users.save(new User(null,"poster-admin",null,"hash",UserRole.ADMIN));
+        long epoch = Instant.now().getEpochSecond();
+        for (var actor : List.of(member,admin)) {
+            sessions.save(new AuthTokenSessionRepository.AuthTokenSession(actor.getId(),actor.getUsername(),
+                    actor.getUsername()+"-refresh",epoch+300,epoch+300,epoch));
+        }
+        String path = "/api/admin/weekly-training/poster";
+        mvc.perform(get(path).param("week",week.toString()).header("Authorization","Bearer poster-user"))
+                .andExpect(status().isForbidden());
+        jdbc.update("UPDATE users SET member_type='ACTIVE_TEAM', codeforces_handle='private_cf', atcoder_handle='private_at' WHERE id=?", member.getId());
+        activity.save(member.getId(),"private_cf",Instant.ofEpochSecond(start+700000),
+                List.of(row(now,"C","OK",1600),row(now+1,"C","OK",1600)),false);
+        var contest = new UpcomingContestItem("ATCODER","abc123","test","",Instant.ofEpochSecond(start).toString(),
+                60,"","https://atcoder.jp/");
+        archive.remember(List.of(contest),Instant.ofEpochSecond(now));
+        var score = new Score("PRIVATE_AT",7,null,null,List.of(),900,800,820,null);
+        archive.update(contest,new Snapshot(null,List.of(score,score)),now);
+        var stats = "$.data['" + member.getId() + "']";
+        var result = mvc.perform(get(path).param("week",week.toString()).param("activeOnly","true")
+                        .header("Authorization","Bearer poster-admin"))
+                .andExpect(status().isOk()).andExpect(jsonPath(stats+".solved").value(1))
+                .andExpect(jsonPath(stats+".activeDays").value(1)).andExpect(jsonPath(stats+".highest").doesNotHaveJsonPath())
+                .andExpect(jsonPath(stats+".contests").value(1)).andReturn();
+        assertThat(result.getResponse().getContentAsString()).doesNotContain("private_cf","private_at","A task");
+        jdbc.update("UPDATE users SET codeforces_handle='new_cf' WHERE id=?",member.getId());
+        assertThat(reviews().poster(week,List.of(member.getId())).get(member.getId()).solved()).isNull();
+        jdbc.update("UPDATE users SET member_type='REGULAR' WHERE id=?",member.getId());
+        mvc.perform(get(path).param("week",week.toString()).param("activeOnly","true")
+                .header("Authorization","Bearer poster-admin")).andExpect(jsonPath(stats).doesNotExist());
+    }
+
     @Test void onlyCurrentUserCanReadWithoutEnrollment() throws Exception {
         var user = users.save(new User(null,"review-user",null,"hash",UserRole.USER));
         long epoch = Instant.now().getEpochSecond();
